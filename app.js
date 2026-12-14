@@ -201,7 +201,7 @@ async function doLogin() {
     $('#login').classList.add('hidden'); $('#pwIn').value = '';
     start(); sync();
   } catch (e) {
-    const hint = e.code === 'setup' ? '（Apps Script のエディタで setup を一度実行して許可を出してください）'
+    const hint = e.code === 'setup' || e.code === 'net' ? '（Apps Script の初回の許可がまだの場合もこうなります。エディタで setup を一度実行して許可を出してください）'
       : e.code === 'nopass' ? '（Apps Script の「スクリプト プロパティ」に APP_PASSWORD を入れてください）' : '';
     $('#loginErr').textContent = e.message + hint;
   }
