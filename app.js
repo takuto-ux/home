@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215h';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -423,6 +423,9 @@ function settingsSheet() {
     <div class="row">${pass ? `<button class="btn pri" data-act="syncNow">${IC.ref}今すぐ同期</button><button class="btn" data-act="logout">ログアウト</button>` : `<button class="btn pri" data-act="toLogin">ログインする</button>`}</div>
   </div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
+    <div class="muted" style="margin:4px 0 12px">この画面の版：<b class="num">${APP_VER}</b>　新しい機能が出てこないときは、下のボタンで最新の版を読み込み直せます（データは消えません）。</div>
+    <button class="btn" data-act="forceUpdate">${IC.ref}最新の版に更新</button></div></div>
   <p class="muted" style="margin-top:14px;line-height:1.7">天気は日曜・月曜が小山市、火曜〜土曜が御茶ノ水の予報（Open-Meteo）。ニュースは NHK ONE と ITmedia の RSS を Apps Script 経由で読み込みます。</p>`);
 }
 
@@ -1374,6 +1377,7 @@ const ACT = {
   geoHere: () => navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { S.edit = { lat: p.coords.latitude, lng: p.coords.longitude }; posInfo(); toast('現在地を位置にしました'); }, () => toast('現在地を取得できませんでした'), { enableHighAccuracy: true, timeout: 12000 }),
   pickCand: el => { const c = S.cands[+el.dataset.i]; S.edit = { lat: c.lat, lng: c.lng }; const f = $('#placeForm'); if (!f.addr.value) f.addr.value = c.t.split(',').slice(0, 3).join(' '); $('#cands').innerHTML = ''; posInfo(); },
   wtab: el => { S.wtab = el.dataset.v; S.fc = null; render(); },
+  forceUpdate: () => forceUpdate(),
   wset: el => { S.wset = el.dataset.v; localStorage.setItem('hm_wset', S.wset); S.fc = null; S.openW = ''; render(); },
   say: (el, ev) => { ev.preventDefault(); ev.stopPropagation(); say(el.dataset.t); },
   learn: el => {
@@ -1464,12 +1468,26 @@ async function checkVersion() {
   try {
     const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
     const v = (await r.text()).trim();
-    if (!v || v === APP_VER || sessionStorage.getItem('hm_reload') === v) return;
-    sessionStorage.setItem('hm_reload', v);
+    if (!v || v === APP_VER) return;
+    // 同じ版への読み直しは1分に1回まで（読み直しが止まらなくなるのを防ぐ）
+    const last = JSON.parse(localStorage.getItem('hm_reload2') || '{}');
+    if (last.v === v && Date.now() - last.t < 60000) return;
+    localStorage.setItem('hm_reload2', JSON.stringify({ v, t: Date.now() }));
     const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
     await Promise.all(regs.map(g => g.update().catch(() => { })));
-    location.reload();
+    // reload ではなく URL を変えて開き直す（端末のキャッシュに残った古いページを使わせない）
+    location.replace(location.pathname + '?u=' + encodeURIComponent(v) + location.hash);
   } catch (e) { }
+}
+if (/[?&]u=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+async function forceUpdate() {
+  toast('最新の版を読み込んでいます…');
+  try {
+    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.all(regs.map(g => g.unregister().catch(() => { })));
+    if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+  } catch (e) { }
+  location.replace(location.pathname + '?u=' + Date.now() + location.hash);
 }
 checkVersion();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
