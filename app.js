@@ -147,6 +147,26 @@ function merge(k, server) {
   persist(k);
   return changed;
 }
+/* 位置の修正（2026-12-14、muse から入った7件。次の同期のあとに一度だけ当てる） */
+const GEO_FIX = {
+  pmxmxemieqfl5: { lat: 35.662987, lng: 139.655258, addr: '東京都世田谷区松原5-57-8' },
+  pmxmxemienitc: { lat: 35.657669, lng: 139.693542, addr: '東京都渋谷区神泉町2-9' },
+  pmxmxtqmkktev: { lat: 35.710979, lng: 139.706421, addr: '東京都新宿区高田馬場（高田馬場駅・西早稲田駅付近）' },
+  pmxmxs461mzmc: { lat: 24.3263, lng: 124.0890 },
+  pmxmxs46006jp: { lat: 34.5222, lng: 136.8812 },
+  pmxmxs461m1h0: { lat: 34.6723, lng: 134.5293 },
+  pmxmxemifzty0: { lat: 35.628769, lng: 139.689529, addr: '東京都目黒区鷹番2-4-7' },
+};
+function applyGeoFix() {
+  let n = 0;
+  Object.entries(GEO_FIX).forEach(([id, f]) => {
+    const r = get('travel', id); if (!r || r.geoFix1) return;
+    const rec = { ...r, lat: f.lat, lng: f.lng, geoQ: 'fixed', geoFix1: 1 };
+    if (f.addr && !(r.addr || '').match(/\d/)) rec.addr = f.addr;
+    put('travel', rec); n++;
+  });
+  return n;
+}
 const pendingCount = () => KEYS.reduce((n, k) => n + Object.keys(PEND[k]).length, 0);
 let syncState = 'idle', pushT, syncing = null;
 function setSync(s) { syncState = s; $$('.sync').forEach(e => { e.className = 'sync ' + s; e.title = syncLabel(); }); }
@@ -163,6 +183,7 @@ async function sync() {
       }
       const all = await api('getAll');
       KEYS.forEach(k => { changed = merge(k, all[k]) || changed; });
+      if (applyGeoFix()) { changed = true; for (const k of ['travel']) if (Object.keys(PEND[k]).length) merge(k, await api('put', { key: k, recs: PEND[k] })); }
       setSync(pendingCount() ? 'wait' : 'ok');
       if (changed) softRender();
       return true;
@@ -603,30 +624,55 @@ let nomiAt = 0;
 async function nominatim(q) {
   const w = 1100 - (Date.now() - nomiAt); if (w > 0) await wait(w);
   nomiAt = Date.now();
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=1&accept-language=ja&q=' + encodeURIComponent(q));
-  const j = await r.json(); return j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=5&accept-language=ja&q=' + encodeURIComponent(q));
+  return (await r.json()).map(x => ({ lat: +x.lat, lng: +x.lon, dn: x.display_name || '' }));
 }
-/* 位置を探す: 住所・エリアの位置（国土地理院）を基準に、名前で探した候補が近ければそちらを使う */
+/* 位置を探す（間違った場所に打たないことを優先）
+   - 住所に市区町村まであれば、国土地理院で住所の位置を出して基準にする（番地付きは3km、市区町村まで15km以内の候補だけ使う）
+   - 住所が県名だけなら、候補がその県の中にあるかで確かめる（県庁の位置で代用はしない）
+   - 名前で見つからなければ、基準の位置（市区町村以上の細かさのときだけ）を使う。どれもだめなら位置なし */
+const prefIn = a => { const i = PREF_NAMES.findIndex((n, j) => j && (a || '').includes(n)); return i > 0 ? i : 0; };
+const cityPart = a => (String(a || '').replace(/^(東京都|北海道|京都府|大阪府|.{2,3}県)/, '').match(/^.*?[市区町村]/) || [''])[0];
+async function gsi(q, must) {
+  const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q));
+  const j = (await r.json()).find(x => !must || (x.properties.title || '').includes(must));
+  return j ? { lat: j.geometry.coordinates[1], lng: j.geometry.coordinates[0], dn: j.properties.title } : null;
+}
 async function geocode(name, addr) {
+  addr = String(addr || '').trim();
+  const P = prefIn(addr), city = cityPart(addr), fine = /\d/.test(addr);
+  const area = !P && !city ? addr : '';   // 「渋谷」のようなエリア名だけ
+  const pre = (addr.match(/^(東京都|北海道|京都府|大阪府|.{2,3}県)/) || [''])[0];
   let base = null;
   try {
-    if (addr) {
-      const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(addr));
-      const j = await r.json(); if (j[0]) base = { lat: j[0].geometry.coordinates[1], lng: j[0].geometry.coordinates[0] };
+    if (city) {
+      const tries = [addr.replace(/[\s　]+/g, ''), addr.split(/[\s　,，]/)[0], addr.replace(/(\d+(?:[-－‐ー丁目番地号の]+\d+)*).*$/, '$1'), pre + city];
+      for (const t of [...new Set(tries)]) { if (t && (base = await gsi(t, city))) break; }
     }
+    const ok = async c => {
+      if (!c) return false;
+      if (city && c.dn && !c.dn.includes(city)) return false;
+      if (base) return km(base, c) < (fine ? 2 : 6);
+      if (P) return (await prefOf(c.lat, c.lng, '')) === P;
+      if (area) return (c.dn || '').includes(area);
+      return !addr; // 住所なしのときだけ名前の結果をそのまま使う
+    };
     if (name) {
-      const near = p => p && (!base || km(base, p) < 30) ? p : null;
-      const a = near(addr ? await nominatim(name + ' ' + addr) : null) || near(await nominatim(name));
-      if (a) return a;
+      for (const t of [addr ? name + ' ' + addr : '', city ? name + ' ' + city : '', name]) {
+        if (!t) continue;
+        for (const c of await nominatim(t)) if (await ok(c)) return { lat: c.lat, lng: c.lng, q: 'name' };
+      }
+      const g = await gsi(name, PREF_NAMES[P] || '');   // 地名（島・温泉地など）は国土地理院でも探す
+      if (await ok(g)) return { lat: g.lat, lng: g.lng, q: 'name' };
     }
   } catch (e) { }
-  return base;
+  return base ? { lat: base.lat, lng: base.lng, q: 'addr' } : null;
 }
 async function locatePlaces(ids) {
   let found = 0;
   for (const id of ids) {
     const r = get('travel', id); if (!r) continue;
-    if (r.lat == null) { const p = await geocode(r.name, r.addr); if (p) { r.lat = p.lat; r.lng = p.lng; } }
+    if (r.lat == null) { const p = await geocode(r.name, r.addr); if (p) { r.lat = p.lat; r.lng = p.lng; r.geoQ = p.q; } }
     if (r.lat != null) { found++; if (!r.pref) r.pref = await prefOf(r.lat, r.lng, r.addr); put('travel', { ...r }); }
   }
   return found;
