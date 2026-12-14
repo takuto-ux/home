@@ -359,7 +359,33 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .flash .wd{text-align:left;padding:10px 0 0}
 .flash .row{justify-content:center;margin-top:16px}
 .flash .row .btn{min-width:130px;padding:13px}
-</style>
+/* プログラミング */
+.cnote{margin:10px 18px 0;font-size:12px}
+.cq{margin:14px 16px 0;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:16px}
+.cqh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ccat{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:7px;background:var(--soft);color:var(--acc)}
+.cqq{font-weight:700;font-size:16px;margin-top:8px;line-height:1.5}
+.code{margin:10px 0 0;padding:12px 14px;border-radius:14px;background:#0c1a14;color:#e4eee8;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre-wrap;word-break:break-word;tab-size:4;text-align:left;border:1px solid rgba(197,216,0,.14)}
+.tk-k{color:#c5d800}.tk-s{color:#ffb86b}.tk-n{color:#7fd4ff}.tk-c{color:#7d968b}
+.cch{display:grid;gap:8px;margin-top:12px}
+.cc{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:11px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);width:100%;font-size:14px;color:var(--tx);line-height:1.5}
+.cc:not([disabled]):active{transform:scale(.99)}
+.cc b{flex:none;width:22px;height:22px;border-radius:7px;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--acc)}
+.cc code,.cres code,.cqs code,.wd code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.cc.ok{border-color:#2f9e44;background:#e3f5e8}.cc.ng{border-color:#e03131;background:#fdeaea}.cc.dim{opacity:.5}
+[data-theme=dark] .cc.ok{background:#12301f;border-color:#3fbf6a}[data-theme=dark] .cc.ng{background:#3a1616;border-color:#ff6b62}
+.cres{margin-top:12px;font-size:15px}.cres.ok b{color:#2f9e44}.cres.ng b{color:var(--red)}
+.cexp{margin-top:8px;background:var(--card2);border-left:3px solid var(--lime);padding:9px 11px;border-radius:0 10px 10px 0;font-size:14px;line-height:1.65}
+.cexp .k{font-size:11px;font-weight:800;color:var(--acc);letter-spacing:.08em;margin-bottom:2px}
+.cqs{font-size:13px;color:var(--sub)}
+.mstrip{position:relative;z-index:2;max-width:1148px;width:calc(100% - 32px);margin:14px auto 0;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:18px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--sh);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.mstrip .ms-i{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(238,42,123,.14);color:#d6336c}
+.mstrip .ms-i svg,.mstrip>svg{width:18px;height:18px}
+.mstrip .ms-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.mstrip .ms-t b{font-size:14px}.mstrip .ms-t span{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mstrip .ms-c{font-size:12px;color:var(--sub);white-space:nowrap}
+.mstrip>svg{color:var(--sub);flex:none}
+@media (max-width:520px){.mstrip .ms-c{display:none}}</style>
 </head>
 <body>
 <div id="bar"></div>
@@ -378,8 +404,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261215d"></script>
-<script src="words.js?v=20261215d"></script>
-<script src="app.js?v=20261215d"></script>
+<script src="data.js?v=20261215e"></script>
+<script src="words.js?v=20261215e"></script>
+<script src="code.js?v=20261215e"></script>
+<script src="app.js?v=20261215e"></script>
 </body>
 </html>

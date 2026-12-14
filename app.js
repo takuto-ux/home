@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -36,6 +36,7 @@ const IC = {
   news: P('<rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 01-2 2M7 8h7M7 12h7M7 16h4"/>'),
   plane: P('<path d="M10.5 13.5L3 11l1.5-1.5 8 .5 4-4a2 2 0 013 3l-4 4 .5 8L14.5 22 12 14.5"/>'),
   book: P('<path d="M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2z"/><path d="M4 20a2 2 0 002 2h13v-4M9 8h6"/>'),
+  code: P('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>'),
   inbox: P('<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/>'),
   gear: P('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.7 1.1V21a2 2 0 01-4 0v-.1A1.6 1.6 0 009 19.4a1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.6 1.6 0 003 14.2H3a2 2 0 010-4h.1A1.6 1.6 0 004.6 9a1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1A1.6 1.6 0 009 4.6h.1A1.6 1.6 0 0010 3.1V3a2 2 0 014 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8V9a1.6 1.6 0 001.5 1H21a2 2 0 010 4h-.1a1.6 1.6 0 00-1.5 1z"/>'),
   plus: P('<path d="M12 5v14M5 12h14"/>'),
@@ -242,6 +243,7 @@ const S = {
   foodCat: '', foodQ: '', foodFav: false,
   tv: { list: 'all', view: 'card', q: '', cat: '', tag: '', pref: '', near: null },
   wtab: 'today', fc: null,
+  cl: '', ctab: 'today', cshow: null, cfq: null,
 };
 const route = () => (location.hash.slice(1).split('?')[0] || 'home');
 const VIEWS = {};
@@ -388,7 +390,7 @@ VIEWS.home = () => {
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
-    tile({ r: 'muse', i: IC.inbox, e: 'MUSE INBOX', n: 'muse 受け取り', b: 'museが読み取った商品・場所・お店を受け取って、買い物と旅行へ', f: `ラボ ${lab}件 · 場所 ${tv.length}件`, tc: 'rgba(238,42,123,.22)' }),
+    (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
   ];
   after = () => { tick(); updWx(); };
   return `<section id="home"><div class="hbg"></div>
@@ -404,6 +406,7 @@ VIEWS.home = () => {
     </div></div>
     <div class="col">${R.join('')}</div>
   </div>
+  <a class="mstrip" href="#muse"><span class="ms-i">${IC.inbox}</span><span class="ms-t"><b>muse 受け取り</b><span>museが読み取った商品・場所・お店を、買い物・旅行へ</span></span><span class="ms-c">ラボ ${lab} · 場所 ${tv.length}</span>${IC.right}</a>
   <div class="ticker"><div class="sec" style="margin:4px 2px 10px"><h3>HEADLINES</h3><a class="lnk" href="#news">もっと見る</a></div>
     <div class="card">${news.length ? news.slice(0, 4).map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || 'ニュースを読み込み中…')}</div>`}</div></div>
   <div class="foot">天気: Open-Meteo ／ ニュース: NHK ONE・ITmedia（RSS）</div>
@@ -1193,8 +1196,137 @@ VIEWS.words = () => {
   ${tabs}${body}</div>`;
 };
 
+/* ===== プログラミング（Python / C / C++・毎日10問・間隔反復）
+   記録は英単語と同じ words ストアに入れる（問題 c:<言語>:<番号>、日ごと cday:<言語>:<日付>）。 ===== */
+const CDAILY = 10;
+const CODE_Q = {};
+for (const L of CODE_LANGS) (CODE_RAW[L.k] || []).forEach((a, i) => { const id = `c:${L.k}:${i + 1}`; CODE_Q[id] = { id, lang: L.k, cat: a[0], q: a[1], code: a[2], ans: a[3], wrong: a[4], exp: a[5] }; });
+const cLang = () => S.cl || localStorage.getItem('hm_cl') || 'py';
+const cOf = lang => Object.values(CODE_Q).filter(q => q.lang === lang);
+const cNew = lang => cOf(lang).filter(q => !get('words', q.id)).slice(0, CDAILY).map(q => q.id);
+function cDay(lang, make) {
+  const id = `cday:${lang}:${today()}`;
+  let d = get('words', id);
+  if (!d && make) d = put('words', { id, list: cNew(lang), res: {} });
+  return d;
+}
+function codeStats(lang) {
+  const t = today();
+  const rs = recs('words').filter(r => CODE_Q[r.id] && (!lang || CODE_Q[r.id].lang === lang));
+  const actOn = s => CODE_LANGS.some(L => (get('words', `cday:${L.k}:${s}`) || {}).act);
+  let streak = 0, day = actOn(t) ? t : addD(t, -1);
+  while (actOn(day)) { streak++; day = addD(day, -1); }
+  const d = lang ? cDay(lang) : null;
+  const ok = rs.reduce((n, r) => n + (r.ok || 0), 0), ng = rs.reduce((n, r) => n + (r.ng || 0), 0);
+  return {
+    streak, due: rs.filter(r => r.due <= t).length, mastered: rs.filter(r => r.lv >= 4).length, learned: rs.length,
+    total: lang ? cOf(lang).length : Object.keys(CODE_Q).length,
+    todayTotal: d ? d.list.length : lang ? cNew(lang).length : 0, todayDone: d ? Object.keys(d.res || {}).length : 0,
+    rate: ok + ng ? Math.round(ok / (ok + ng) * 100) : null,
+  };
+}
+function cAnswer(id, ok, mode) {
+  const t = today(), r = get('words', id) || { id, lv: 0, first: t };
+  const lv = mode === 'today' ? (ok ? Math.max(1, r.lv || 0) : 0) : (ok ? Math.min(6, (r.lv || 0) + 1) : 0);
+  const due = ok ? addD(t, mode === 'today' ? 1 : INT[lv]) : t;
+  put('words', { ...r, lv, due, last: t, ok: (r.ok || 0) + (ok ? 1 : 0), ng: (r.ng || 0) + (ok ? 0 : 1) });
+  const d = cDay(CODE_Q[id].lang, true);
+  put('words', { ...d, act: 1, res: mode === 'today' ? { ...(d.res || {}), [id]: ok ? 1 : 0 } : (d.res || {}) });
+}
+function hsh(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+function cChoices(q) {
+  const a = [q.ans, ...q.wrong]; let h = hsh(q.id);
+  for (let i = a.length - 1; i > 0; i--) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; const j = (h >>> 8) % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const KW = {
+  py: 'def return if elif else for while in not and or is import from class try except finally with as lambda True False None break continue pass yield global',
+  c: 'int char double float void long short unsigned signed return if else for while do switch case default break continue struct static const sizeof enum typedef #include #define',
+  cpp: 'int char double float void long unsigned bool auto return if else for while do switch case default break continue struct class public private protected virtual override const static template typename namespace using new delete try catch throw true false nullptr operator',
+};
+const KWS = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
+function hl(code, lang) {
+  const re = lang === 'py' ? /(#.*$)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)/gm
+    : /(\/\/.*$|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|(#\s*[a-z]+|\b[A-Za-z_]\w*\b)/gm;
+  let out = '', last = 0;
+  code.replace(re, (m, c, s, n, w, off) => {
+    out += esc(code.slice(last, off)); last = off + m.length;
+    const cls = c ? 'tk-c' : s ? 'tk-s' : n ? 'tk-n' : KWS[lang].has(m) ? 'tk-k' : '';
+    out += cls ? `<span class="${cls}">${esc(m)}</span>` : esc(m);
+    return m;
+  });
+  return out + esc(code.slice(last));
+}
+const JP = /[ぁ-んァ-ヶ一-龠]/;
+const cTxt = s => JP.test(s) ? `<span>${esc(s)}</span>` : `<code>${esc(s)}</code>`;
+const cPre = q => q.code ? `<pre class="code">${hl(q.code, q.lang)}</pre>` : '';
+function cQuiz(q, pick, label) {
+  const ch = cChoices(q), done = pick != null, ok = done && ch[pick] === q.ans;
+  return `<div class="cq" id="cq"><div class="cqh"><span class="ccat">${esc(q.cat)}</span><span class="muted">${label}</span></div>
+    <div class="cqq">${esc(q.q)}</div>${cPre(q)}
+    <div class="cch">${ch.map((c, i) => `<button class="cc ${done ? (c === q.ans ? 'ok' : i === pick ? 'ng' : 'dim') : ''}" data-act="cpick" data-id="${esc(q.id)}" data-i="${i}" ${done ? 'disabled' : ''}><b>${'ABCD'[i]}</b>${cTxt(c)}</button>`).join('')}</div>
+    ${done ? `<div class="cres ${ok ? 'ok' : 'ng'}"><b>${ok ? '正解！' : '不正解'}</b>${ok ? '' : ` 正解は ${cTxt(q.ans)}`}</div>
+    <div class="cexp"><div class="k">解説</div>${esc(q.exp)}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" data-act="cnext">次へ${IC.right}</button></div>` : ''}</div>`;
+}
+function cItem(q) {
+  const r = get('words', q.id);
+  const st = r ? (r.lv >= 4 ? '<span class="st ok">定着</span>' : r.lv >= 1 ? `<span class="st ok">Lv${r.lv}</span>` : '<span class="st re">要復習</span>') : '';
+  const first = q.code ? q.code.split('\n').find(s => s.trim()) : '';
+  return `<details class="wc"><summary><div class="m"><span class="ccat">${esc(q.cat)}</span> <span class="cqs">${esc(q.q)}</span>${first ? `<div class="cqs"><code>${esc(first.length > 44 ? first.slice(0, 44) + '…' : first)}</code></div>` : ''}</div>${st}</summary>
+    <div class="wd">${cPre(q)}<div><div class="k">答え</div>${cTxt(q.ans)}</div><div><div class="k">解説</div>${esc(q.exp)}</div>${r ? `<div class="muted" style="font-size:12px">正解 ${r.ok || 0}回 · 不正解 ${r.ng || 0}回</div>` : ''}</div></details>`;
+}
+VIEWS.code = () => {
+  const L = cLang(), Lo = CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0], st = codeStats(L), all = codeStats();
+  const tab = S.ctab || 'today', t = today();
+  const lseg = `<div class="seg">${CODE_LANGS.map(l => `<button data-act="clang" data-v="${l.k}" class="${l.k === L ? 'on' : ''}">${l.n}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg">${[['today', `今日の${CDAILY}問`], ['review', `復習 ${st.due}`], ['all', '解いた問題']].map(([k, l]) => `<button data-act="ctab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const cur = S.cshow && CODE_Q[S.cshow.id] && CODE_Q[S.cshow.id].lang === L && S.cshow.mode === tab ? S.cshow : null;
+  let body = '';
+  if (tab === 'today') {
+    const d = cDay(L, true), ids = d.list.filter(id => CODE_Q[id]), res = d.res || {};
+    const done = Object.keys(res).length, next = ids.find(id => !(id in res));
+    const prog = `<div class="prog"><i style="width:${ids.length ? done / ids.length * 100 : 0}%"></i></div>`;
+    if (cur) body = prog + cQuiz(CODE_Q[cur.id], cur.pick, `今日 ${ids.indexOf(cur.id) + 1}/${ids.length}`);
+    else if (next) body = prog + cQuiz(CODE_Q[next], null, `今日 ${ids.indexOf(next) + 1}/${ids.length}`);
+    else if (!ids.length) body = `<div class="flash"><div class="big" style="font-size:22px">${esc(Lo.n)}の問題はすべて解きました 🎉</div><div class="muted">新しい問題は準備中です。復習を続けましょう。</div></div>`;
+    else {
+      const okN = ids.filter(id => res[id]).length;
+      body = prog + `<div class="flash"><div class="muted">今日の${esc(Lo.n)}</div><div class="big">${okN} / ${ids.length} 正解</div>
+        <div class="muted">${okN === ids.length ? '全問正解！' : '間違えた問題は「復習」に入っています。'}${CODE_LANGS.filter(l => l.k !== L).map(l => l.n).join('・')}もどうぞ。</div></div>
+        <div class="sec"><h3>今日の問題</h3><span class="muted">タップで解説</span></div><div class="card">${ids.map(id => cItem(CODE_Q[id])).join('')}</div>`;
+    }
+  } else if (tab === 'review') {
+    if (!S.cfq || S.cfq.lang !== L) S.cfq = { lang: L, q: recs('words').filter(r => CODE_Q[r.id] && CODE_Q[r.id].lang === L && r.due <= t).sort((a, b) => a.lv - b.lv).map(r => r.id) };
+    const id = cur ? cur.id : S.cfq.q[0];
+    body = id ? cQuiz(CODE_Q[id], cur ? cur.pick : null, `残り ${S.cfq.q.length}問`)
+      : `<div class="flash"><div class="big" style="font-size:22px">復習待ちはありません 🎉</div><div class="muted">正解した問題は 1→3→7→14→30→60日後 に、間違えた問題はその日のうちに復習に出てきます。</div></div>`;
+  } else {
+    const rs = cOf(L).filter(q => get('words', q.id));
+    body = `<div class="sec"><h3>解いた問題 ${rs.length}</h3><span class="muted">全${cOf(L).length}問中</span></div>
+    <div class="card">${rs.length ? rs.map(cItem).join('') : '<div class="empty">まだありません</div>'}</div>`;
+  }
+  return hd('プログラミング') + `<div class="page">
+  <div class="hero2"><div class="l">PYTHON · C · C++ · DAILY ${CDAILY}</div><h2>${esc(Lo.n)}を、毎日${CDAILY}問ずつ</h2><div class="row"><span class="tag">構文</span><span class="tag">関数</span><span class="tag">出力を当てる</span><span class="tag">間違い探し</span></div></div>
+  ${lseg}
+  <div class="stat3"><div class="fire"><b class="num">${all.streak}</b><span>連続日数</span></div><div><b class="num">${st.rate == null ? '-' : st.rate + '%'}</b><span>正解率</span></div><div><b class="num">${st.due}</b><span>復習待ち</span></div><div><b class="num">${st.mastered}</b><span>定着</span></div></div>
+  ${tabs}${Lo.note ? `<div class="muted cnote">${esc(Lo.note)}</div>` : ''}${body}</div>`;
+};
+
 /* ===== 操作 ===== */
 const ACT = {
+  clang: el => { S.cl = el.dataset.v; localStorage.setItem('hm_cl', S.cl); S.cshow = null; S.cfq = null; render(); },
+  ctab: el => { S.ctab = el.dataset.v; S.cshow = null; S.cfq = null; render(); },
+  cpick: el => {
+    const q = CODE_Q[el.dataset.id]; if (!q) return;
+    const i = +el.dataset.i, ok = cChoices(q)[i] === q.ans, mode = S.ctab === 'review' ? 'review' : 'today';
+    cAnswer(q.id, ok, mode); S.cshow = { id: q.id, pick: i, ok, mode }; render();
+  },
+  cnext: () => {
+    const c = S.cshow; S.cshow = null;
+    if (c && c.mode === 'review' && S.cfq) { const i = S.cfq.q.indexOf(c.id); if (i >= 0) S.cfq.q.splice(i, 1); if (!c.ok) S.cfq.q.push(c.id); }
+    render(); const el = $('#cq') || $('.flash'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
   settings: settingsSheet,
   syncNow: async () => { toast((await sync()) ? '同期しました' : '同期できませんでした'); closeSheet(); render(); },
   logout: () => { closeSheet(); logout(); },
