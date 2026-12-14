@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -381,7 +381,7 @@ VIEWS.home = () => {
     tile({ r: 'sched', href: SCHEDULE_URL, i: IC.cal, e: 'SCHEDULE', n: '予定・メモ・タスク', b: 'スケジュールアプリを開いて、予定やタスクを確認', f: '別のアプリで開く', tc: 'rgba(43,108,212,.25)' }),
     tile({ r: 'shop', i: IC.bag, e: 'SHOPPING', n: '買い物', b: top ? `1位 ${esc(top.name)}` : 'おすすめランキング', f: `${shopItems().length}品 · ラボ ${lab}`, tc: 'rgba(255,190,60,.3)' }),
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
-    tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: h.wa || h.sl || h.w ? `水 ${h.wa || 0}杯${h.sl ? ` · 睡眠 ${h.sl}h` : ''}${h.w ? ` · ${h.w}kg` : ''}` : esc(tipOfDay()), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
+    tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
   ];
   const R = [
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
@@ -767,48 +767,102 @@ VIEWS.food = () => {
 
 /* ===== 健康 ===== */
 const MOODS = ['😣', '😕', '😐', '🙂', '😄'];
+/* 健康: 手入力の値を優先し、なければ iPhone ヘルスケア（ショートカットから届く hk）の値を使う */
+const hv = h => { const k = h.hk || {}; return { w: h.w ?? k.weight, st: h.st ?? k.steps, sl: h.sl ?? k.sleep, fw: h.w == null && k.weight != null, fst: h.st == null && k.steps != null, fsl: h.sl == null && k.sleep != null }; };
+const fromIp = '<span class="ip">iPhone</span>';
 VIEWS.health = () => {
-  const t = today(), h = get('health', t) || {};
+  const t = today(), h = get('health', t) || {}, v = hv(h);
   const wa = h.wa || 0;
+  const k = h.hk, last = recs('health').filter(r => r.hk).sort((a, b) => b.id.localeCompare(a.id))[0];
   after = drawHealthChart;
+  const hkCard = `<div class="card" style="margin-top:10px"><div class="pad">
+    <div class="row" style="justify-content:space-between"><div style="font-weight:700">${IC.heart.replace('<svg', '<svg style="width:18px;height:18px;vertical-align:-3px;color:#e05a7a"')} iPhone ヘルスケア（自動）</div><button class="btn sm" data-act="hkGuide">${k || last ? '連携の設定' : 'iPhoneと連携する'}</button></div>
+    ${k ? `<div class="hk">
+      <div><b class="num">${k.steps != null ? k.steps.toLocaleString() : '-'}</b><span>歩数</span></div>
+      <div><b class="num">${k.kcal != null ? k.kcal.toLocaleString() : '-'}</b><span>消費kcal</span></div>
+      <div><b class="num">${k.exercise ?? '-'}</b><span>運動(分)</span></div>
+      <div><b class="num">${k.distance ?? '-'}</b><span>距離(km)</span></div></div>
+      ${k.workouts ? `<div class="muted" style="margin-top:8px;white-space:pre-line">ワークアウト：${esc(k.workouts)}</div>` : ''}
+      <div class="muted" style="margin-top:8px">受け取り ${new Date(k.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${k.weight != null ? ` · 体重 ${k.weight}kg` : ''}</div>`
+      : `<div class="muted" style="margin-top:8px;line-height:1.7">${last ? `今日の分はまだ届いていません（最後に届いたのは ${md(last.id)}）。毎晩の自動実行で届きます。` : 'iPhoneの「ショートカット」アプリで毎晩、歩数・消費カロリー・運動時間・距離・体重をここへ送れます。右上のボタンから設定方法を見られます。'}</div>`}
+  </div></div>`;
   return hd('健康') + `<div class="page">
   <div class="hero2"><div class="l">TODAY'S TIP</div><h2 style="font-size:16px;font-weight:600">${esc(tipOfDay())}</h2></div>
   <div class="sec"><h3>今日の記録 · ${md(t)}</h3></div>
+  ${hkCard}
   <div class="hgrid">
     <div class="hbox"><div class="l">${IC.drop}水分</div><div class="v num">${wa}<small>杯</small></div>
       <div class="step"><button data-act="water" data-v="-1" aria-label="1杯減らす">−</button><button data-act="water" data-v="1" aria-label="1杯増やす">＋</button></div>
       <div class="cups">${Array.from({ length: 8 }, (_, i) => `<i class="${i < wa ? 'on' : ''}"></i>`).join('')}</div></div>
-    <div class="hbox"><div class="l">${IC.moon}睡眠</div><div class="v num">${h.sl ?? '-'}<small>時間</small></div><input type="number" step="0.5" min="0" max="16" inputmode="decimal" data-h="sl" value="${h.sl ?? ''}" placeholder="例 7" aria-label="睡眠時間"></div>
-    <div class="hbox"><div class="l">${IC.scale}体重</div><div class="v num">${h.w ?? '-'}<small>kg</small></div><input type="number" step="0.1" min="20" max="200" inputmode="decimal" data-h="w" value="${h.w ?? ''}" placeholder="例 65.0" aria-label="体重"></div>
-    <div class="hbox"><div class="l">${IC.walk}歩数</div><div class="v num">${h.st != null ? Number(h.st).toLocaleString() : '-'}<small>歩</small></div><input type="number" step="100" min="0" inputmode="numeric" data-h="st" value="${h.st ?? ''}" placeholder="例 8000" aria-label="歩数"></div>
+    <div class="hbox"><div class="l">${IC.moon}睡眠${v.fsl ? fromIp : ''}</div><div class="v num">${v.sl ?? '-'}<small>時間</small></div><input type="number" step="0.5" min="0" max="16" inputmode="decimal" data-h="sl" value="${h.sl ?? ''}" placeholder="${v.fsl ? v.sl : '例 7'}" aria-label="睡眠時間"></div>
+    <div class="hbox"><div class="l">${IC.scale}体重${v.fw ? fromIp : ''}</div><div class="v num">${v.w ?? '-'}<small>kg</small></div><input type="number" step="0.1" min="20" max="200" inputmode="decimal" data-h="w" value="${h.w ?? ''}" placeholder="${v.fw ? v.w : '例 65.0'}" aria-label="体重"></div>
+    <div class="hbox"><div class="l">${IC.walk}歩数${v.fst ? fromIp : ''}</div><div class="v num">${v.st != null ? Number(v.st).toLocaleString() : '-'}<small>歩</small></div><input type="number" step="100" min="0" inputmode="numeric" data-h="st" value="${h.st ?? ''}" placeholder="${v.fst ? v.st : '例 8000'}" aria-label="歩数"></div>
   </div>
   <div class="card" style="margin-top:10px"><div class="pad"><div class="muted" style="font-weight:700;margin-bottom:6px">今日の気分</div>
     <div class="row" style="justify-content:space-between">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i + 1}" style="font-size:28px;padding:4px 8px;border-radius:12px;${h.md === i + 1 ? 'background:var(--soft);outline:2px solid var(--g2)' : 'opacity:.6'}" aria-label="気分${i + 1}">${m}</button>`).join('')}</div></div></div>
   <div class="sec"><h3>この2週間</h3><span class="muted">棒＝睡眠　線＝体重</span></div>
   <div class="card"><div class="chart" id="hChart"></div></div>
+  <div class="sec"><h3>歩数・消費カロリー</h3><span class="muted">棒＝歩数　線＝kcal</span></div>
+  <div class="card"><div class="chart" id="sChart"></div></div>
   </div>`;
 };
 function drawHealthChart() {
   const el = $('#hChart'); if (!el) return;
   const days = Array.from({ length: 14 }, (_, i) => addD(today(), i - 13));
-  const rows = days.map(d => get('health', d) || {});
+  const rows = days.map(d => hv(get('health', d) || {}));
   const W = 340, H = 150, x0 = 26, x1 = W - 26, y0 = 12, y1 = H - 22;
   const bw = (x1 - x0) / 14;
+  const lab = (s, i) => i % 2 === 1 ? `<text x="${x0 + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="9" fill="var(--sub)">${pd(days[i]).getDate()}</text>` : '';
+  const line = (vals, color, unit) => {
+    const ps = vals.map((v, i) => [i, Number(v)]).filter(p => p[1]);
+    if (!ps.length) return '';
+    const mn = Math.min(...ps.map(p => p[1])), mx = Math.max(...ps.map(p => p[1])), pad = Math.max(1, (mx - mn) * .15);
+    const lo = mn - pad, hi = mx + pad;
+    const pts = ps.map(([i, w]) => [x0 + i * bw + bw / 2, y1 - (w - lo) / (hi - lo) * (y1 - y0)]);
+    return `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color}"/>`).join('')
+      + `<text x="${W - 2}" y="${y0 + 4}" text-anchor="end" font-size="9" fill="var(--sub)">${hi.toFixed(0)}${unit}</text><text x="${W - 2}" y="${y1}" text-anchor="end" font-size="9" fill="var(--sub)">${lo.toFixed(0)}${unit}</text>`;
+  };
   let s = '';
-  rows.forEach((r, i) => {
-    const x = x0 + i * bw;
-    if (r.sl) { const h = Math.min(12, r.sl) / 12 * (y1 - y0); s += `<rect x="${x + bw * .18}" y="${y1 - h}" width="${bw * .64}" height="${h}" rx="3" fill="rgba(0,112,79,.35)"/>`; }
-    if (i % 2 === 1) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="9" fill="var(--sub)">${pd(days[i]).getDate()}</text>`;
-  });
-  const ws = rows.map((r, i) => [i, Number(r.w)]).filter(p => p[1]);
-  if (ws.length) {
-    const mn = Math.min(...ws.map(p => p[1])) - 1, mx = Math.max(...ws.map(p => p[1])) + 1;
-    const pts = ws.map(([i, w]) => [x0 + i * bw + bw / 2, y1 - (w - mn) / (mx - mn) * (y1 - y0)]);
-    s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#c59a00" stroke-width="2"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#c59a00"/>`).join('');
-    s += `<text x="${W - 2}" y="${y0 + 4}" text-anchor="end" font-size="9" fill="var(--sub)">${mx.toFixed(0)}kg</text><text x="${W - 2}" y="${y1}" text-anchor="end" font-size="9" fill="var(--sub)">${mn.toFixed(0)}kg</text>`;
-  }
-  s += `<text x="2" y="${y0 + 4}" font-size="9" fill="var(--sub)">12h</text><text x="2" y="${y1}" font-size="9" fill="var(--sub)">0</text>`;
+  rows.forEach((r, i) => { if (r.sl) { const h = Math.min(12, r.sl) / 12 * (y1 - y0); s += `<rect x="${x0 + i * bw + bw * .18}" y="${y1 - h}" width="${bw * .64}" height="${h}" rx="3" fill="rgba(0,112,79,.35)"/>`; } s += lab('', i); });
+  s += line(rows.map(r => r.w), '#c59a00', 'kg') + `<text x="2" y="${y0 + 4}" font-size="9" fill="var(--sub)">12h</text><text x="2" y="${y1}" font-size="9" fill="var(--sub)">0</text>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s}</svg>` + (rows.some(r => r.sl || r.w) ? '' : '<div class="empty" style="padding:6px">記録するとここにグラフが出ます</div>');
+  const e2 = $('#sChart'); if (!e2) return;
+  const raw = days.map(d => get('health', d) || {});
+  const st = rows.map(r => Number(r.st) || 0), kc = raw.map(r => (r.hk || {}).kcal);
+  const smax = Math.max(10000, ...st);
+  let s2 = '';
+  st.forEach((v, i) => { if (v) { const h = v / smax * (y1 - y0); s2 += `<rect x="${x0 + i * bw + bw * .18}" y="${y1 - h}" width="${bw * .64}" height="${h}" rx="3" fill="${v >= 8000 ? 'rgba(197,216,0,.75)' : 'rgba(0,112,79,.35)'}"/>`; } s2 += lab('', i); });
+  s2 += `<line x1="${x0}" x2="${x1}" y1="${y1 - 8000 / smax * (y1 - y0)}" y2="${y1 - 8000 / smax * (y1 - y0)}" stroke="var(--sub)" stroke-width=".6" stroke-dasharray="3 3"/><text x="2" y="${y1 - 8000 / smax * (y1 - y0) + 3}" font-size="9" fill="var(--sub)">8千</text>`;
+  s2 += line(kc, '#e05a7a', '');
+  e2.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s2}</svg>` + (st.some(Boolean) ? '' : '<div class="empty" style="padding:6px">iPhoneから届くか、歩数を入れるとグラフが出ます</div>');
+}
+/* iPhone ショートカットの作り方 */
+function hkGuide() {
+  const step = (n, t, d) => `<li><b>${t}</b>${d ? `<div class="muted" style="margin-top:3px;line-height:1.7">${d}</div>` : ''}</li>`;
+  const sample = (kind, v) => step('', `「ヘルスケアのサンプルを検索」→ 種類「${kind}」`, `条件「開始日」「今日である」。続けて「統計を計算」（合計）を置き、「変数を設定」で名前を <code>${v}</code> にする。`);
+  openSheet(`<h2>iPhone ヘルスケアと連携<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="guide">
+  <p>iPhoneの「ショートカット」アプリが毎晩、ヘルスケアの数値をホームの保存先に送ります。最初に一度だけ、下の手順でショートカットを作って自動実行をオンにしてください。</p>
+  <h3>送り先（コピーして使う）</h3>
+  <div class="cp"><input id="hkUrl" readonly value="${esc(API_URL)}"><button class="btn sm pri" data-act="copyUrl">コピー</button></div>
+  <h3>1. ショートカットを作る</h3>
+  <p class="muted">ショートカット App →「ショートカット」タブ → 右上の「＋」。名前は「ホームに健康を送る」など。</p>
+  <ol>
+  ${sample('歩数', 'steps')}
+  ${sample('アクティブエネルギー', 'kcal')}
+  ${sample('エクササイズ時間', 'exercise')}
+  ${sample('歩行＋ランニングの距離', 'distance')}
+  ${step('', '「ヘルスケアのサンプルを検索」→ 種類「体重」', '条件「開始日」「過去7日間」、並び順「最新が先」、「制限」をオンにして 1件。「変数を設定」で名前を <code>weight</code> にする。')}
+  ${step('', '「日付を書式設定」', '日付は「現在の日付」、日付フォーマット「カスタム」で <code>yyyy-MM-dd</code>、時刻フォーマット「なし」。「変数を設定」で名前を <code>date</code> にする。')}
+  ${step('', '「URLの内容を取得」', 'URLに上の送り先を貼る。「表示を増やす」→ 方法「POST」、本文を要求「JSON」。フィールドを追加（すべて「テキスト」）：<br><code>action</code> = <code>healthIn</code><br><code>pass</code> = ホームのパスワード<br><code>date</code> = 変数 date<br><code>steps</code> / <code>kcal</code> / <code>exercise</code> / <code>distance</code> / <code>weight</code> = それぞれの変数')}
+  ${step('', '（任意）「通知を表示」', '本文に「URLの内容」を入れると、送れたかがわかります（<code>"ok":true</code> なら成功）。')}
+  </ol>
+  <h3>2. 一度手で実行する</h3>
+  <p class="muted" style="line-height:1.7">作ったショートカットをタップして実行し、ヘルスケアの読み取りと送信の確認が出たら「許可」（送信は「常に許可」）。この画面を開き直して「iPhone ヘルスケア」に数値が出れば成功です。</p>
+  <h3>3. 毎晩の自動実行をオンにする</h3>
+  <p class="muted" style="line-height:1.7">ショートカット App →「オートメーション」タブ → 右上「＋」→「時刻」→ 時刻 <b>23:45</b>、「毎日」、<b>「すぐに実行」</b>を選ぶ → 次へ → 作ったショートカットを選ぶ。<br>その日の分を何度送っても上書きされるだけなので、日中に手で実行してもかまいません。</p>
+  <p class="muted" style="line-height:1.7">メモ：手で入れた体重・歩数があればそちらを優先して表示します。パスワードはショートカットの中に保存されるので、ショートカットを人に共有しないでください。</p>
+  </div>`);
 }
 function setHealth(k, v) {
   const t = today(), h = { ...(get('health', today()) || {}), id: t };
@@ -1091,6 +1145,8 @@ const ACT = {
   editItem: el => itemSheet(el.dataset.id),
   delItem: el => { if (!confirm('削除しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('削除しました'); },
   fav: (el, ev) => { ev.preventDefault(); const id = 'fav:' + el.dataset.id, f = get('food', id); put('food', { id, on: !(f && f.on) }); render(); },
+  hkGuide,
+  copyUrl: async () => { const i = $('#hkUrl'); try { await navigator.clipboard.writeText(i.value); toast('コピーしました'); } catch (e) { i.select(); document.execCommand('copy'); toast('コピーしました'); } },
   foodTab: el => { S.foodTab = el.dataset.v; render(); },
   buyReset: () => { if (!confirm('今週の買い物リストのチェックを全部外しますか？')) return; recs('food').filter(r => r.id.startsWith('buy:' + weekStart() + ':') && r.on).forEach(r => put('food', { ...r, on: false })); render(); },
   openRecipe: el => { const r = RECIPES.find(x => x.id === el.dataset.id); S.foodTab = 'recipe'; S.foodQ = r ? r.name : ''; S.foodCat = ''; S.foodFav = false; render(); const d = $('#recipeList details.rc'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },

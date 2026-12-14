@@ -118,8 +118,38 @@ function route_(req) {
     case 'getAll': { const o = {}; KEYS.forEach(k => o[k] = read_(k)); return o; }
     case 'put': return put_(key_(req.key), req.recs || {});
     case 'news': return news_(String(req.cat || 'top'));
+    case 'healthIn': return healthIn_(req);
   }
   throw new Error('unknown action');
+}
+
+/** iPhone のショートカットから、ヘルスケアの1日分を受け取る（健康タブの hk に入れる）
+ *  送る項目: date(yyyy-MM-dd, 省略時は今日) steps kcal exercise distance weight workouts sleep  ※数値は "8,123" や "65.2 kg" でも可 */
+function num_(v) {
+  if (v == null || v === '') return null;
+  if (Array.isArray(v)) v = v[0];
+  const n = parseFloat(String(v).replace(/[,，\s]/g, '').replace(/[^\d.\-]/g, ''));
+  return isFinite(n) ? n : null;
+}
+function healthIn_(req) {
+  let date = String(req.date || '').trim().replace(/\//g, '-');
+  const m = date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  date = m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const hk = { at: Date.now() };
+  const put = (k, v, d) => { const n = num_(v); if (n != null) hk[k] = d == null ? Math.round(n) : Math.round(n * Math.pow(10, d)) / Math.pow(10, d); };
+  put('steps', req.steps); put('kcal', req.kcal); put('exercise', req.exercise);
+  put('distance', req.distance, 2); put('weight', req.weight, 1); put('sleep', req.sleep, 1);
+  if (req.workouts) hk.workouts = String(Array.isArray(req.workouts) ? req.workouts.join('\n') : req.workouts).slice(0, 500);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const cur = read_('health');
+    const rec = cur[date] && !cur[date].del ? cur[date] : { id: date };
+    rec.hk = Object.assign({}, rec.hk || {}, hk); rec.u = Date.now();   // 空で届いた項目は前の値を残す
+    cur[date] = rec;
+    write_('health', cur);
+    return { saved: date, hk: rec.hk };
+  } finally { lock.releaseLock(); }
 }
 
 /** id → レコード を合わせる。u が新しい方を残す（削除は del:1 のレコードとして残る） */
