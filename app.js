@@ -360,7 +360,7 @@ VIEWS.home = () => {
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
-    tile({ r: 'muse', i: IC.inbox, e: 'MUSE INBOX', n: 'muse 受け取り', b: 'museが読み取ったおすすめを受け取って、買い物ランキングへ', f: `受け取り ${lab}件`, tc: 'rgba(238,42,123,.22)' }),
+    tile({ r: 'muse', i: IC.inbox, e: 'MUSE INBOX', n: 'muse 受け取り', b: 'museが読み取った商品・場所・お店を受け取って、買い物と旅行へ', f: `ラボ ${lab}件 · 場所 ${tv.length}件`, tc: 'rgba(238,42,123,.22)' }),
   ];
   after = () => { tick(); updWx(); };
   return `<section id="home"><div class="hbg"></div>
@@ -459,13 +459,19 @@ function saveItem(o, id) {
 function findSame(o) { const k = norm(o.name) + '|' + norm(o.brand); return recs('shop').find(r => r.t === 'item' && norm(r.name) + '|' + norm(r.brand) === k) || null; }
 const clean = o => { const r = {}; ['name', 'brand', 'price', 'cat', 'src', 'post', 'amz', 'memo'].forEach(k => { r[k] = String(o[k] ?? '').trim().slice(0, 500); }); return r; };
 
-/* ===== muse 受け取り（機械が操作しやすい、ラベルのはっきりした画面） ===== */
+/* ===== muse 受け取り（機械が操作しやすい、ラベルのはっきりした画面） =====
+   種類: shop（買い物ランキングへ）/ travel（旅行の「行きたい」へ）/ food（飲食店として旅行の「行きたい」へ） */
+const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）']];
+const museType = () => { const m = location.hash.match(/type=(shop|travel|food)/); return m ? m[1] : S.museType || 'shop'; };
 VIEWS.muse = () => {
   after = renderMuseRecent;
-  return hd('muse 受け取り') + `<main class="muse" id="muse" data-page="muse-inbox">
-  <p class="note">museが読み取ったおすすめ（大人男子ラボなど）をここに入力して保存すると、<a href="#shop" style="color:var(--acc);font-weight:700">買い物ランキング</a>に入ります。保存先は他のデータと同じ（スマホとPCで共有）。同じ商品名＋ブランドは上書き更新されます。</p>
-  <h2 id="muse-single-title">1件ずつ登録する</h2>
-  <form id="muse-form" class="box" aria-labelledby="muse-single-title" autocomplete="off">
+  const ty = S.museType = museType();
+  const radios = `<fieldset id="muse-type" class="box" style="border:1px solid var(--line)"><legend style="font-weight:700;font-size:13px;padding:0 6px">保存先の種類（最初に選ぶ）</legend>
+    ${MUSE_TYPES.map(([k, l]) => `<label for="muse-type-${k}" style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:600"><input type="radio" name="muse-type" id="muse-type-${k}" value="${k}" ${ty === k ? 'checked' : ''} style="width:auto">${l}</label>`).join('')}
+  </fieldset>`;
+  const shop = `<p class="note">保存すると <a href="#shop" style="color:var(--acc);font-weight:700">買い物ランキング</a> に入ります。同じ商品名＋ブランドは上書き更新されます。</p>
+  <h2 id="muse-single-title">1件ずつ登録する（買い物）</h2>
+  <form id="muse-form" class="box" aria-labelledby="muse-single-title" autocomplete="off" data-type="shop">
     <label for="muse-name">商品名（必須）</label><input id="muse-name" name="name" required placeholder="例：レザーキーケース">
     <label for="muse-brand">ブランド</label><input id="muse-brand" name="brand" placeholder="例：PORTER">
     <label for="muse-price">価格</label><input id="muse-price" name="price" placeholder="例：13,200円">
@@ -476,14 +482,41 @@ VIEWS.muse = () => {
     <label for="muse-source">出典</label><input id="muse-source" name="src" value="${esc(LAB)}">
     <button type="submit" id="muse-save">保存する</button>
   </form>
-  <h2 id="muse-bulk-title">まとめて貼り付けて登録する</h2>
-  <form id="muse-bulk-form" class="box" aria-labelledby="muse-bulk-title">
+  <h2 id="muse-bulk-title">まとめて貼り付けて登録する（買い物）</h2>
+  <form id="muse-bulk-form" class="box" aria-labelledby="muse-bulk-title" data-type="shop">
     <label for="muse-bulk">まとめて貼る欄（1行に1件）</label>
     <p class="note" id="muse-bulk-help">区切りは「 | 」かタブ。順番は <code>商品名 | ブランド | 価格 | 投稿のURL | メモ</code>。URLはどの位置でも自動で見分けます。JSON（<code>[{"name":"","brand":"","price":"","post_url":"","product_url":"","category":"","note":""}]</code>）も貼れます。</p>
     <textarea id="muse-bulk" name="bulk" aria-describedby="muse-bulk-help" placeholder="レザーキーケース | PORTER | 13,200円 | https://www.instagram.com/p/xxxx | 長く使える定番&#10;ミニ財布 | abrAsus | 15,000円 | https://www.instagram.com/p/yyyy | 薄くて軽い"></textarea>
     <label for="muse-bulk-source">出典（まとめて登録する分）</label><input id="muse-bulk-source" name="src" value="${esc(LAB)}">
     <button type="submit" id="muse-bulk-save">まとめて保存する</button>
+  </form>`;
+  const isFood = ty === 'food', defCat = isFood ? '飲食' : '観光', word = isFood ? 'お店' : '場所';
+  const place = `<p class="note">保存すると <a href="#travel" style="color:var(--acc);font-weight:700">旅行</a> の「行きたい」リストに入ります（${isFood ? 'カテゴリは「飲食」' : 'カテゴリは選べます'}）。住所・エリアと名前から位置を自動で探し、地図・都道府県の地図・Googleマップで開くボタンに反映します。同じ名前＋住所は上書き更新されます。</p>
+  <h2 id="muse-place-title">1件ずつ登録する（${isFood ? '飲食' : '旅行'}）</h2>
+  <form id="muse-place-form" class="box" aria-labelledby="muse-place-title" autocomplete="off" data-type="${ty}">
+    <label for="muse-place-name">${word}の名前（必須）</label><input id="muse-place-name" name="name" required placeholder="${isFood ? '例：〇〇食堂' : '例：日光東照宮'}">
+    <label for="muse-place-address">住所・エリア</label><input id="muse-place-address" name="addr" placeholder="${isFood ? '例：東京都渋谷区神南1-2-3 / 渋谷' : '例：栃木県日光市山内2301'}">
+    <label for="muse-place-category">カテゴリ</label><select id="muse-place-category" name="cat">${TCATS.map(c => `<option value="${esc(c.k)}" ${c.k === defCat ? 'selected' : ''}>${esc(c.k)}</option>`).join('')}</select>
+    <label for="muse-place-tags">タグ（読点・カンマ・空白で区切る）</label><input id="muse-place-tags" name="tags" placeholder="${isFood ? '例：ラーメン、デート、深夜営業' : '例：紅葉、日帰り'}">
+    <label for="muse-place-post-url">投稿のURL</label><input id="muse-place-post-url" name="post" type="url" placeholder="https://www.instagram.com/p/...">
+    <label for="muse-place-url">${word}のURL（公式サイト・食べログなど・任意）</label><input id="muse-place-url" name="url" type="url">
+    <label for="muse-place-gmap">GoogleマップのURL（任意）</label><input id="muse-place-gmap" name="gmap" type="url" placeholder="https://maps.app.goo.gl/...">
+    <label for="muse-place-note">ひとことメモ</label><textarea id="muse-place-note" name="memo" placeholder="${isFood ? 'おすすめメニュー・雰囲気など' : '見どころ・行きたい理由など'}"></textarea>
+    <label for="muse-place-list">リスト</label><select id="muse-place-list" name="list"><option value="want" selected>行きたい</option><option value="reg">行きつけ</option></select>
+    <label for="muse-place-source">出典</label><input id="muse-place-source" name="src" placeholder="例：Instagram @xxxx">
+    <button type="submit" id="muse-place-save">保存する</button>
   </form>
+  <h2 id="muse-place-bulk-title">まとめて貼り付けて登録する（${isFood ? '飲食' : '旅行'}）</h2>
+  <form id="muse-place-bulk-form" class="box" aria-labelledby="muse-place-bulk-title" data-type="${ty}">
+    <label for="muse-place-bulk">まとめて貼る欄（1行に1件）</label>
+    <p class="note" id="muse-place-bulk-help">区切りは「 | 」かタブ。順番は <code>名前 | 住所・エリア | カテゴリ | タグ | メモ</code>。カテゴリ・タグ・メモは省略可。タグは <code>#ラーメン #デート</code> の形でも可。URLはどの位置でも自動で見分けます（Instagram等＝投稿、Googleマップ＝地図、その他＝お店のURL）。JSON（<code>[{"name":"","address":"","category":"","tags":[],"post_url":"","url":"","gmap_url":"","note":""}]</code>）も貼れます。</p>
+    <textarea id="muse-place-bulk" name="bulk" aria-describedby="muse-place-bulk-help" placeholder="${isFood ? '〇〇食堂 | 東京都渋谷区神南1-2-3 | 飲食 | #定食 #ランチ | https://www.instagram.com/p/xxxx | 唐揚げ定食が名物' : '日光東照宮 | 栃木県日光市山内2301 | 観光 | #世界遺産 | https://www.instagram.com/p/xxxx | 秋の紅葉'}"></textarea>
+    <label for="muse-place-bulk-source">出典（まとめて登録する分）</label><input id="muse-place-bulk-source" name="src">
+    <button type="submit" id="muse-place-bulk-save">まとめて保存する</button>
+  </form>`;
+  return hd('muse 受け取り') + `<main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
+  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店など）をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
+  ${radios}${ty === 'shop' ? shop : place}
   <div id="muse-result" role="status" aria-live="polite"></div>
   <h2>最近受け取ったもの</h2>
   <ol id="muse-recent" class="box" aria-label="最近受け取ったもの"></ol>
@@ -491,8 +524,11 @@ VIEWS.muse = () => {
 };
 function renderMuseRecent() {
   const el = $('#muse-recent'); if (!el) return;
-  const items = recs('shop').filter(r => r.t === 'item').sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 12);
-  el.innerHTML = items.length ? items.map(r => `<li data-name="${esc(r.name)}"><b>${esc(r.name)}</b>${r.brand ? ` / ${esc(r.brand)}` : ''}${r.price ? ` / ${esc(r.price)}` : ''} <span class="muted">${new Date(r.at || r.u).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></li>`).join('')
+  const tm = r => new Date(r.at || r.u).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const items = [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' }))]
+    .sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 15);
+  const lab = { shop: '買い物', travel: '旅行', food: '飲食' };
+  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
     : '<li class="muted">まだありません</li>';
 }
 function parseBulk(text) {
@@ -509,7 +545,7 @@ function parseBulk(text) {
     const parts = l.split(/\s*[|｜\t]\s*/).map(s => s.trim()).filter(Boolean);
     const o = {}; const rest = [];
     parts.forEach(p => {
-      if (/^https?:\/\//i.test(p)) { if (/instagram\.com|instagr\.am|threads\.net|x\.com|twitter\.com/i.test(p)) o.post = p; else if (!o.amz) o.amz = p; else o.post = o.post || p; }
+      if (/^https?:\/\//i.test(p)) { if (/instagram\.com|instagr\.am|threads\.net|x\.com|twitter\.com|tiktok\.com/i.test(p)) o.post = p; else if (!o.amz) o.amz = p; else o.post = o.post || p; }
       else if (!o.price && /^[¥￥]?\s?[\d,，.]+\s*(円|万円|千円)?(前後|〜|～)?$|^約?[\d,.]+\s*(円|万円|千円)/.test(p) && rest.length >= 1) o.price = p;
       else rest.push(p);
     });
@@ -518,14 +554,99 @@ function parseBulk(text) {
     return o;
   });
 }
-async function museSaved(n, upd) {
+/* 旅行・飲食 */
+const CAT_ALIAS = [[/温泉|サウナ|銭湯|スパ/, '温泉&サウナ'], [/ホテル|旅館|宿|ゲストハウス/, 'ホテル'], [/イベント|祭|フェス|ライブ/, 'イベント'], [/自然|山|海|湖|滝|公園|キャンプ|絶景/, '自然'], [/飲食|カフェ|レストラン|食堂|居酒屋|ラーメン|バー|グルメ|ごはん|ランチ|ディナー|スイーツ|パン/, '飲食'], [/観光|名所|寺|神社|城|美術館|博物館/, '観光']];
+const toCat = s => { s = String(s || '').trim(); if (!s) return ''; const e = TCATS.find(c => c.k === s); if (e) return e.k; const a = CAT_ALIAS.find(([re]) => re.test(s)); return a ? a[1] : ''; };
+const toTags = v => (Array.isArray(v) ? v : String(v || '').split(/[、,，\s#]+/)).map(s => String(s).replace(/^#/, '').trim()).filter(Boolean).slice(0, 20);
+const sortUrl = (u, o) => { if (/instagram\.com|instagr\.am|threads\.net|x\.com|twitter\.com|tiktok\.com|youtube\.com|youtu\.be/i.test(u)) o.post = o.post || u; else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google/i.test(u)) o.gmap = o.gmap || u; else o.url = o.url || u; };
+function parsePlaceBulk(text) {
+  text = text.trim(); if (!text) return [];
+  if (/^[\[{]/.test(text)) {
+    let j = JSON.parse(text); if (!Array.isArray(j)) j = j.items || j.places || [j];
+    return j.map(o => ({
+      name: o.name || o.title || o['名前'] || o['店名'], addr: o.address || o.addr || o.area || o['住所'] || o['エリア'], cat: o.category || o.cat || o['カテゴリ'],
+      tags: o.tags || o['タグ'], post: o.post_url || o.postUrl || o.post || o.instagram || o['投稿のURL'], url: o.url || o.website || o.shop_url || o['お店のURL'],
+      gmap: o.gmap_url || o.gmap || o.google_maps || o.map_url, memo: o.note || o.memo || o.comment || o['メモ'], src: o.source || o.src || o['出典'], list: o.list,
+    }));
+  }
+  return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^名前\s*[|｜\t]/.test(l)).map(l => {
+    const o = {}, rest = [];
+    l.split(/\s*[|｜\t]\s*/).map(s => s.trim()).filter(Boolean).forEach(p => /^https?:\/\//i.test(p) ? sortUrl(p, o) : rest.push(p));
+    o.name = rest.shift(); o.addr = rest.shift() || '';
+    const memo = [];
+    rest.forEach(p => { if (!o.cat && toCat(p) && p.length <= 8) o.cat = toCat(p); else if (!o.tags && (/^#/.test(p))) o.tags = p; else memo.push(p); });
+    if (memo.length && !o.tags && memo.length > 1 && memo[0].length <= 30 && /[、,，]/.test(memo[0])) o.tags = memo.shift();
+    o.memo = memo.join(' / ');
+    return o;
+  });
+}
+function cleanPlace(o, ty) {
+  const s = k => String(o[k] ?? '').trim().slice(0, 500);
+  const gm = safeUrl(s('gmap'));
+  const pos = gm ? parseGmap(gm) : null;
+  return {
+    name: s('name'), addr: s('addr'), cat: ty === 'food' ? '飲食' : toCat(o.cat) || '観光', tags: toTags(o.tags), post: safeUrl(s('post')), url: safeUrl(s('url')), gmap: gm,
+    memo: s('memo'), src: s('src'), list: o.list === 'reg' ? 'reg' : 'want', lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+  };
+}
+function savePlace(o) {
+  const k = norm(o.name) + '|' + norm(o.addr);
+  const ex = recs('travel').find(r => norm(r.name) + '|' + norm(r.addr) === k || (!o.addr && norm(r.name) === norm(o.name)));
+  const rec = { ...(ex || {}), ...o, id: ex ? ex.id : uid('p'), at: ex ? ex.at : Date.now(), tags: [...new Set([...(ex && ex.tags || []), ...o.tags])] };
+  if (o.lat == null && ex) { rec.lat = ex.lat; rec.lng = ex.lng; }
+  rec.pref = PREF_NAMES.findIndex((n, i) => i && rec.addr.includes(n)) > 0 ? PREF_NAMES.findIndex((n, i) => i && rec.addr.includes(n)) : (ex && ex.pref) || 0;
+  put('travel', rec);
+  return { rec, upd: !!ex };
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let nomiAt = 0;
+async function nominatim(q) {
+  const w = 1100 - (Date.now() - nomiAt); if (w > 0) await wait(w);
+  nomiAt = Date.now();
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=1&accept-language=ja&q=' + encodeURIComponent(q));
+  const j = await r.json(); return j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+}
+/* 位置を探す: 住所・エリアの位置（国土地理院）を基準に、名前で探した候補が近ければそちらを使う */
+async function geocode(name, addr) {
+  let base = null;
+  try {
+    if (addr) {
+      const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(addr));
+      const j = await r.json(); if (j[0]) base = { lat: j[0].geometry.coordinates[1], lng: j[0].geometry.coordinates[0] };
+    }
+    if (name) {
+      const near = p => p && (!base || km(base, p) < 30) ? p : null;
+      const a = near(addr ? await nominatim(name + ' ' + addr) : null) || near(await nominatim(name));
+      if (a) return a;
+    }
+  } catch (e) { }
+  return base;
+}
+async function locatePlaces(ids) {
+  let found = 0;
+  for (const id of ids) {
+    const r = get('travel', id); if (!r) continue;
+    if (r.lat == null) { const p = await geocode(r.name, r.addr); if (p) { r.lat = p.lat; r.lng = p.lng; } }
+    if (r.lat != null) { found++; if (!r.pref) r.pref = await prefOf(r.lat, r.lng, r.addr); put('travel', { ...r }); }
+  }
+  return found;
+}
+async function museSaved(n, upd, ids) {
   const r = $('#muse-result');
-  r.dataset.status = 'ok'; r.dataset.count = n;
-  r.textContent = `保存しました：${n}件（新規${n - upd}・更新${upd}）。同期中…`;
+  const head = `保存しました：${n}件（新規${n - upd}・更新${upd}）。`;
+  r.dataset.status = 'ok'; r.dataset.count = n; r.dataset.done = 'no';
   renderMuseRecent();
+  let loc = '';
+  if (ids) {
+    r.textContent = head + '位置を確認中…';
+    const f = await locatePlaces(ids);
+    loc = `位置がわかった ${f}/${ids.length}件。` + (f < ids.length ? '（わからない分は旅行の画面で編集して位置を入れられます）' : '');
+    renderMuseRecent();
+  }
+  r.textContent = head + loc + '同期中…';
   const ok = await sync();
-  r.textContent = `保存しました：${n}件（新規${n - upd}・更新${upd}）。` + (ok ? 'スマホとPCで共有済み。' : pass ? '端末に保存済み（通信できしだい自動で送ります）。' : 'この端末に保存済み（ログインすると共有されます）。');
-  r.dataset.synced = ok ? 'yes' : 'no';
+  r.textContent = head + loc + (ok ? 'スマホとPCで共有済み。' : pass ? '端末に保存済み（通信できしだい自動で送ります）。' : 'この端末に保存済み（ログインすると共有されます）。');
+  r.dataset.synced = ok ? 'yes' : 'no'; r.dataset.done = 'yes';
 }
 
 /* ===== 料理 ===== */
@@ -656,7 +777,7 @@ VIEWS.travel = () => {
     <div class="pn">${esc(p.name)}</div>${p.addr ? `<div class="pm">${IC.pin.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${esc(p.addr)}</div>` : ''}
     ${p.memo ? `<div class="pm">${esc(p.memo)}</div>` : ''}
     ${(p.tags || []).length ? `<div class="row" style="gap:4px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a>${safeUrl(p.url) ? `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">${IC.ext}サイト</a>` : ''}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
+    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a>${safeUrl(p.url) ? `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">${IC.ext}サイト</a>` : ''}${safeUrl(p.post) ? `<a class="btn sm" href="${esc(p.post)}" target="_blank" rel="noopener">${IC.ig}投稿</a>` : ''}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
   const line = p => { const c = tcat(p.cat); return `<div class="pl" style="--cc:${c.c}"><div class="cd">${IC[c.i]}</div><div class="m" data-act="editPlace" data-id="${esc(p.id)}" style="cursor:pointer"><div class="pn">${esc(p.name)}</div>
     <div class="row" style="gap:6px;margin-top:2px">${lstBadge(p)}<span class="muted">${esc(c.k)}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}</span>${dist(p)}</div></div>
     <a class="icb" style="color:var(--acc)" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a></div>`; };
@@ -930,6 +1051,7 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('change', e => {
+  if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
   const k = e.target.dataset.h;
   if (k) { const v = e.target.value === '' ? '' : Number(e.target.value); setHealth(k, v); render(); }
 });
@@ -953,6 +1075,22 @@ document.addEventListener('submit', async e => {
     const upd = saveItem(o) ? 1 : 0;
     f.reset(); $('#muse-source').value = LAB;
     museSaved(1, upd);
+  } else if (f.id === 'muse-place-form') {
+    const o = cleanPlace(Object.fromEntries(new FormData(f)), f.dataset.type);
+    if (!o.name) { const r = $('#muse-result'); r.dataset.status = 'error'; r.textContent = 'エラー：名前が空です'; return; }
+    const { rec, upd } = savePlace(o);
+    f.reset(); $('#muse-place-category').value = f.dataset.type === 'food' ? '飲食' : '観光';
+    museSaved(1, upd ? 1 : 0, [rec.id]);
+  } else if (f.id === 'muse-place-bulk-form') {
+    const r = $('#muse-result');
+    let items;
+    try { items = parsePlaceBulk(f.bulk.value); } catch (err) { r.dataset.status = 'error'; r.textContent = 'エラー：JSONとして読めませんでした（' + err.message + '）'; return; }
+    const src = f.src.value.trim();
+    items = items.map(o => cleanPlace({ ...o, src: o.src || src }, f.dataset.type)).filter(o => o.name);
+    if (!items.length) { r.dataset.status = 'error'; r.textContent = 'エラー：登録できる行がありません（1行に1件、先頭に名前）'; return; }
+    let upd = 0; const ids = items.map(o => { const x = savePlace(o); if (x.upd) upd++; return x.rec.id; });
+    f.bulk.value = '';
+    museSaved(items.length, upd, ids);
   } else if (f.id === 'muse-bulk-form') {
     const r = $('#muse-result');
     let items;
