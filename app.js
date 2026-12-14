@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -390,7 +390,7 @@ VIEWS.home = () => {
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
-    (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
+    (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · ITパス · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
   ];
   after = () => { tick(); updWx(); };
   return `<section id="home"><div class="hbg"></div>
@@ -1196,7 +1196,7 @@ VIEWS.words = () => {
   ${tabs}${body}</div>`;
 };
 
-/* ===== プログラミング（Python / C / C++・毎日10問・間隔反復）
+/* ===== コード学習（Python / C / C++ / ITパスポート・毎日10問・間隔反復）
    記録は英単語と同じ words ストアに入れる（問題 c:<言語>:<番号>、日ごと cday:<言語>:<日付>）。 ===== */
 const CDAILY = 10;
 const CODE_Q = {};
@@ -1242,6 +1242,7 @@ function cChoices(q) {
 const KW = {
   py: 'def return if elif else for while in not and or is import from class try except finally with as lambda True False None break continue pass yield global',
   c: 'int char double float void long short unsigned signed return if else for while do switch case default break continue struct static const sizeof enum typedef #include #define',
+  ip: '',
   cpp: 'int char double float void long unsigned bool auto return if else for while do switch case default break continue struct class public private protected virtual override const static template typename namespace using new delete try catch throw true false nullptr operator',
 };
 const KWS = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
@@ -1279,7 +1280,7 @@ function cItem(q) {
 VIEWS.code = () => {
   const L = cLang(), Lo = CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0], st = codeStats(L), all = codeStats();
   const tab = S.ctab || 'today', t = today();
-  const lseg = `<div class="seg">${CODE_LANGS.map(l => `<button data-act="clang" data-v="${l.k}" class="${l.k === L ? 'on' : ''}">${l.n}</button>`).join('')}</div>`;
+  const lseg = `<div class="seg">${CODE_LANGS.map(l => `<button data-act="clang" data-v="${l.k}" class="${l.k === L ? 'on' : ''}">${l.s || l.n}</button>`).join('')}</div>`;
   const tabs = `<div class="seg">${[['today', `今日の${CDAILY}問`], ['review', `復習 ${st.due}`], ['all', '解いた問題']].map(([k, l]) => `<button data-act="ctab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const cur = S.cshow && CODE_Q[S.cshow.id] && CODE_Q[S.cshow.id].lang === L && S.cshow.mode === tab ? S.cshow : null;
   let body = '';
@@ -1293,7 +1294,7 @@ VIEWS.code = () => {
     else {
       const okN = ids.filter(id => res[id]).length;
       body = prog + `<div class="flash"><div class="muted">今日の${esc(Lo.n)}</div><div class="big">${okN} / ${ids.length} 正解</div>
-        <div class="muted">${okN === ids.length ? '全問正解！' : '間違えた問題は「復習」に入っています。'}${CODE_LANGS.filter(l => l.k !== L).map(l => l.n).join('・')}もどうぞ。</div></div>
+        <div class="muted">${okN === ids.length ? '全問正解！' : '間違えた問題は「復習」に入っています。'}${CODE_LANGS.filter(l => l.k !== L).map(l => l.s || l.n).join('・')}もどうぞ。</div></div>
         <div class="sec"><h3>今日の問題</h3><span class="muted">タップで解説</span></div><div class="card">${ids.map(id => cItem(CODE_Q[id])).join('')}</div>`;
     }
   } else if (tab === 'review') {
@@ -1306,8 +1307,8 @@ VIEWS.code = () => {
     body = `<div class="sec"><h3>解いた問題 ${rs.length}</h3><span class="muted">全${cOf(L).length}問中</span></div>
     <div class="card">${rs.length ? rs.map(cItem).join('') : '<div class="empty">まだありません</div>'}</div>`;
   }
-  return hd('プログラミング') + `<div class="page">
-  <div class="hero2"><div class="l">PYTHON · C · C++ · DAILY ${CDAILY}</div><h2>${esc(Lo.n)}を、毎日${CDAILY}問ずつ</h2><div class="row"><span class="tag">構文</span><span class="tag">関数</span><span class="tag">出力を当てる</span><span class="tag">間違い探し</span></div></div>
+  return hd('コード学習') + `<div class="page">
+  <div class="hero2"><div class="l">${esc(Lo.e)} · DAILY ${CDAILY}</div><h2>${esc(Lo.n)}を、毎日${CDAILY}問ずつ</h2><div class="row">${(Lo.tags || ['構文', '関数', '出力を当てる', '間違い探し']).map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div></div>
   ${lseg}
   <div class="stat3"><div class="fire"><b class="num">${all.streak}</b><span>連続日数</span></div><div><b class="num">${st.rate == null ? '-' : st.rate + '%'}</b><span>正解率</span></div><div><b class="num">${st.due}</b><span>復習待ち</span></div><div><b class="num">${st.mastered}</b><span>定着</span></div></div>
   ${tabs}${Lo.note ? `<div class="muted cnote">${esc(Lo.note)}</div>` : ''}${body}</div>`;
