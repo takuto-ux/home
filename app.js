@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261214d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -259,18 +259,21 @@ function hd(title, extra = '') {
   return `<header class="hd"><button class="icb" data-go="home" aria-label="ホームへ戻る">${IC.back}</button><h1>${esc(title)}</h1>${extra}<span class="sync" aria-hidden="true"></span>${themeSeg()}</header>`;
 }
 
-/* ===== 天気（Open-Meteo・キー不要） ===== */
-const WX_URL = `https://api.open-meteo.com/v1/forecast?latitude=${LOC.lat}&longitude=${LOC.lon}`
+/* ===== 天気（Open-Meteo・キー不要）: 日曜・月曜は小山市、火曜〜土曜は御茶ノ水 ===== */
+const WX_LOC = { oya: { n: '小山', full: '栃木県小山市', lat: 36.3127, lon: 139.8063 }, och: { n: '御茶ノ水', full: '東京都千代田区（御茶ノ水）', lat: 35.6995, lon: 139.765 } };
+const wxLoc = s => { const w = pd(s).getDay(); return w === 0 || w === 1 ? 'oya' : 'och'; };
+const WX_URL = k => `https://api.open-meteo.com/v1/forecast?latitude=${WX_LOC[k].lat}&longitude=${WX_LOC[k].lon}`
   + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m'
   + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=3';
-try { S.wx = JSON.parse(localStorage.getItem('hm_wx') || 'null'); } catch (e) { }
+try { S.wx = JSON.parse(localStorage.getItem('hm_wx2') || 'null'); } catch (e) { }
 let wxBusy = false;
 async function loadWx(force) {
-  if (wxBusy || (!force && S.wx && Date.now() - S.wx.at < 30 * 60e3)) return;
+  if (wxBusy || (!force && S.wx && Date.now() - S.wx.at < 30 * 60e3 && S.wx.day === today())) return;
   wxBusy = true;
   try {
-    const r = await fetch(WX_URL); if (!r.ok) throw new Error(r.status);
-    S.wx = { at: Date.now(), d: await r.json() }; localStorage.setItem('hm_wx', JSON.stringify(S.wx));
+    const get1 = async k => { const r = await fetch(WX_URL(k)); if (!r.ok) throw new Error(r.status); return r.json(); };
+    const [oya, och] = await Promise.all([get1('oya'), get1('och')]);
+    S.wx = { at: Date.now(), day: today(), d: { oya, och } }; localStorage.setItem('hm_wx2', JSON.stringify(S.wx)); S.wxErr = '';
     if (route() === 'home') updWx();
   } catch (e) { S.wxErr = '天気を取得できませんでした'; }
   wxBusy = false;
@@ -278,18 +281,19 @@ async function loadWx(force) {
 const rnd = v => v == null ? '-' : Math.round(v);
 function wxHtml() {
   if (!S.wx) return `<div class="wx2"><div class="wxc" style="grid-column:1/-1;justify-content:center">${S.wxErr || '天気を読み込み中…'}</div></div>`;
-  const dl = S.wx.d.daily || {};
   const card = (i, l) => {
-    const [ic, tx] = WMO((dl.weather_code || [])[i]);
-    return `<div class="wxc"><div class="wi">${WXI[ic]}</div><div><div class="l">${l} · ${esc(tx)}</div>
-      <div class="t num"><span class="hi">${rnd((dl.temperature_2m_max || [])[i])}°</span> / <span class="lo">${rnd((dl.temperature_2m_min || [])[i])}°</span></div>
-      <div class="p">${IC.drop.replace('<svg', '<svg style="width:11px;height:11px;vertical-align:-1px"')} 降水 ${rnd((dl.precipitation_probability_max || [])[i])}%</div></div></div>`;
+    const day = addD(today(), i), L = wxLoc(day), dl = (S.wx.d[L] || {}).daily || {};
+    const j = Math.max(0, (dl.time || []).indexOf(day));
+    const [ic, tx] = WMO((dl.weather_code || [])[j]);
+    return `<div class="wxc"><div class="wi">${WXI[ic]}</div><div><div class="l">${l} · ${WX_LOC[L].n}</div>
+      <div class="t num"><span class="hi">${rnd((dl.temperature_2m_max || [])[j])}°</span> / <span class="lo">${rnd((dl.temperature_2m_min || [])[j])}°</span></div>
+      <div class="p">${esc(tx)} · ${IC.drop.replace('<svg', '<svg style="width:11px;height:11px;vertical-align:-1px"')} ${rnd((dl.precipitation_probability_max || [])[j])}%</div></div></div>`;
   };
   return `<div class="wx2">${card(0, '今日')}${card(1, '明日')}</div>`;
 }
 function nowWx() {
   if (!S.wx) return '';
-  const c = S.wx.d.current || {};
+  const c = (S.wx.d[wxLoc(today())] || {}).current || {};
   const [ic, tx] = WMO(c.weather_code);
   return `${WXI[ic]}<span class="num">${rnd(c.temperature_2m)}°</span><span style="opacity:.75">${esc(tx)}</span>`;
 }
@@ -297,6 +301,7 @@ function updWx() {
   const a = $('#wxBox'); if (a) a.innerHTML = wxHtml();
   const b = $('#nowWx'); if (b) { b.innerHTML = nowWx(); b.classList.toggle('hidden', !S.wx); }
   const c = $('#wxAt'); if (c && S.wx) c.textContent = '更新 ' + new Date(S.wx.at).toTimeString().slice(0, 5);
+  const l = $('#wxLoc'); if (l) l.textContent = WX_LOC[wxLoc(today())].full;
 }
 
 /* ===== ニュース（NHK などの RSS を Apps Script 経由で） ===== */
@@ -375,7 +380,7 @@ VIEWS.home = () => {
   const L = [
     tile({ r: 'sched', href: SCHEDULE_URL, i: IC.cal, e: 'SCHEDULE', n: '予定・メモ・タスク', b: 'スケジュールアプリを開いて、予定やタスクを確認', f: '別のアプリで開く', tc: 'rgba(43,108,212,.25)' }),
     tile({ r: 'shop', i: IC.bag, e: 'SHOPPING', n: '買い物', b: top ? `1位 ${esc(top.name)}` : 'おすすめランキング', f: `${shopItems().length}品 · ラボ ${lab}`, tc: 'rgba(255,190,60,.3)' }),
-    tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: `今日のおすすめ：${esc(rcp.name)}`, f: `${rcp.min}分 · ${esc(rcp.cat)}`, tc: 'rgba(232,89,12,.22)' }),
+    tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: h.wa || h.sl || h.w ? `水 ${h.wa || 0}杯${h.sl ? ` · 睡眠 ${h.sl}h` : ''}${h.w ? ` · ${h.w}kg` : ''}` : esc(tipOfDay()), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
   ];
   const R = [
@@ -386,14 +391,15 @@ VIEWS.home = () => {
   ];
   after = () => { tick(); updWx(); };
   return `<section id="home"><div class="hbg"></div>
-  <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(LOC.name)}</span></div>
+  <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
     <span class="sync" aria-hidden="true"></span>${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
   <div class="dash">
     <div class="col">${L.join('')}</div>
     <div class="core"><div class="orbwrap">
       <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
       <div id="wxBox">${wxHtml()}</div>
-      <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} ${esc(LOC.name)}</span><span id="wxAt"></span></div>
+      <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt"></span></div>
+      <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
     </div></div>
     <div class="col">${R.join('')}</div>
   </div>
@@ -413,7 +419,7 @@ function settingsSheet() {
     <div class="row">${pass ? `<button class="btn pri" data-act="syncNow">${IC.ref}今すぐ同期</button><button class="btn" data-act="logout">ログアウト</button>` : `<button class="btn pri" data-act="toLogin">ログインする</button>`}</div>
   </div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
-  <p class="muted" style="margin-top:14px;line-height:1.7">天気は ${esc(LOC.name)} の予報（Open-Meteo）。ニュースは NHK ONE と ITmedia の RSS を Apps Script 経由で読み込みます。</p>`);
+  <p class="muted" style="margin-top:14px;line-height:1.7">天気は日曜・月曜が小山市、火曜〜土曜が御茶ノ水の予報（Open-Meteo）。ニュースは NHK ONE と ITmedia の RSS を Apps Script 経由で読み込みます。</p>`);
 }
 
 /* ===== 買い物 ===== */
@@ -699,7 +705,46 @@ async function museSaved(n, upd, ids) {
 /* ===== 料理 ===== */
 const todayRecipe = () => RECIPES[hashStr(today()) % RECIPES.length];
 const tipOfDay = () => HEALTH_TIPS[hashStr('t' + today()) % HEALTH_TIPS.length];
+/* 1週間の献立（日曜はじまり。チェックは週ごとに保存） */
+const weekStart = () => addD(today(), -pd(today()).getDay());
+const todayMeals = () => WEEK_PLAN.meals.filter(m => m.d === pd(today()).getDay());
+const mealDone = (ws, i) => !!(get('food', `meal:${ws}:${i}`) || {}).on;
+function weekView() {
+  const ws = weekStart(), td = pd(today()).getDay();
+  const items = WEEK_PLAN.shop.flatMap(([g, xs], gi) => xs.map((x, i) => ({ g, x, id: `buy:${ws}:${gi}-${i}` })));
+  const got = items.filter(it => (get('food', it.id) || {}).on).length;
+  const tm = todayMeals();
+  const recipe = m => m.r ? RECIPES.find(r => r.id === m.r) : null;
+  const meal = (m, i) => {
+    const done = mealDone(ws, i), rc = recipe(m);
+    return `<div class="ml ${done ? 'done' : ''}"><span class="mt ${m.t === '昼' ? 'lu' : 'di'}">${m.t}</span><div class="m">
+      ${m.dish.map(d => `<div class="dn">${esc(d)}</div>`).join('')}${m.note ? `<div class="muted">※ ${esc(m.note)}</div>` : ''}
+      <div class="row" style="margin-top:6px;gap:6px">${rc ? `<button class="btn sm" data-act="openRecipe" data-id="${rc.id}">${IC.chef}作り方</button>` : ''}
+      <a class="btn sm" href="https://www.kurashiru.com/search?query=${encodeURIComponent(m.q || m.dish[0])}" target="_blank" rel="noopener">${IC.search}レシピを探す</a>
+      <label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-meal="${i}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label></div></div></div>`;
+  };
+  const days = [0, 1, 2, 3, 4, 5, 6].map(d => {
+    const ms = WEEK_PLAN.meals.map((m, i) => [m, i]).filter(([m]) => m.d === d);
+    return `<div class="dy ${d === td ? 'today' : ''}" id="day-${d}"><div class="dh"><b>${WD[d]}</b><span>${md(addD(ws, d))}</span>${d === td ? '<em>今日</em>' : ''}${d === 0 ? '<em class="buy">買い出し</em>' : ''}</div>
+      ${ms.map(([m, i]) => meal(m, i)).join('')}</div>`;
+  }).join('');
+  return `<div class="hero2"><div class="l">THIS WEEK · ${md(ws)}〜${md(addD(ws, 6))}</div>
+    <h2>${tm.length ? tm.map(m => `${m.t === '昼' ? '昼' : '夜'}：${esc(m.dish[0])}`).join('<br>') : '今日の献立はありません'}</h2>
+    <div class="row"><span class="tag">平日は夜・土日は昼と夜</span><span class="tag">日曜に買い出し</span><span class="tag">1人分</span></div></div>
+  <div class="sec"><h3>買い物リスト ${got}/${items.length}</h3>${got ? '<button class="lnk" data-act="buyReset">チェックを外す</button>' : ''}</div>
+  <div class="prog" style="margin-top:0;margin-bottom:10px"><i style="width:${got / items.length * 100}%"></i></div>
+  <div class="card" id="buyList">${WEEK_PLAN.shop.map(([g, xs], gi) => `<div class="bg2">${esc(g)}</div>${xs.map((x, i) => {
+    const id = `buy:${ws}:${gi}-${i}`, on = !!(get('food', id) || {}).on;
+    return `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" data-buy="${id}" ${on ? 'checked' : ''}><span>${esc(x)}</span></label>`;
+  }).join('')}`).join('')}</div>
+  <div class="sec"><h3>献立</h3><span class="muted">「作った」で消し込み</span></div>
+  <div class="card">${days}</div>`;
+}
 VIEWS.food = () => {
+  const tabs = `<div class="seg">${[['week', '1週間の献立'], ['recipe', 'レシピ']].map(([k, l]) => `<button data-act="foodTab" data-v="${k}" class="${(S.foodTab || 'week') === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if ((S.foodTab || 'week') === 'week') {
+    return hd('料理') + `<div class="page">${tabs}${weekView()}</div>`;
+  }
   const r0 = todayRecipe();
   const cats = [...new Set(RECIPES.map(r => r.cat))];
   const q = norm(S.foodQ);
@@ -710,14 +755,14 @@ VIEWS.food = () => {
     <div class="rb"><div class="muted" style="font-weight:700">材料（1人分）</div><div>${esc(r.ing)}</div>
     <div class="muted" style="font-weight:700;margin-top:10px">作り方</div><ol>${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <div class="row" style="margin-top:10px"><a class="btn sm" href="https://www.kurashiru.com/search?query=${encodeURIComponent(r.name)}" target="_blank" rel="noopener">${IC.search}似たレシピを探す</a></div></div></details>`;
-  return hd('料理') + `<div class="page">
+  return hd('料理') + `<div class="page">${tabs}
   <div class="hero2"><div class="l">TODAY'S PICK · ${md(today())}</div><h2>${esc(r0.name)}</h2>
     <div class="row"><span class="tag">${r0.min}分</span>${r0.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>
   <div class="card" style="margin-top:12px">${card(r0).replace('<details class="rc">', '<details class="rc" open>')}</div>
   <div class="search">${IC.search}<input data-on="foodQ" value="${esc(S.foodQ)}" placeholder="料理名・材料で探す（例：鶏むね）" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!S.foodCat && !S.foodFav ? 'on' : ''}" data-act="foodCat" data-v="">すべて</button><button class="chip ${S.foodFav ? 'on' : ''}" data-act="foodFav">♥ お気に入り</button>${cats.map(c => `<button class="chip ${S.foodCat === c ? 'on' : ''}" data-act="foodCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
   <div class="sec"><h3>レシピ（${list.length}）</h3></div>
-  <div class="card">${list.length ? list.map(card).join('') : '<div class="empty">見つかりません</div>'}</div></div>`;
+  <div class="card" id="recipeList">${list.length ? list.map(card).join('') : '<div class="empty">見つかりません</div>'}</div></div>`;
 };
 
 /* ===== 健康 ===== */
@@ -1046,6 +1091,9 @@ const ACT = {
   editItem: el => itemSheet(el.dataset.id),
   delItem: el => { if (!confirm('削除しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('削除しました'); },
   fav: (el, ev) => { ev.preventDefault(); const id = 'fav:' + el.dataset.id, f = get('food', id); put('food', { id, on: !(f && f.on) }); render(); },
+  foodTab: el => { S.foodTab = el.dataset.v; render(); },
+  buyReset: () => { if (!confirm('今週の買い物リストのチェックを全部外しますか？')) return; recs('food').filter(r => r.id.startsWith('buy:' + weekStart() + ':') && r.on).forEach(r => put('food', { ...r, on: false })); render(); },
+  openRecipe: el => { const r = RECIPES.find(x => x.id === el.dataset.id); S.foodTab = 'recipe'; S.foodQ = r ? r.name : ''; S.foodCat = ''; S.foodFav = false; render(); const d = $('#recipeList details.rc'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   foodCat: el => { S.foodCat = el.dataset.v; S.foodFav = false; render(); },
   foodFav: () => { S.foodFav = !S.foodFav; S.foodCat = ''; render(); },
   water: el => { const h = get('health', today()) || {}; setHealth('wa', Math.max(0, (h.wa || 0) + +el.dataset.v)); render(); },
@@ -1098,6 +1146,8 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked }); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyList')?.previousElementSibling?.previousElementSibling?.querySelector('h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyList')?.previousElementSibling?.querySelector('i'); if (pb) pb.style.width = g / n * 100 + '%'; return; }
+  if (e.target.dataset.meal != null) { put('food', { id: `meal:${weekStart()}:${e.target.dataset.meal}`, on: e.target.checked }); render(); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
   const k = e.target.dataset.h;
   if (k) { const v = e.target.value === '' ? '' : Number(e.target.value); setHealth(k, v); render(); }
