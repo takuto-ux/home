@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -184,6 +184,7 @@ async function sync() {
       }
       const all = await api('getAll');
       KEYS.forEach(k => { changed = merge(k, all[k]) || changed; });
+      if (fixLinks()) changed = true;
       if (applyGeoFix()) { changed = true; for (const k of ['travel']) if (Object.keys(PEND[k]).length) merge(k, await api('put', { key: k, recs: PEND[k] })); }
       setSync(pendingCount() ? 'wait' : 'ok');
       if (changed) softRender();
@@ -608,14 +609,68 @@ function parsePlaceBulk(text) {
     return o;
   });
 }
+/* メモの中に入ったURLを、投稿・公式サイト・地図の欄へ移す（muse がメモにURLを入れることがあるため） */
+function pullUrls(r) {
+  const urls = String(r.memo || '').match(/https?:\/\/[^\s　、，,)）」]+/g);
+  if (!urls) return false;
+  const o = { post: r.post, url: r.url, gmap: r.gmap };
+  urls.forEach(u => sortUrl(u, o));
+  let memo = String(r.memo);
+  urls.forEach(u => { memo = memo.split(u).join(''); });
+  memo = memo.replace(/(投稿|URL|url|リンク|link|出典)\s*[:：]?\s*(?=$|\n|\/|｜|\|)/g, '').replace(/[\s　]*[\/｜|]\s*$/g, '').replace(/^[\s　\/｜|]+/, '').replace(/[ \t　]{2,}/g, ' ').trim();
+  Object.assign(r, { post: o.post || '', url: o.url || '', gmap: o.gmap || '', memo });
+  return true;
+}
+function fixLinks() {
+  let n = 0;
+  recs('travel').forEach(r => { const c = { ...r }; if (pullUrls(c) && (c.post !== r.post || c.url !== r.url || c.gmap !== r.gmap || c.memo !== r.memo)) { put('travel', c); n++; } });
+  recs('shop').filter(r => r.t === 'item' && !r.post).forEach(r => { const c = { ...r }; const urls = String(r.memo || '').match(/https?:\/\/[^\s　、，,)）」]+/g); if (!urls) return; const ig = urls.find(u => /instagram|instagr\.am|threads|tiktok|x\.com|twitter/i.test(u)); if (!ig) return; c.post = ig; c.memo = String(r.memo).split(ig).join('').trim(); put('shop', c); n++; });
+  return n;
+}
+/* 公式サイトを Wikidata で探す（名前が合い、位置が20km以内のものだけ。1件ずつ間隔を空ける） */
+let wdBusy = false;
+const WD_TRIED = (() => { try { return JSON.parse(localStorage.getItem('hm_wd') || '{}'); } catch (e) { return {}; } })();
+async function wdOfficial(p) {
+  const q = String(p.name).replace(/[（(].*?[）)]/g, '').trim();
+  const s = await (await fetch('https://www.wikidata.org/w/api.php?action=wbsearchentities&search=' + encodeURIComponent(q) + '&language=ja&uselang=ja&type=item&limit=5&format=json&origin=*')).json();
+  const ids = (s.search || []).map(x => x.id); if (!ids.length) return '';
+  await wait(1200);
+  const e = (await (await fetch('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + ids.join('|') + '&props=claims|labels|aliases&languages=ja&format=json&origin=*')).json()).entities || {};
+  for (const id of ids) {
+    const x = e[id] || {}, c = x.claims || {};
+    const names = [(x.labels && x.labels.ja || {}).value, ...((x.aliases && x.aliases.ja) || []).map(a => a.value)].filter(Boolean).map(norm);
+    if (!names.some(n => n === norm(q) || (n.length >= 3 && norm(q).includes(n)))) continue;
+    const co = (((c.P625 || [])[0] || {}).mainsnak || {}).datavalue;
+    if (p.lat != null && (!co || km(p, { lat: co.value.latitude, lng: co.value.longitude }) > 20)) continue;
+    const u = (((c.P856 || [])[0] || {}).mainsnak || {}).datavalue;
+    if (u && safeUrl(u.value)) return u.value;
+  }
+  return '';
+}
+async function findOfficial() {
+  if (wdBusy) return; wdBusy = true;
+  try {
+    for (const p of recs('travel').filter(r => !r.url && !WD_TRIED[r.id])) {
+      let u = '';
+      try { u = await wdOfficial(p); } catch (e) { break; }
+      WD_TRIED[p.id] = 1; localStorage.setItem('hm_wd', JSON.stringify(WD_TRIED));
+      if (u) { const r = get('travel', p.id); if (r && !r.url) { put('travel', { ...r, url: u, urlAuto: 1 }); if (route() === 'travel') softRender(); } }
+      await wait(1500);
+    }
+  } finally { wdBusy = false; }
+}
+
 function cleanPlace(o, ty) {
   const s = k => String(o[k] ?? '').trim().slice(0, 500);
   const gm = safeUrl(s('gmap'));
   const pos = gm ? parseGmap(gm) : null;
-  return {
+  const r = {
     name: s('name'), addr: s('addr'), cat: ty === 'food' ? '飲食' : toCat(o.cat) || '観光', tags: toTags(o.tags), post: safeUrl(s('post')), url: safeUrl(s('url')), gmap: gm,
     memo: s('memo'), src: s('src'), list: o.list === 'reg' ? 'reg' : 'want', lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
   };
+  pullUrls(r);
+  if (r.gmap && r.lat == null) { const g = parseGmap(r.gmap); if (g) { r.lat = g.lat; r.lng = g.lng; } }
+  return r;
 }
 function savePlace(o) {
   const k = norm(o.name) + '|' + norm(o.addr);
@@ -915,17 +970,25 @@ function travelList() {
 }
 const dist = p => p._d == null ? '' : `<span class="dist">${p._d < 1 ? Math.round(p._d * 1000) + 'm' : p._d < 10 ? p._d.toFixed(1) + 'km' : Math.round(p._d) + 'km'}</span>`;
 const lstBadge = p => p.list === 'reg' ? '<span class="lst reg">行きつけ</span>' : '<span class="lst want">行きたい</span>';
+const postOf = p => safeUrl(p.post) || ((String(p.memo || '').match(/https?:\/\/(?:www\.)?(?:instagram\.com|instagr\.am|threads\.net|tiktok\.com|x\.com|twitter\.com)[^\s　、，,)）」]*/) || [])[0] || '');
+const postBtn = p => postOf(p) ? `<a class="btn sm ig" href="${esc(postOf(p))}" target="_blank" rel="noopener">${IC.ig}投稿を見る</a>` : '';
+const siteBtn = p => safeUrl(p.url) ? `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">${IC.ext}${p.cat === '飲食' ? 'お店のサイト' : '公式サイト'}</a>`
+  : `<a class="btn sm" href="https://www.google.com/search?q=${encodeURIComponent(p.name + ' 公式')}" target="_blank" rel="noopener">${IC.search}公式サイトを探す</a>`;
+const memoText = p => String(p.memo || '').replace(/https?:\/\/[^\s　、，,)）」]+/g, '').replace(/[\s　]*[\/｜|]\s*$/g, '').trim();
 VIEWS.travel = () => {
+  setTimeout(findOfficial, 800);
   const T = S.tv, all = recs('travel'), ps = travelList();
   const tags = [...new Set(all.flatMap(p => p.tags || []))].sort();
   const card = p => { const c = tcat(p.cat); return `<div class="pc" style="--cc:${c.c}"><div class="ph"><span class="ci">${IC[c.i]}</span><b>${esc(c.k)}</b></div>
     <div class="pb"><div class="row" style="gap:6px">${lstBadge(p)}${p.pref ? `<span class="tag">${PREF_NAMES[p.pref]}</span>` : ''}${dist(p)}</div>
     <div class="pn">${esc(p.name)}</div>${p.addr ? `<div class="pm">${IC.pin.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${esc(p.addr)}</div>` : ''}
-    ${p.memo ? `<div class="pm">${esc(p.memo)}</div>` : ''}
+    ${memoText(p) ? `<div class="pm">${esc(memoText(p))}</div>` : ''}
     ${(p.tags || []).length ? `<div class="row" style="gap:4px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a>${safeUrl(p.url) ? `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">${IC.ext}サイト</a>` : ''}${safeUrl(p.post) ? `<a class="btn sm" href="${esc(p.post)}" target="_blank" rel="noopener">${IC.ig}投稿</a>` : ''}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
+    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a>${postBtn(p)}${siteBtn(p)}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
   const line = p => { const c = tcat(p.cat); return `<div class="pl" style="--cc:${c.c}"><div class="cd">${IC[c.i]}</div><div class="m" data-act="editPlace" data-id="${esc(p.id)}" style="cursor:pointer"><div class="pn">${esc(p.name)}</div>
     <div class="row" style="gap:6px;margin-top:2px">${lstBadge(p)}<span class="muted">${esc(c.k)}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}</span>${dist(p)}</div></div>
+    ${postOf(p) ? `<a class="icb" style="color:#d6336c" href="${esc(postOf(p))}" target="_blank" rel="noopener" aria-label="投稿を見る">${IC.ig}</a>` : ''}
+    ${safeUrl(p.url) ? `<a class="icb" style="color:var(--acc)" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="公式サイト">${IC.ext}</a>` : ''}
     <a class="icb" style="color:var(--acc)" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a></div>`; };
   let body = '';
   if (T.view === 'map') { after = drawMap; body = '<div id="map"></div>'; }
@@ -960,7 +1023,7 @@ async function drawMap() {
   ps.forEach(p => {
     const c = tcat(p.cat);
     L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 2, fillColor: c.c, fillOpacity: .95 }).addTo(LMAP)
-      .bindPopup(`<b>${esc(p.name)}</b><br>${esc(c.k)} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>`);
+      .bindPopup(`<b>${esc(p.name)}</b><br>${esc(c.k)} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
     pts.push([p.lat, p.lng]);
   });
   if (S.tv.near) { L.circleMarker([S.tv.near.lat, S.tv.near.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#2b6cd4', fillOpacity: 1 }).addTo(LMAP).bindPopup('現在地'); pts.push([S.tv.near.lat, S.tv.near.lng]); }
