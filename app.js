@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -835,11 +835,10 @@ VIEWS.health = () => {
     ${k ? `<div class="hk">
       <div><b class="num">${k.steps != null ? k.steps.toLocaleString() : '-'}</b><span>歩数</span></div>
       <div><b class="num">${k.kcal != null ? k.kcal.toLocaleString() : '-'}</b><span>消費kcal</span></div>
-      <div><b class="num">${k.exercise ?? '-'}</b><span>運動(分)</span></div>
       <div><b class="num">${k.distance ?? '-'}</b><span>距離(km)</span></div></div>
       ${k.workouts ? `<div class="muted" style="margin-top:8px;white-space:pre-line">ワークアウト：${esc(k.workouts)}</div>` : ''}
       <div class="muted" style="margin-top:8px">受け取り ${new Date(k.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${k.weight != null ? ` · 体重 ${k.weight}kg` : ''}</div>`
-      : `<div class="muted" style="margin-top:8px;line-height:1.7">${last ? `今日の分はまだ届いていません（最後に届いたのは ${md(last.id)}）。毎晩の自動実行で届きます。` : 'iPhoneの「ショートカット」アプリで毎晩、歩数・消費カロリー・運動時間・距離・体重をここへ送れます。右上のボタンから設定方法を見られます。'}</div>`}
+      : `<div class="muted" style="margin-top:8px;line-height:1.7">${last ? `今日の分はまだ届いていません（最後に届いたのは ${md(last.id)}）。毎晩の自動実行で届きます。` : 'iPhoneの「ショートカット」アプリで毎晩、歩数・消費カロリー・距離（・体重）をここへ送れます。右上のボタンから設定方法を見られます。'}</div>`}
   </div></div>`;
   return hd('健康') + `<div class="page">
   <div class="hero2"><div class="l">TODAY'S TIP</div><h2 style="font-size:16px;font-weight:600">${esc(tipOfDay())}</h2></div>
@@ -905,11 +904,10 @@ function hkGuide() {
   <ol>
   ${sample('歩数', 'steps')}
   ${sample('アクティブエネルギー', 'kcal')}
-  ${sample('エクササイズ時間', 'exercise')}
   ${sample('歩行＋ランニングの距離', 'distance')}
   ${step('', '「ヘルスケアのサンプルを検索」→ 種類「体重」', '条件「開始日」「過去7日間」、並び順「最新が先」、「制限」をオンにして 1件。「変数を設定」で名前を <code>weight</code> にする。')}
   ${step('', '「日付を書式設定」', '日付は「現在の日付」、日付フォーマット「カスタム」で <code>yyyy-MM-dd</code>、時刻フォーマット「なし」。「変数を設定」で名前を <code>date</code> にする。')}
-  ${step('', '「URLの内容を取得」', 'URLに上の送り先を貼る。「表示を増やす」→ 方法「POST」、本文を要求「JSON」。フィールドを追加（すべて「テキスト」）：<br><code>action</code> = <code>healthIn</code><br><code>pass</code> = ホームのパスワード<br><code>date</code> = 変数 date<br><code>steps</code> / <code>kcal</code> / <code>exercise</code> / <code>distance</code> / <code>weight</code> = それぞれの変数')}
+  ${step('', '「URLの内容を取得」', 'URLに上の送り先を貼る。「表示を増やす」→ 方法「POST」、本文を要求「JSON」。フィールドを追加（すべて「テキスト」）：<br><code>action</code> = <code>healthIn</code><br><code>pass</code> = ホームのパスワード<br><code>date</code> = 変数 date<br><code>steps</code> / <code>kcal</code> / <code>distance</code>（km）/ <code>weight</code>（任意）= それぞれの変数')}
   ${step('', '（任意）「通知を表示」', '本文に「URLの内容」を入れると、送れたかがわかります（<code>"ok":true</code> なら成功）。')}
   </ol>
   <h3>2. 一度手で実行する</h3>
