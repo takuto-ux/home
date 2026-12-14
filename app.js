@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -242,7 +242,7 @@ const S = {
   shopF: 'all', shopCat: '', shopQ: '',
   foodCat: '', foodQ: '', foodFav: false,
   tv: { list: 'all', view: 'card', q: '', cat: '', tag: '', pref: '', near: null },
-  wtab: 'today', fc: null,
+  wtab: 'today', fc: null, wset: '',
   cl: '', ctab: 'today', cshow: null, cfq: null,
 };
 const route = () => (location.hash.slice(1).split('?')[0] || 'home');
@@ -389,7 +389,7 @@ VIEWS.home = () => {
   const R = [
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
-    tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
+    tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
     (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · ITパス · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
   ];
   after = () => { tick(); updWx(); };
@@ -1107,41 +1107,46 @@ async function geoSearch() {
 }
 
 /* ===== 英単語（毎日30語・間隔反復） ===== */
-const WORDS = WORDS_RAW.map(a => ({ id: 'w:' + a[0], w: a[0], pos: a[1], ja: a[2], def: a[3], core: a[4], diff: a[5], ex: a[6], exj: a[7] }));
+// 2種類: 日常会話（w:単語 / day:日付）と TOEIC（wt:単語 / tday:日付）
+const WSETS = {
+  d: { n: '日常会話', s: '日常', raw: WORDS_RAW, p: 'w:', day: 'day:', l: 'AMERICAN ENGLISH', h: '日常会話で使える英語を、毎日30語' },
+  t: { n: 'TOEIC', s: 'TOEIC', raw: typeof TOEIC_RAW !== 'undefined' ? TOEIC_RAW : [], p: 'wt:', day: 'tday:', l: 'TOEIC 600 → 730', h: 'TOEICによく出るビジネス英語を、毎日30語' },
+};
+const WORDS = Object.entries(WSETS).flatMap(([k, s]) => s.raw.map(a => ({ id: s.p + a[0], set: k, w: a[0], pos: a[1], ja: a[2], def: a[3], core: a[4], diff: a[5], ex: a[6], exj: a[7] })));
 const WMAP = Object.fromEntries(WORDS.map(w => [w.id, w]));
 const DAILY = 30, INT = [0, 1, 3, 7, 14, 30, 60];
-function todaySet() {
-  const t = today(), id = 'day:' + t;
+const wSet = () => S.wset || localStorage.getItem('hm_wset') || 'd';
+const wOf = set => WORDS.filter(w => w.set === set);
+const isW = (id, set) => !!WMAP[id] && WMAP[id].set === set;
+function todaySet(set = wSet()) {
+  const id = WSETS[set].day + today();
   let d = get('words', id);
-  if (!d) {
-    const list = WORDS.filter(w => !get('words', w.id)).slice(0, DAILY).map(w => w.id);
-    d = put('words', { id, list });
-  }
+  if (!d) d = put('words', { id, list: wOf(set).filter(w => !get('words', w.id)).slice(0, DAILY).map(w => w.id) });
   return d;
 }
-function wordStats() {
-  const d = get('words', 'day:' + today());
-  const list = d ? d.list : WORDS.filter(w => !get('words', w.id)).slice(0, DAILY).map(w => w.id);
-  const ws = recs('words').filter(r => r.id.startsWith('w:'));
-  const t = today();
-  let streak = 0, day = get('words', 'day:' + t) && get('words', 'day:' + t).act ? t : addD(t, -1);
-  while ((get('words', 'day:' + day) || {}).act) { streak++; day = addD(day, -1); }
+function wordStats(set = wSet()) {
+  const t = today(), d = get('words', WSETS[set].day + t);
+  const list = d ? d.list : wOf(set).filter(w => !get('words', w.id)).slice(0, DAILY).map(w => w.id);
+  const ws = recs('words').filter(r => isW(r.id, set));
+  const actOn = s => Object.values(WSETS).some(x => (get('words', x.day + s) || {}).act);
+  let streak = 0, day = actOn(t) ? t : addD(t, -1);
+  while (actOn(day)) { streak++; day = addD(day, -1); }
   return {
     todayTotal: list.length, todayDone: list.filter(id => get('words', id)).length,
-    due: ws.filter(r => r.due <= t).length, mastered: ws.filter(r => r.lv >= 4).length, learned: ws.length, streak, left: WORDS.length - ws.length,
+    due: ws.filter(r => r.due <= t).length, mastered: ws.filter(r => r.lv >= 4).length, learned: ws.length, streak, left: wOf(set).length - ws.length,
   };
 }
-function markAct() { const d = todaySet(); if (!d.act) put('words', { ...d, act: 1 }); }
+function markAct(set) { const d = todaySet(set); if (!d.act) put('words', { ...d, act: 1 }); }
 function learn(id, ok) {
   const t = today(), r = get('words', id);
   put('words', { ...(r || {}), id, lv: ok ? Math.max(1, r ? r.lv : 1) : 0, due: ok ? addD(t, 1) : t, first: r ? r.first : t });
-  markAct();
+  markAct(WMAP[id].set);
 }
 function review(id, ok) {
   const t = today(), r = get('words', id) || { id, lv: 0, first: t };
   const lv = ok ? Math.min(6, (r.lv || 0) + 1) : 0;
   put('words', { ...r, lv, due: ok ? addD(t, INT[lv]) : t, last: t });
-  markAct();
+  markAct(WMAP[id].set);
 }
 let VOICE = null;
 function pickVoice() {
@@ -1166,11 +1171,12 @@ function wordCard(w, mode) {
     ${mode === 'learn' ? `<div class="row" style="padding:0 14px 14px"><button class="btn sm pri" data-act="learn" data-id="${esc(w.id)}" data-v="1">${IC.check}覚えた</button><button class="btn sm" data-act="learn" data-id="${esc(w.id)}" data-v="0">あやしい（今日もう一度）</button></div>` : ''}</details>`;
 }
 VIEWS.words = () => {
-  const st = wordStats();
+  const set = wSet(), W = WSETS[set], st = wordStats(set);
+  const sseg = `<div class="seg">${Object.entries(WSETS).map(([k, s]) => `<button data-act="wset" data-v="${k}" class="${k === set ? 'on' : ''}">${s.n}</button>`).join('')}</div>`;
   const tabs = `<div class="seg">${[['today', '今日の30語'], ['review', `復習 ${st.due}`], ['all', '覚えた単語']].map(([k, l]) => `<button data-act="wtab" data-v="${k}" class="${S.wtab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (S.wtab === 'today') {
-    const d = todaySet();
+    const d = todaySet(set);
     const ws = d.list.map(id => WMAP[id]).filter(Boolean);
     const done = ws.filter(w => get('words', w.id)).length;
     body = `<div class="prog"><i style="width:${ws.length ? done / ws.length * 100 : 0}%"></i></div>
@@ -1178,7 +1184,7 @@ VIEWS.words = () => {
     <div class="card">${ws.length ? ws.map(w => wordCard(w, 'learn')).join('') : '<div class="empty">新しい単語はすべて学習済みです。追加の単語を準備中です。復習を続けましょう。</div>'}</div>`;
   } else if (S.wtab === 'review') {
     const t = today();
-    if (!S.fc || !S.fc.q.length) S.fc = { q: recs('words').filter(r => r.id.startsWith('w:') && r.due <= t && WMAP[r.id]).sort((a, b) => a.lv - b.lv).map(r => r.id), show: false, n: 0 };
+    if (!S.fc || !S.fc.q.length || S.fc.set !== set) S.fc = { set, q: recs('words').filter(r => isW(r.id, set) && r.due <= t).sort((a, b) => a.lv - b.lv).map(r => r.id), show: false, n: 0 };
     const id = S.fc.q[0], w = WMAP[id];
     body = w ? `<div class="flash"><div class="muted">残り ${S.fc.q.length}語 · この単語の意味は？</div>
       <div class="big">${esc(w.w)}</div><div class="row" style="margin-top:0">${sayBtn(w.w)}<span class="muted">${esc(w.pos)}</span></div>
@@ -1186,12 +1192,13 @@ VIEWS.words = () => {
         : `<div class="row"><button class="btn lime" data-act="fcShow">答えを見る</button></div>`}</div>`
       : `<div class="flash"><div class="big" style="font-size:22px">復習待ちはありません 🎉</div><div class="muted">覚えた単語は 1→3→7→14→30→60日後 に復習に出てきます。</div></div>`;
   } else {
-    const ws = recs('words').filter(r => r.id.startsWith('w:') && WMAP[r.id]).sort((a, b) => (b.lv - a.lv) || a.id.localeCompare(b.id));
-    body = `<div class="sec"><h3>学習した単語 ${ws.length}</h3><span class="muted">全${WORDS.length}語中</span></div>
+    const ws = recs('words').filter(r => isW(r.id, set)).sort((a, b) => (b.lv - a.lv) || a.id.localeCompare(b.id));
+    body = `<div class="sec"><h3>学習した単語 ${ws.length}</h3><span class="muted">全${wOf(set).length}語中</span></div>
     <div class="card">${ws.length ? ws.map(r => wordCard(WMAP[r.id], 'view')).join('') : '<div class="empty">まだありません</div>'}</div>`;
   }
   return hd('英単語') + `<div class="page">
-  <div class="hero2"><div class="l">AMERICAN ENGLISH · DAILY ${DAILY}</div><h2>日常会話で使える英語を、毎日30語</h2></div>
+  <div class="hero2"><div class="l">${esc(W.l)} · DAILY ${DAILY}</div><h2>${esc(W.h)}</h2></div>
+  ${sseg}
   <div class="stat3"><div class="fire"><b class="num">${st.streak}</b><span>連続日数</span></div><div><b class="num">${st.mastered}</b><span>定着</span></div><div><b class="num">${st.due}</b><span>復習待ち</span></div><div><b class="num">${st.learned}</b><span>学習済み</span></div></div>
   ${tabs}${body}</div>`;
 };
@@ -1367,10 +1374,11 @@ const ACT = {
   geoHere: () => navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { S.edit = { lat: p.coords.latitude, lng: p.coords.longitude }; posInfo(); toast('現在地を位置にしました'); }, () => toast('現在地を取得できませんでした'), { enableHighAccuracy: true, timeout: 12000 }),
   pickCand: el => { const c = S.cands[+el.dataset.i]; S.edit = { lat: c.lat, lng: c.lng }; const f = $('#placeForm'); if (!f.addr.value) f.addr.value = c.t.split(',').slice(0, 3).join(' '); $('#cands').innerHTML = ''; posInfo(); },
   wtab: el => { S.wtab = el.dataset.v; S.fc = null; render(); },
+  wset: el => { S.wset = el.dataset.v; localStorage.setItem('hm_wset', S.wset); S.fc = null; S.openW = ''; render(); },
   say: (el, ev) => { ev.preventDefault(); ev.stopPropagation(); say(el.dataset.t); },
   learn: el => {
     learn(el.dataset.id, el.dataset.v === '1');
-    const list = todaySet().list, i = list.indexOf(el.dataset.id);
+    const list = todaySet(WMAP[el.dataset.id].set).list, i = list.indexOf(el.dataset.id);
     S.openW = list.slice(i + 1).concat(list.slice(0, i)).find(id => !get('words', id)) || '';
     render();
     const o = $('details.wc[open]'); if (o) o.scrollIntoView({ block: 'center', behavior: 'smooth' });
