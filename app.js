@@ -1,5 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
+const APP_VER = '20261214d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1149,6 +1150,21 @@ document.addEventListener('submit', async e => {
     museSaved(items.length, upd);
   }
 });
+
+/* ===== 新しい版が出ていたら読み直す（ホーム画面のアプリが古いページのまま再開されるのを防ぐ） ===== */
+async function checkVersion() {
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    const v = (await r.text()).trim();
+    if (!v || v === APP_VER || sessionStorage.getItem('hm_reload') === v) return;
+    sessionStorage.setItem('hm_reload', v);
+    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.all(regs.map(g => g.update().catch(() => { })));
+    location.reload();
+  } catch (e) { }
+}
+checkVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
 
 /* ===== 起動 ===== */
 $('#loginBtn').onclick = doLogin;

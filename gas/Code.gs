@@ -56,6 +56,40 @@ function key_(k) {
   return k;
 }
 
+/* 一度だけのデータ修正: 2026-12-14 に muse から入った旅行データ7件の位置（ページの版に関係なく、次の通信で当てる） */
+const FIX_ID = 'geofix_20261214';
+const GEO_FIX = {
+  pmxmxemieqfl5: { lat: 35.662987, lng: 139.655258, addr: '東京都世田谷区松原5-57-8' },
+  pmxmxemienitc: { lat: 35.657669, lng: 139.693542, addr: '東京都渋谷区神泉町2-9' },
+  pmxmxtqmkktev: { lat: 35.710979, lng: 139.706421, addr: '東京都新宿区高田馬場（高田馬場駅・西早稲田駅付近）' },
+  pmxmxs461mzmc: { lat: 24.3263, lng: 124.0890 },
+  pmxmxs46006jp: { lat: 34.5222, lng: 136.8812 },
+  pmxmxs461m1h0: { lat: 34.6723, lng: 134.5293 },
+  pmxmxemifzty0: { lat: 35.628769, lng: 139.689529, addr: '東京都目黒区鷹番2-4-7' },
+};
+function migrate_() {
+  const p = PropertiesService.getScriptProperties();
+  if (p.getProperty(FIX_ID)) return null;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (p.getProperty(FIX_ID)) return null;
+    const cur = read_('travel'), done = [], now = Date.now();
+    Object.keys(GEO_FIX).forEach(id => {
+      const r = cur[id], f = GEO_FIX[id];
+      if (!r || r.del) return;
+      r.lat = f.lat; r.lng = f.lng; r.geoQ = 'fixed'; r.geoFix1 = 1; r.u = now;
+      if (f.addr && !/\d/.test(r.addr || '')) r.addr = f.addr;
+      done.push(id);
+    });
+    if (done.length) {
+      write_('travel', cur);
+      p.setProperty(FIX_ID, JSON.stringify({ at: new Date().toISOString(), done }));
+    }
+    return done;
+  } finally { lock.releaseLock(); }
+}
+
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -64,11 +98,14 @@ function doGet() { return json_({ ok: true, app: 'home' }); }
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return json_({ ok: false, error: 'bad request' }); }
+  let mig = null;
+  try { mig = migrate_(); } catch (x) { }
+  const fix = mig ? { migrated: mig.length } : {};
   try {
     const want = PropertiesService.getScriptProperties().getProperty('APP_PASSWORD');
-    if (!want) return json_({ ok: false, error: 'nopass' });
-    if (String(req.pass || '') !== want) { Utilities.sleep(800); return json_({ ok: false, error: 'auth' }); }
-    return json_({ ok: true, data: route_(req) });
+    if (!want) return json_({ ok: false, error: 'nopass', ...fix });
+    if (String(req.pass || '') !== want) { Utilities.sleep(800); return json_({ ok: false, error: 'auth', ...fix }); }
+    return json_({ ok: true, data: route_(req), ...fix });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }

@@ -11,3 +11,6 @@ https://takuto-ux.github.io/home/
 
 ## Apps Script の更新
 `powershell -ExecutionPolicy Bypass -File gas\deploy.ps1`（URLは変わらない）
+
+## ページを更新するとき
+`app.js` の `APP_VER` と `version.txt` を同じ新しい値にする（`index.html` の `?v=` も合わせる）。開いたままの古いページは、表に戻ったときに自動で読み直されます。

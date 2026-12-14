@@ -1,4 +1,4 @@
-# Apps Script を更新する: gas/Code.gs を push し、ページがつないでいるデプロイを新バージョンにする（URLは変わらない）
+﻿# Apps Script を更新する: gas/Code.gs を push し、ページがつないでいるデプロイを新バージョンにする（URLは変わらない）
 # 使い方:  powershell -ExecutionPolicy Bypass -File gas\deploy.ps1
 $ErrorActionPreference = 'Stop'
 $gas = $PSScriptRoot
