@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215l';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215m';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -832,11 +832,16 @@ const todayRecipe = () => RECIPES[hashStr(today()) % RECIPES.length];
 const tipOfDay = () => HEALTH_TIPS[hashStr('t' + today()) % HEALTH_TIPS.length];
 /* 1週間の献立（日曜はじまり。チェックは週ごとに保存） */
 const weekStart = () => addD(today(), -pd(today()).getDay());
-const todayMeals = () => WEEK_PLAN.meals.filter(m => m.d === pd(today()).getDay());
+/* 献立は4週で入れ替わる（WEEK_PLANS は data.js）。2026/12/13（日）の週を第1週として数える */
+const PLAN_EPOCH = '2026-12-13';
+const planNo = ws => { const n = WEEK_PLANS.length, k = Math.round((pd(ws) - pd(PLAN_EPOCH)) / 864e5 / 7); return ((k % n) + n) % n; };
+const planOf = ws => WEEK_PLANS[planNo(ws)];
+const viewWs = () => addD(weekStart(), (S.foodWk || 0) * 7);   // 今週／来週の切り替え
+const todayMeals = () => planOf(weekStart()).meals.filter(m => m.d === pd(today()).getDay());
 const mealDone = (ws, i) => !!(get('food', `meal:${ws}:${i}`) || {}).on;
 function weekView() {
-  const ws = weekStart(), td = pd(today()).getDay();
-  const items = WEEK_PLAN.shop.flatMap(([g, xs], gi) => xs.map((x, i) => ({ g, x, id: `buy:${ws}:${gi}-${i}` })));
+  const now = !S.foodWk, ws = viewWs(), plan = planOf(ws), td = now ? pd(today()).getDay() : -1;
+  const items = plan.shop.flatMap(([g, xs], gi) => xs.map((x, i) => ({ g, x, id: `buy:${ws}:${gi}-${i}` })));
   const got = items.filter(it => (get('food', it.id) || {}).on).length;
   const tm = todayMeals();
   const recipe = m => m.r ? RECIPES.find(r => r.id === m.r) : null;
@@ -846,22 +851,25 @@ function weekView() {
       ${m.dish.map(d => `<div class="dn">${esc(d)}</div>`).join('')}${m.note ? `<div class="muted">※ ${esc(m.note)}</div>` : ''}
       <div class="row" style="margin-top:6px;gap:6px">${m.rs ? `<button class="btn sm pri" data-act="openMeal" data-i="${i}">${IC.chef}作り方${mealSo(m) ? '<span class="so">それうま</span>' : ''}${museFor(m).length ? `<span class="so">インスタ${museFor(m).length}</span>` : ''}</button>` : rc ? `<button class="btn sm" data-act="openRecipe" data-id="${rc.id}">${IC.chef}作り方</button>` : ''}
       <a class="btn sm" href="https://www.kurashiru.com/search?query=${encodeURIComponent(m.q || m.dish[0])}" target="_blank" rel="noopener">${IC.search}レシピを探す</a>
-      <label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-meal="${i}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label></div></div></div>`;
+      ${now ? `<label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-meal="${i}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label>` : ''}</div></div></div>`;
   };
   const days = [0, 1, 2, 3, 4, 5, 6].map(d => {
-    const ms = WEEK_PLAN.meals.map((m, i) => [m, i]).filter(([m]) => m.d === d);
+    const ms = plan.meals.map((m, i) => [m, i]).filter(([m]) => m.d === d);
     return `<div class="dy ${d === td ? 'today' : ''}" id="day-${d}"><div class="dh"><b>${WD[d]}</b><span>${md(addD(ws, d))}</span>${d === td ? '<em>今日</em>' : ''}${d === 0 ? '<em class="buy">買い出し</em>' : ''}</div>
       ${ms.map(([m, i]) => meal(m, i)).join('')}</div>`;
   }).join('');
-  return `<div class="hero2"><div class="l">THIS WEEK · ${md(ws)}〜${md(addD(ws, 6))}</div>
-    <h2>${tm.length ? tm.map(m => `${m.t === '昼' ? '昼' : '夜'}：${esc(m.dish[0])}`).join('<br>') : '今日の献立はありません'}</h2>
-    <div class="row"><span class="tag">平日は夜・土日は昼と夜</span><span class="tag">日曜に買い出し</span><span class="tag">1人分</span></div></div>
+  const wkSeg = `<div class="seg" style="margin-top:12px">${[[0, '今週'], [1, '来週']].map(([k, l]) => `<button data-act="foodWk" data-v="${k}" class="${(S.foodWk || 0) === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  return wkSeg + `<div class="hero2"><div class="l">${now ? 'THIS WEEK' : 'NEXT WEEK'} · ${md(ws)}〜${md(addD(ws, 6))} · 第${planNo(ws) + 1}週の献立</div>
+    <h2>${now ? (tm.length ? tm.map(m => `${m.t === '昼' ? '昼' : '夜'}：${esc(m.dish[0])}`).join('<br>') : '今日の献立はありません') : `来週の日曜に買い出し<br>${esc(plan.meals[0].dish[0])}から`}</h2>
+    <div class="row"><span class="tag">平日は夜・土日は昼と夜</span><span class="tag">日曜に買い出し</span><span class="tag">1人分</span><span class="tag">4週で入れ替わり</span></div></div>
+  <p class="muted" style="margin:8px 16px 0">献立は4週間で入れ替わります（同じ料理は4週に1回）。作り方とリンクは、それでも、美味いもん。・クラシル・デリッシュキッチンから。</p>
   <div class="sec"><h3>買い物リスト ${got}/${items.length}</h3>${got ? '<button class="lnk" data-act="buyReset">チェックを外す</button>' : ''}</div>
   <div class="prog" style="margin-top:0;margin-bottom:10px"><i style="width:${got / items.length * 100}%"></i></div>
-  <div class="card" id="buyList">${WEEK_PLAN.shop.map(([g, xs], gi) => `<div class="bg2">${esc(g)}</div>${xs.map((x, i) => {
+  <div class="card" id="buyList">${plan.shop.map(([g, xs], gi) => `<div class="bg2">${esc(g)}</div>${xs.map((x, i) => {
     const id = `buy:${ws}:${gi}-${i}`, on = !!(get('food', id) || {}).on;
     return `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" data-buy="${id}" ${on ? 'checked' : ''}><span>${esc(x)}</span></label>`;
   }).join('')}`).join('')}</div>
+  ${plan.tip ? `<p class="muted" style="margin:8px 16px 0">冷凍のメモ：${esc(plan.tip)}</p>` : ''}
   <div class="sec"><h3>献立</h3><span class="muted">「作った」で消し込み</span></div>
   <div class="card">${days}</div>`;
 }
@@ -904,7 +912,7 @@ const mealRecipeHtml = (k, mus) => {
   ${mus.length ? `<div class="mh">インスタから受け取ったレシピ</div>${mus.map(museRecipeHtml).join('')}` : ''}</section>`;
 };
 function mealSheet(i) {
-  const m = WEEK_PLAN.meals[i]; if (!m || !m.rs) return;
+  const m = planOf(viewWs()).meals[i]; if (!m || !m.rs) return;
   const mus = museFor(m);
   openSheet(`<h2>${WD[m.d]}曜の${m.t === '昼' ? '昼' : '夜'}ごはん<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
   <div class="msheet"><p class="note">はじめてでも迷わないように、下ごしらえから順番に書いています。<b>火加減と時間</b>は右側の目安を見てください。しょうゆ・みりん・砂糖・塩・こしょう・油・味噌・片栗粉などの調味料は買い物リストに入っていません。ないものは最初に一度そろえると、毎週使えます。</p>
@@ -1505,7 +1513,8 @@ const ACT = {
   hkGuide,
   copyUrl: async () => { const i = $('#hkUrl'); try { await navigator.clipboard.writeText(i.value); toast('コピーしました'); } catch (e) { i.select(); document.execCommand('copy'); toast('コピーしました'); } },
   foodTab: el => { S.foodTab = el.dataset.v; render(); },
-  buyReset: () => { if (!confirm('今週の買い物リストのチェックを全部外しますか？')) return; recs('food').filter(r => r.id.startsWith('buy:' + weekStart() + ':') && r.on).forEach(r => put('food', { ...r, on: false })); render(); },
+  foodWk: el => { S.foodWk = +el.dataset.v; render(); },
+  buyReset: () => { if (!confirm((S.foodWk ? '来週' : '今週') + 'の買い物リストのチェックを全部外しますか？')) return; recs('food').filter(r => r.id.startsWith('buy:' + viewWs() + ':') && r.on).forEach(r => put('food', { ...r, on: false })); render(); },
   openMeal: el => mealSheet(+el.dataset.i),
   jumpMr: (el, ev) => { ev && ev.preventDefault(); const t = $('#mr-' + el.dataset.k); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   delMuseRecipe: el => { if (!confirm('このレシピを消しますか？')) return; del('food', el.dataset.id); closeSheet(); render(); toast('消しました'); },
