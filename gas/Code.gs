@@ -9,6 +9,7 @@
  */
 const ROOT_NAME = 'HomeApp';
 const KEYS = ['shop', 'travel', 'words', 'health', 'food'];
+const EXTRA_KEYS = ['gym'];   // 筋トレアプリ（/kintore/）用。getAll には含めない
 const FEEDS = {
   top: 'https://news.web.nhk/n-data/conf/na/rss/cat0.xml',
   soc: 'https://news.web.nhk/n-data/conf/na/rss/cat1.xml',
@@ -52,7 +53,7 @@ function write_(key, obj) {
   if (f) f.setContent(s); else root_().createFile(key + '.json', s, 'application/json');
 }
 function key_(k) {
-  if (KEYS.indexOf(k) < 0) throw new Error('bad key');
+  if (KEYS.indexOf(k) < 0 && EXTRA_KEYS.indexOf(k) < 0) throw new Error('bad key');
   return k;
 }
 

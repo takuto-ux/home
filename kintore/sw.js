@@ -1,0 +1,15 @@
+/* 筋トレ: いつもネットから最新を取りに行き、オフラインのときだけ保存しておいたファイルを使う。
+   ホームと同じサイトなので、消すキャッシュは自分の名前（kintore-）のものだけ。 */
+const C = 'kintore-v1';
+const FILES = ['./', 'index.html', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest'];
+const fresh = url => { const u = new URL(url, location.href); u.searchParams.set('_sw', Date.now()); return fetch(u.href, { cache: 'no-store', credentials: 'same-origin' }); };
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(C).then(c => Promise.all(FILES.map(f => fresh(f).then(r => r.ok && c.put(f, r)).catch(() => { })))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kintore-') && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('version.txt')) return;
+  e.respondWith(fresh(e.request.url).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./'))));
+});

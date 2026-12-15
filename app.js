@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215i';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215j';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -859,6 +859,7 @@ VIEWS.health = () => {
   </div></div>`;
   return hd('健康') + `<div class="page">
   <div class="hero2"><div class="l">TODAY'S TIP</div><h2 style="font-size:16px;font-weight:600">${esc(tipOfDay())}</h2></div>
+  <a class="card" href="kintore/" style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-top:10px"><span style="width:40px;height:40px;border-radius:12px;background:linear-gradient(160deg,#14825c,#00301f);display:grid;place-items:center;color:#c5d800;flex:none"><svg viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/></svg></span><span style="flex:1"><b>筋トレ</b><span class="muted" style="display:block">記録・BIG3・グラフ・動画メニュー</span></span><span class="muted">開く ›</span></a>
   <div class="sec"><h3>今日の記録 · ${md(t)}</h3></div>
   ${hkCard}
   <div class="hgrid">
