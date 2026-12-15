@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215j';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215k';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -506,8 +506,8 @@ const clean = o => { const r = {}; ['name', 'brand', 'price', 'cat', 'src', 'pos
 
 /* ===== muse 受け取り（機械が操作しやすい、ラベルのはっきりした画面） =====
    種類: shop（買い物ランキングへ）/ travel（旅行の「行きたい」へ）/ food（飲食店として旅行の「行きたい」へ） */
-const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）']];
-const museType = () => { const m = location.hash.match(/type=(shop|travel|food)/); return m ? m[1] : S.museType || 'shop'; };
+const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）'], ['recipe', '料理（レシピ・それうま等）']];
+const museType = () => { const m = location.hash.match(/type=(shop|travel|food|recipe)/); return m ? m[1] : S.museType || 'shop'; };
 VIEWS.muse = () => {
   after = renderMuseRecent;
   const ty = S.museType = museType();
@@ -559,21 +559,74 @@ VIEWS.muse = () => {
     <label for="muse-place-bulk-source">出典（まとめて登録する分）</label><input id="muse-place-bulk-source" name="src">
     <button type="submit" id="muse-place-bulk-save">まとめて保存する</button>
   </form>`;
+  const SO_SRC = 'Instagram @sore_uma（それでも、美味いもん。）';
+  const recipe = `<p class="note">保存すると <a href="#food" style="color:var(--acc);font-weight:700">料理</a> の献立で、同じ料理の「作り方」の中に出ます（どの料理か選ぶか、料理名から自動で見分けます）。献立にない料理は「料理」→「レシピ」の「インスタから受け取ったレシピ」に入ります。同じ投稿のURLは上書き更新されます。</p>
+  <h2 id="muse-recipe-title">1件ずつ登録する（料理レシピ）</h2>
+  <form id="muse-recipe-form" class="box" aria-labelledby="muse-recipe-title" autocomplete="off" data-type="recipe">
+    <label for="muse-recipe-name">料理名（必須）</label><input id="muse-recipe-name" name="name" required placeholder="例：塩親子丼">
+    <label for="muse-recipe-meal">どの献立の料理に付けるか</label><select id="muse-recipe-meal" name="meal"><option value="" selected>自動（料理名から見分ける）</option>${Object.entries(MEAL_RECIPES).map(([k, r]) => `<option value="${k}">${esc(r.name)}</option>`).join('')}</select>
+    <label for="muse-recipe-post-url">投稿のURL（Instagram）</label><input id="muse-recipe-post-url" name="post" type="url" placeholder="https://www.instagram.com/p/...">
+    <label for="muse-recipe-video-url">動画のURL（YouTube・任意）</label><input id="muse-recipe-video-url" name="video" type="url" placeholder="https://www.youtube.com/shorts/...">
+    <label for="muse-recipe-page-url">レシピのページのURL（任意）</label><input id="muse-recipe-page-url" name="page" type="url">
+    <label for="muse-recipe-time">かかる時間（任意）</label><input id="muse-recipe-time" name="min" placeholder="例：15分">
+    <label for="muse-recipe-ingredients">材料（1行に1つ・任意）</label><textarea id="muse-recipe-ingredients" name="ing" placeholder="例：鶏もも肉 150g&#10;卵 2個"></textarea>
+    <label for="muse-recipe-steps">作り方（1行に1手順・任意）</label><textarea id="muse-recipe-steps" name="steps" placeholder="例：1. 鶏肉を一口大に切る&#10;2. ..."></textarea>
+    <label for="muse-recipe-note">ひとことメモ</label><textarea id="muse-recipe-note" name="memo" placeholder="おいしそうな理由・ポイントなど"></textarea>
+    <label for="muse-recipe-source">出典</label><input id="muse-recipe-source" name="src" value="${esc(SO_SRC)}">
+    <button type="submit" id="muse-recipe-save">保存する</button>
+  </form>
+  <h2 id="muse-recipe-bulk-title">まとめて貼り付けて登録する（料理レシピ）</h2>
+  <form id="muse-recipe-bulk-form" class="box" aria-labelledby="muse-recipe-bulk-title" data-type="recipe">
+    <label for="muse-recipe-bulk">まとめて貼る欄（1行に1件）</label>
+    <p class="note" id="muse-recipe-bulk-help">区切りは「 | 」かタブ。順番は <code>料理名 | かかる時間 | メモ</code>。URLはどの位置でも自動で見分けます（Instagram等＝投稿、YouTube＝動画、その他＝レシピのページ）。材料や作り方も入れるときはJSON（<code>[{"name":"","meal":"","post_url":"","video_url":"","page_url":"","time":"","ingredients":"","steps":"","note":""}]</code>）で貼れます。meal は ${Object.keys(MEAL_RECIPES).map(k => `<code>${k}</code>`).join(' ')} のどれか（空なら自動）。</p>
+    <textarea id="muse-recipe-bulk" name="bulk" aria-describedby="muse-recipe-bulk-help" placeholder="塩親子丼 | 15分 | https://www.instagram.com/p/xxxx | しょうゆなしでさっぱり"></textarea>
+    <label for="muse-recipe-bulk-source">出典（まとめて登録する分）</label><input id="muse-recipe-bulk-source" name="src" value="${esc(SO_SRC)}">
+    <button type="submit" id="muse-recipe-bulk-save">まとめて保存する</button>
+  </form>`;
   return hd('muse 受け取り') + `<main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
-  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店など）をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
-  ${radios}${ty === 'shop' ? shop : place}
+  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
+  ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : place}
   <div id="muse-result" role="status" aria-live="polite"></div>
   <h2>最近受け取ったもの</h2>
   <ol id="muse-recent" class="box" aria-label="最近受け取ったもの"></ol>
   </main>`;
 };
+const cleanRecipe = o => {
+  const g = (...ks) => { for (const k of ks) if (o[k] != null && String(o[k]).trim()) return Array.isArray(o[k]) ? o[k].join('\n') : String(o[k]); return ''; };
+  const r = { name: g('name', 'title', '料理名'), meal: g('meal', '献立'), post: g('post', 'post_url', 'postUrl', 'instagram', '投稿のURL'), video: g('video', 'video_url', 'youtube', '動画のURL'),
+    page: g('page', 'page_url', 'recipe_url', 'url', 'レシピのURL'), min: g('min', 'time', '時間'), ing: g('ing', 'ingredients', '材料'), steps: g('steps', 'how', '作り方'), memo: g('memo', 'note', 'comment', 'メモ'), src: g('src', 'source', '出典') };
+  Object.keys(r).forEach(k => { r[k] = r[k].trim().slice(0, k === 'ing' || k === 'steps' ? 3000 : 500); });
+  ['post', 'video', 'page'].forEach(k => { r[k] = okUrl(r[k]); });
+  if (!MEAL_RECIPES[r.meal]) r.meal = '';
+  return r;
+};
+function saveRecipe(o) {
+  const ex = recs('food').find(r => r.t === 'recipe' && (o.post ? r.post === o.post : norm(r.name) + '|' + norm(r.src) === norm(o.name) + '|' + norm(o.src)));
+  const rec = { ...(ex || {}), ...o, id: ex ? ex.id : uid('rcp'), t: 'recipe', at: ex ? ex.at : Date.now() };
+  put('food', rec);
+  return !!ex;
+}
+function parseRecipeBulk(text) {
+  text = text.trim(); if (!text) return [];
+  if (/^[\[{]/.test(text)) { let j = JSON.parse(text); if (!Array.isArray(j)) j = j.items || [j]; return j; }
+  return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^料理名\s*[|｜\t]/.test(l)).map(l => {
+    const o = {}, rest = [];
+    l.split(/\s*[|｜\t]\s*/).map(x => x.trim()).filter(Boolean).forEach(p => {
+      if (/^https?:\/\//i.test(p)) { if (/youtube\.com|youtu\.be/i.test(p)) o.video = p; else if (/instagram\.com|instagr\.am|threads\.net|tiktok\.com|x\.com|twitter\.com/i.test(p)) o.post = p; else o.page = p; }
+      else if (!o.min && rest.length >= 1 && /^約?\s*\d+\s*(分|min)/.test(p)) o.min = p;
+      else rest.push(p);
+    });
+    o.name = rest[0]; if (rest.length > 1) o.memo = rest.slice(1).join(' / ');
+    return o;
+  });
+}
 function renderMuseRecent() {
   const el = $('#muse-recent'); if (!el) return;
   const tm = r => new Date(r.at || r.u).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const items = [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' }))]
+  const items = [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' })), ...recs('food').filter(r => r.t === 'recipe').map(r => ({ ...r, _t: 'recipe' }))]
     .sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 15);
-  const lab = { shop: '買い物', travel: '旅行', food: '飲食' };
-  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
+  const lab = { shop: '買い物', travel: '旅行', food: '飲食', recipe: '料理' };
+  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'recipe' ? (museKey(r) ? ` / ${esc(MEAL_RECIPES[museKey(r)].name)}に付けた` : ' / 献立にない料理') : r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
     : '<li class="muted">まだありません</li>';
 }
 function parseBulk(text) {
@@ -791,7 +844,7 @@ function weekView() {
     const done = mealDone(ws, i), rc = recipe(m);
     return `<div class="ml ${done ? 'done' : ''}"><span class="mt ${m.t === '昼' ? 'lu' : 'di'}">${m.t}</span><div class="m">
       ${m.dish.map(d => `<div class="dn">${esc(d)}</div>`).join('')}${m.note ? `<div class="muted">※ ${esc(m.note)}</div>` : ''}
-      <div class="row" style="margin-top:6px;gap:6px">${rc ? `<button class="btn sm" data-act="openRecipe" data-id="${rc.id}">${IC.chef}作り方</button>` : ''}
+      <div class="row" style="margin-top:6px;gap:6px">${m.rs ? `<button class="btn sm pri" data-act="openMeal" data-i="${i}">${IC.chef}作り方${mealSo(m) ? '<span class="so">それうま</span>' : ''}${museFor(m).length ? `<span class="so">インスタ${museFor(m).length}</span>` : ''}</button>` : rc ? `<button class="btn sm" data-act="openRecipe" data-id="${rc.id}">${IC.chef}作り方</button>` : ''}
       <a class="btn sm" href="https://www.kurashiru.com/search?query=${encodeURIComponent(m.q || m.dish[0])}" target="_blank" rel="noopener">${IC.search}レシピを探す</a>
       <label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-meal="${i}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label></div></div></div>`;
   };
@@ -811,6 +864,54 @@ function weekView() {
   }).join('')}`).join('')}</div>
   <div class="sec"><h3>献立</h3><span class="muted">「作った」で消し込み</span></div>
   <div class="card">${days}</div>`;
+}
+/* 献立の料理ごとの、はじめてでも作れる作り方（MEAL_RECIPES は data.js）＋ muse が受け取ったレシピ */
+const okUrl = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
+const mealSo = m => (m.rs || []).some(k => (MEAL_RECIPES[k].links || []).some(l => l.so));
+const museRecipes = () => recs('food').filter(r => r.t === 'recipe').sort((a, b) => (b.at || 0) - (a.at || 0));
+/* 受け取ったレシピがどの料理の分か：「どの料理に付けるか」が選ばれていればそれ、なければ料理名と料理のキーワードで判断 */
+const museKey = r => {
+  if (r.meal && MEAL_RECIPES[r.meal]) return r.meal;
+  const n = norm(r.name);
+  if (!n) return '';
+  let best = '', len = 0;   // いちばん長く一致したキーワードの料理（「カレーうどん」は「カレー」より優先）
+  Object.entries(MEAL_RECIPES).forEach(([k, mr]) => mr.kw.forEach(w => { const x = norm(w); if ((n.includes(x) || x.includes(n)) && x.length > len) { best = k; len = x.length; } }));
+  return best;
+};
+const museFor = m => { const ks = m.rs || []; return museRecipes().filter(r => ks.includes(museKey(r))); };
+const linkRow = l => { const u = okUrl(l.u); return u ? `<a class="lk1" href="${esc(u)}" target="_blank" rel="noopener"><b>${l.k === 'yt' ? '動画' : l.k === 'ig' ? 'インスタ' : 'ページ'}</b>${l.so ? '<span class="so">それうま</span>' : ''}<span>${esc(l.t)}</span>${IC.ext}</a>` : ''; };
+const museRecipeHtml = r => {
+  const ls = [r.post && { k: 'ig', so: /sore_uma|それでも/.test(r.src + r.post), t: '投稿を開く', u: r.post }, r.video && { k: 'yt', so: /sore_uma|それでも/.test(r.src + r.video), t: '動画を開く', u: r.video }, r.page && { k: 'page', t: 'レシピのページを開く', u: r.page }].filter(Boolean);
+  return `<div class="mu"><div class="mut"><b>${esc(r.name)}</b>${r.min ? `<span class="muted">約${esc(r.min)}</span>` : ''}</div>
+    ${r.src ? `<div class="muted">出典：${esc(r.src)}</div>` : ''}
+    ${r.ing ? `<div class="mh">材料</div><div class="pre">${esc(r.ing)}</div>` : ''}
+    ${r.steps ? `<div class="mh">作り方</div><div class="pre">${esc(r.steps)}</div>` : ''}
+    ${r.memo ? `<div class="muted" style="margin-top:6px">${esc(r.memo)}</div>` : ''}
+    <div class="lks">${ls.map(linkRow).join('')}</div>
+    <button class="lnk" data-act="delMuseRecipe" data-id="${esc(r.id)}" style="margin-top:6px;color:var(--sub)">このレシピを消す</button></div>`;
+};
+const mealRecipeHtml = (k, mus) => {
+  const r = MEAL_RECIPES[k];
+  return `<section class="mr" id="mr-${k}"><h3>${esc(r.name)}</h3><div class="row" style="gap:6px;margin:4px 0 8px"><span class="tag">約${r.min}分</span><span class="tag">1人分</span></div>
+  ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}
+  <div class="mh">材料</div><table class="mi">${r.ing.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
+  <div class="mh">下ごしらえ</div><ul class="mp">${r.prep.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+  <div class="mh">作り方</div><ol class="ms">${r.steps.map(([t, f]) => `<li><span>${esc(t)}</span>${f ? `<em>${esc(f)}</em>` : ''}</li>`).join('')}</ol>
+  <div class="mok"><b>できあがりの目安</b>${esc(r.done)}</div>
+  <div class="mh">よくある失敗</div><ul class="mp">${r.fail.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+  ${r.keep ? `<div class="mok"><b>残りの保存</b>${esc(r.keep)}</div>` : ''}
+  <div class="mh">動画・レシピのページ</div><div class="lks">${r.links.map(linkRow).join('')}</div>
+  ${mus.length ? `<div class="mh">インスタから受け取ったレシピ</div>${mus.map(museRecipeHtml).join('')}` : ''}</section>`;
+};
+function mealSheet(i) {
+  const m = WEEK_PLAN.meals[i]; if (!m || !m.rs) return;
+  const mus = museFor(m);
+  openSheet(`<h2>${WD[m.d]}曜の${m.t === '昼' ? '昼' : '夜'}ごはん<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="msheet"><p class="note">はじめてでも迷わないように、下ごしらえから順番に書いています。<b>火加減と時間</b>は右側の目安を見てください。しょうゆ・みりん・砂糖・塩・こしょう・油・味噌・片栗粉などの調味料は買い物リストに入っていません。ないものは最初に一度そろえると、毎週使えます。</p>
+  ${m.rs.length > 1 ? `<div class="row" style="gap:6px;margin-bottom:6px">${m.rs.map(k => `<a class="chip" href="#" data-act="jumpMr" data-k="${k}">${esc(MEAL_RECIPES[k].name)}</a>`).join('')}</div>` : ''}
+  ${m.rs.map(k => mealRecipeHtml(k, mus.filter(r => museKey(r) === k))).join('')}
+  <div class="mh">「${SO}」</div><div class="lks">${linkRow({ k: 'yt', so: true, t: 'YouTubeチャンネル（ショート動画）', u: SO_CH })}${linkRow({ k: 'ig', so: true, t: 'Instagram @sore_uma', u: SO_IG })}</div>
+  <p class="muted" style="margin-top:8px">インスタで見つけたレシピは <a href="#muse?type=recipe" data-close style="color:var(--acc);font-weight:700">muse 受け取り（料理レシピ）</a> から入れると、この画面のその料理の下に出ます。</p></div>`);
 }
 VIEWS.food = () => {
   const tabs = `<div class="seg">${[['week', '1週間の献立'], ['recipe', 'レシピ']].map(([k, l]) => `<button data-act="foodTab" data-v="${k}" class="${(S.foodTab || 'week') === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -833,6 +934,8 @@ VIEWS.food = () => {
   <div class="card" style="margin-top:12px">${card(r0).replace('<details class="rc">', '<details class="rc" open>')}</div>
   <div class="search">${IC.search}<input data-on="foodQ" value="${esc(S.foodQ)}" placeholder="料理名・材料で探す（例：鶏むね）" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!S.foodCat && !S.foodFav ? 'on' : ''}" data-act="foodCat" data-v="">すべて</button><button class="chip ${S.foodFav ? 'on' : ''}" data-act="foodFav">♥ お気に入り</button>${cats.map(c => `<button class="chip ${S.foodCat === c ? 'on' : ''}" data-act="foodCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  ${(() => { const mr = museRecipes(); return mr.length ? `<div class="sec"><h3>インスタから受け取ったレシピ（${mr.length}）</h3><a class="lnk" href="#muse?type=recipe">追加する</a></div>
+  <div class="card">${mr.map(r => `<details class="rc"><summary><div class="rm"><div class="rn">${esc(r.name)}</div><div class="rt">${museKey(r) ? `献立「${esc(MEAL_RECIPES[museKey(r)].name)}」に付けた` : '献立にない料理'}${r.min ? ' · ' + esc(r.min) : ''}</div></div></summary><div class="rb">${museRecipeHtml(r)}</div></details>`).join('')}</div>` : ''; })()}
   <div class="sec"><h3>レシピ（${list.length}）</h3></div>
   <div class="card" id="recipeList">${list.length ? list.map(card).join('') : '<div class="empty">見つかりません</div>'}</div></div>`;
 };
@@ -1403,6 +1506,9 @@ const ACT = {
   copyUrl: async () => { const i = $('#hkUrl'); try { await navigator.clipboard.writeText(i.value); toast('コピーしました'); } catch (e) { i.select(); document.execCommand('copy'); toast('コピーしました'); } },
   foodTab: el => { S.foodTab = el.dataset.v; render(); },
   buyReset: () => { if (!confirm('今週の買い物リストのチェックを全部外しますか？')) return; recs('food').filter(r => r.id.startsWith('buy:' + weekStart() + ':') && r.on).forEach(r => put('food', { ...r, on: false })); render(); },
+  openMeal: el => mealSheet(+el.dataset.i),
+  jumpMr: (el, ev) => { ev && ev.preventDefault(); const t = $('#mr-' + el.dataset.k); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  delMuseRecipe: el => { if (!confirm('このレシピを消しますか？')) return; del('food', el.dataset.id); closeSheet(); render(); toast('消しました'); },
   openRecipe: el => { const r = RECIPES.find(x => x.id === el.dataset.id); S.foodTab = 'recipe'; S.foodQ = r ? r.name : ''; S.foodCat = ''; S.foodFav = false; render(); const d = $('#recipeList details.rc'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   foodCat: el => { S.foodCat = el.dataset.v; S.foodFav = false; render(); },
   foodFav: () => { S.foodFav = !S.foodFav; S.foodCat = ''; render(); },
@@ -1501,6 +1607,22 @@ document.addEventListener('submit', async e => {
     let upd = 0; const ids = items.map(o => { const x = savePlace(o); if (x.upd) upd++; return x.rec.id; });
     f.bulk.value = '';
     museSaved(items.length, upd, ids);
+  } else if (f.id === 'muse-recipe-form') {
+    const o = cleanRecipe(Object.fromEntries(new FormData(f)));
+    if (!o.name) { const r = $('#muse-result'); r.dataset.status = 'error'; r.textContent = 'エラー：料理名が空です'; return; }
+    const upd = saveRecipe(o) ? 1 : 0, src = f.src.value;
+    f.reset(); f.src.value = src;
+    museSaved(1, upd);
+  } else if (f.id === 'muse-recipe-bulk-form') {
+    const r = $('#muse-result');
+    let items;
+    try { items = parseRecipeBulk(f.bulk.value); } catch (err) { r.dataset.status = 'error'; r.textContent = 'エラー：JSONとして読めませんでした（' + err.message + '）'; return; }
+    const src = f.src.value.trim();
+    items = items.map(o => cleanRecipe({ ...o, src: o.src || o.source || src })).filter(o => o.name);
+    if (!items.length) { r.dataset.status = 'error'; r.textContent = 'エラー：登録できる行がありません（1行に1件、先頭に料理名）'; return; }
+    let upd = 0; items.forEach(o => { if (saveRecipe(o)) upd++; });
+    f.bulk.value = '';
+    museSaved(items.length, upd);
   } else if (f.id === 'muse-bulk-form') {
     const r = $('#muse-result');
     let items;

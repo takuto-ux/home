@@ -287,6 +287,34 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .mt.lu{background:#fff1c9;color:#7a5600}.mt.di{background:#dfe6ff;color:#2a3d8f}
 [data-theme=dark] .mt.lu{background:#3a3313;color:#f0dc85}[data-theme=dark] .mt.di{background:#1d2747;color:#a9bbff}
 .sec .lnk{border:none;background:none;cursor:pointer}
+.btn .so,.lk1 .so{font-size:9px;font-weight:800;background:#ffe3ea;color:#b0284d;padding:1px 6px;border-radius:6px;margin-left:5px}
+[data-theme=dark] .btn .so,[data-theme=dark] .lk1 .so{background:#3a1a24;color:#ff9fb8}
+.msheet .note{font-size:13px;line-height:1.65;margin-bottom:10px}
+.mr{background:var(--card);border-radius:16px;padding:14px 14px 12px;margin:10px 0 14px;scroll-margin-top:10px}
+.mr h3{font-size:17px}
+.mh{font-size:12px;font-weight:800;color:var(--sub);margin:14px 0 6px;letter-spacing:.04em}
+.mi{width:100%;border-collapse:collapse;font-size:14px}
+.mi td{padding:6px 2px;border-top:1px solid var(--line);vertical-align:top}
+.mi tr:first-child td{border-top:none}
+.mi td:last-child{text-align:right;color:var(--sub);white-space:normal;padding-left:10px}
+.mp{padding-left:18px;font-size:14px;line-height:1.65}
+.mp li{margin:4px 0}
+.ms{list-style:none;counter-reset:st;padding:0}
+.ms li{counter-increment:st;position:relative;padding:8px 0 8px 34px;border-top:1px solid var(--line);font-size:14px;line-height:1.65}
+.ms li:first-child{border-top:none}
+.ms li::before{content:counter(st);position:absolute;left:0;top:8px;width:24px;height:24px;border-radius:12px;background:var(--lime);color:var(--gd);font-weight:800;font-size:13px;display:grid;place-items:center}
+.ms li em{display:inline-block;font-style:normal;font-size:11px;font-weight:800;background:var(--soft);color:var(--acc);padding:1px 8px;border-radius:8px;margin-left:6px;white-space:nowrap}
+.mok{background:var(--card2);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;line-height:1.6}
+.mok b{display:block;font-size:12px;color:var(--acc);margin-bottom:2px}
+.lks{display:flex;flex-direction:column;gap:6px}
+.lk1{display:flex;align-items:center;gap:6px;padding:10px 12px;border-radius:12px;background:var(--card2);color:var(--tx);text-decoration:none;font-size:13px;line-height:1.45}
+.lk1 b{flex:none;font-size:11px;background:var(--acc);color:var(--card);padding:1px 7px;border-radius:7px}
+.lk1 span:not(.so){flex:1;min-width:0}
+.lk1 .so{margin-left:0;flex:none}
+.lk1 svg{flex:none;width:16px;height:16px;opacity:.6}
+.mu{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.mu .mut{display:flex;gap:8px;align-items:baseline}
+.mu .pre{white-space:pre-wrap;font-size:14px;line-height:1.6}
 .ip{font-size:9px;font-weight:800;background:#ffe3ea;color:#b0284d;padding:1px 5px;border-radius:6px;margin-left:4px}
 [data-theme=dark] .ip{background:#3a1a24;color:#ff9fb8}
 .hk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center}
@@ -418,10 +446,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261215j"></script>
-<script src="words.js?v=20261215j"></script>
-<script src="toeic.js?v=20261215j"></script>
-<script src="code.js?v=20261215j"></script>
-<script src="app.js?v=20261215j"></script>
+<script src="data.js?v=20261215k"></script>
+<script src="words.js?v=20261215k"></script>
+<script src="toeic.js?v=20261215k"></script>
+<script src="code.js?v=20261215k"></script>
+<script src="app.js?v=20261215k"></script>
 </body>
 </html>
