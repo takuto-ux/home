@@ -119,6 +119,7 @@ function route_(req) {
     case 'put': return put_(key_(req.key), req.recs || {});
     case 'news': return news_(String(req.cat || 'top'));
     case 'healthIn': return healthIn_(req);
+    case 'traininfo': return traininfo_();
   }
   throw new Error('unknown action');
 }
@@ -188,3 +189,70 @@ function news_(cat) {
   try { cache.put('news_' + cat, JSON.stringify(out), 600); } catch (e) {}
   return out;
 }
+
+/** 乗り換えアプリ（norikae）用：JR東日本 関東エリアの運行情報。アプリを開いたときだけ読み、3分キャッシュ。保存・公開はしない */
+const TRAIN_SRC = 'https://traininfo.jreast.co.jp/train_info/kanto.aspx';
+const TRAIN_LINES = {
+  utsunomiya: ['宇都宮線'],
+  uenotokyo:  ['上野東京ライン'],
+  shonan:     ['湘南新宿ライン'],
+  chuo:       ['中央線快速電車', '中央線快速'],
+  yamanote:   ['山手線'],
+  keihin:     ['京浜東北線', '京浜東北・根岸線'],
+  sobu:       ['中央・総武各駅停車', '総武線各駅停車', '中央・総武線各駅停車'],
+};
+const TRAIN_STATUS = ['運転見合わせ', '運転再開', '一部運休', '運休', '直通運転中止', '列車遅延', '遅延', '平常運転', 'お知らせ', 'その他'];
+
+function traininfo_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('traininfo');
+  if (hit) return JSON.parse(hit);
+  let out;
+  try {
+    const res = UrlFetchApp.fetch(TRAIN_SRC, { muteHttpExceptions: true, followRedirects: true });
+    if (res.getResponseCode() !== 200) throw new Error('HTTP ' + res.getResponseCode());
+    out = trainParse_(res.getContentText('UTF-8'));
+    out.ok = Object.keys(out.lines).length > 0;
+    if (!out.ok) out.error = 'ページの形が変わったようです';
+  } catch (err) {
+    out = { ok: false, error: '運行情報を読めませんでした（' + err.message + '）', lines: {} };
+  }
+  out.at = Date.now();
+  try { cache.put('traininfo', JSON.stringify(out), out.ok ? 180 : 60); } catch (e) {}
+  return out;
+}
+// HTML を文字の並びにして、「路線名 → すぐ後の状況語 → 続く説明文」を拾う
+function trainParse_(html) {
+  const text = html
+    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(p|div|li|ul|dl|dt|dd|tr|td|th|h\d|section|article|span|a|img)[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
+  const tok = text.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const isStatus = s => TRAIN_STATUS.find(w => s === w || (s.length <= 12 && s.indexOf(w) === 0));
+  const allNames = [].concat.apply([], Object.keys(TRAIN_LINES).map(k => TRAIN_LINES[k]));
+  const lines = {};
+  for (const key in TRAIN_LINES) {
+    for (let i = 0; i < tok.length && !lines[key]; i++) {
+      if (TRAIN_LINES[key].indexOf(tok[i]) < 0) continue;
+      for (let j = i + 1; j <= i + 3 && j < tok.length; j++) {
+        const st = isStatus(tok[j]);
+        if (!st) continue;
+        const detail = [];
+        for (let k = j + 1; k < tok.length && k <= j + 6; k++) {
+          const t = tok[k];
+          if (isStatus(t) || allNames.indexOf(t) >= 0 || /線$|ライン$|電車$/.test(t)) break;
+          if (/。/.test(t) && t.length >= 10) detail.push(t);
+        }
+        lines[key] = { name: tok[i], status: tok[j], word: st, normal: st === '平常運転', detail: detail.join(' ').slice(0, 400) };
+        break;
+      }
+    }
+  }
+  const m = text.match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2})時(\d{1,2})分\s*現在/);
+  return { lines: lines, asOf: m ? (m[4] + ':' + ('0' + m[5]).slice(-2)) : '' };
+}
+
+// エディタで実行して確認する用
+function testTraininfo() { Logger.log(JSON.stringify(trainParse_(UrlFetchApp.fetch(TRAIN_SRC).getContentText('UTF-8')), null, 1)); }
