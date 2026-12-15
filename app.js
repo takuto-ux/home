@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -434,6 +434,8 @@ VIEWS.home = () => {
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
     (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · ITパス · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
   ];
+  // タイルが奇数のときは、最後の1枚を横いっぱいにしてすき間を作らない（スマホ幅のみ効く）
+  if ((L.length + R.length) % 2) R[R.length - 1] = R[R.length - 1].replace('class="tile ', 'class="tile wide ');
   after = () => { tick(); updWx(); };
   return `<section id="home"><div class="hbg"></div>
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>

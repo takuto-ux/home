@@ -127,13 +127,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .htop .tseg button{color:var(--sub)}
 .htop .tseg button.on{background:var(--g);color:var(--lime)}
 .htop .icb{background:var(--card);box-shadow:var(--sh);color:var(--acc)}
-.dash{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:6px 16px 0;display:grid;grid-template-columns:1fr;gap:14px}
-.col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.core{order:-1}
+.dash{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:6px 16px 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;grid-auto-flow:row dense}
+/* スマホ幅では左右の列をほどいて、全タイルを1つの2列グリッドに詰める（すき間を作らない） */
+.col{display:contents}
+.core{order:-1;grid-column:1/-1;margin-bottom:2px}
+@media (max-width:979px){.tile.wide{grid-column:1/-1}}
 @media (min-width:980px){
-  .dash{grid-template-columns:1fr minmax(380px,430px) 1fr;align-items:start;gap:22px;padding-top:18px}
-  .core{order:0}
-  .col{grid-template-columns:1fr;gap:14px}
+  .dash{grid-template-columns:1fr minmax(380px,430px) 1fr;align-items:start;gap:22px;padding-top:18px;grid-auto-flow:row}
+  .core{order:0;grid-column:auto;margin-bottom:0}
+  .col{display:grid;grid-template-columns:1fr;gap:14px}
 }
 /* 中央のコア */
 .orbwrap{position:relative;border-radius:28px;padding:18px 16px 16px;color:#fff;background:radial-gradient(120% 80% at 50% 0%,#0f6c4c 0%,#00402c 55%,#00261a 100%);box-shadow:0 18px 40px rgba(0,48,31,.28),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden}
@@ -524,10 +526,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216c"></script>
-<script src="words.js?v=20261216c"></script>
-<script src="toeic.js?v=20261216c"></script>
-<script src="code.js?v=20261216c"></script>
-<script src="app.js?v=20261216c"></script>
+<script src="data.js?v=20261216d"></script>
+<script src="words.js?v=20261216d"></script>
+<script src="toeic.js?v=20261216d"></script>
+<script src="code.js?v=20261216d"></script>
+<script src="app.js?v=20261216d"></script>
 </body>
 </html>
