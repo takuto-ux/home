@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -58,6 +58,29 @@ const IC = {
   sushi: P('<rect x="3.5" y="11" width="17" height="7.5" rx="3.75"/><path d="M4.5 11.5C6.5 7.5 17.5 7.5 19.5 11.5"/><path d="M9 8.6l1.6 2.6M13.4 8.4l1.6 2.6"/>'),
   grill: P('<path d="M12 3c2.2 3 5 5 5 9a5 5 0 01-10 0c0-2 1-3.2 2-4 0 2 1 3 2 3 0-3-1.2-5 1-8z"/><path d="M4 21h16"/>'),
   pizza: P('<path d="M3.5 6.5c5.5-3.3 11.5-3.3 17 0L12 21z"/><path d="M5.5 9.5c4-2 9-2 13 0"/><circle cx="10" cy="12" r="1"/><circle cx="13.5" cy="15" r="1"/>'),
+  torii: P('<path d="M3 5c6 1.2 12 1.2 18 0M5 9h14M7 6v15M17 6v15"/>'),
+  castle: P('<path d="M4 21V11h3V8h3V5h4v3h3v3h3v10z"/><path d="M10 21v-4a2 2 0 014 0v4M4 11V9M20 11V9M10 5V3M14 5V3"/>'),
+  flower: P('<circle cx="12" cy="8" r="2.2"/><path d="M12 5.8c0-2.5 3.5-2.5 2.8.3 2.4-1 3.6 2.4 1 3 2.2 1.6-.2 4.3-2 2.4-.5 2.6-4 2.6-3.6 0-1.8 1.9-4.2-.8-2-2.4-2.6-.6-1.4-4 1-3-.7-2.8 2.8-2.8 2.8-.3z"/><path d="M12 13.5V21M12 18c-2-2.5-5-2.5-6-1.5M12 17c1.5-2 4-2 5-1"/>'),
+  island: P('<path d="M2 19c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M6 16c2-3 10-3 12 0"/><path d="M12 15V7M12 7c-1.5-2-4.5-2-6 0M12 7c1.5-2 4.5-2 6 0M12 7c-2.5-.2-4 1.2-4.5 3M12 7c2.5-.2 4 1.2 4.5 3"/>'),
+  town: P('<path d="M3 21V11l4-3 4 3v10M11 21V8l5-4 5 4v13M3 21h18"/><path d="M6 14h2M6 17h2M14 11h4M14 14h4M14 17h4"/>'),
+  sparkle: P('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7zM5 16l.5 1.4 1.4.5-1.4.5L5 19.8l-.5-1.4-1.4-.5 1.4-.5z"/>'),
+  museum: P('<path d="M3 9l9-5 9 5M4 9h16M5 9v9M9 9v9M15 9v9M19 9v9M3 21h18M4 18h16"/>'),
+  fish: P('<path d="M3 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="8" cy="11" r=".9"/>'),
+  wheel: P('<circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1.5"/><path d="M12 3v14M5 10h14M7 5l10 10M17 5L7 15M8 21l4-9 4 9M6 21h12"/>'),
+  tower: P('<path d="M12 2v4M10 6h4l1 5h-6zM9 11l-3 10M15 11l3 10M7.5 16h9M6 21h12"/>'),
+  waterfall: P('<path d="M4 4h16M7 4v10M11 4v13M15 4v10M19 4v7"/><path d="M3 19c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>'),
+  mountain: P('<path d="M2 20l7-12 4 6 3-4 6 10z"/><path d="M7.4 10.8L9 12.5l1.5-1.6"/>'),
+  wave: P('<path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5 0"/><path d="M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5 0"/><path d="M15 3l2 4h-4z"/>'),
+  lake: P('<path d="M3 15c3-2 6-2 9 0s6 2 9 0"/><path d="M3 19c3-2 6-2 9 0s6 2 9 0"/><path d="M4 11l4-6 3 4 2-2 4 4"/>'),
+  tree: P('<path d="M12 21v-5M12 3l6 8h-3l4 5H5l4-5H6z"/>'),
+  sauna: P('<path d="M4 21V9l8-5 8 5v12z"/><path d="M8 21v-6h8v6"/><path d="M10 8c-.8 1 .8 1.5 0 3M14 8c-.8 1 .8 1.5 0 3"/>'),
+  bath: P('<path d="M3 12h18v3a5 5 0 01-5 5H8a5 5 0 01-5-5z"/><path d="M6 12V6a2 2 0 014 0M7 20l-1 2M17 20l1 2"/>'),
+  house: P('<path d="M2 11l10-7 10 7"/><path d="M4 10v10h16V10"/><path d="M9 20v-6h6v6M1 11h22"/>'),
+  tent: P('<path d="M12 4L3 20h18z"/><path d="M12 4l-3 16M12 4l3 16M2 20h20"/>'),
+  lantern: P('<path d="M12 2v2M9 4h6M9 20h6M12 20v2"/><path d="M8 5h8c2 3 2 11 0 15H8c-2-4-2-12 0-15z"/><path d="M7 9h10M7 15h10"/>'),
+  firework: P('<path d="M12 12v9"/><path d="M12 3v3M12 12l-5-5M12 12l5-5M12 12H5M12 12h7M7 4l1.5 2M17 4l-1.5 2"/><circle cx="12" cy="12" r="1"/>'),
+  music: P('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
+  gift: P('<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>'),
   chili: P('<path d="M6 10c0 6 6 10 13 10-4-3-5-7-5-10a4 4 0 00-8 0z"/><path d="M10 6c0-2 1-3 3-3"/>'),
   dots: P('<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'),
   grid: P('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'),
@@ -738,7 +761,7 @@ function cleanPlace(o, ty) {
     name: s('name'), addr: s('addr'), cat: ty === 'food' ? '飲食' : toCat(o.cat) || '観光', tags: toTags(o.tags), post: safeUrl(s('post')), url: safeUrl(s('url')), gmap: gm,
     memo: s('memo'), src: s('src'), list: o.list === 'reg' ? 'reg' : 'want', lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
   };
-  if (ty === 'food') { const g = genresIn(s('cat')); if (g.length === 1) r.genre = g[0]; }
+  { const g = gIn(r.cat, s('cat')); if (g.length === 1) r.genre = g[0]; }
   pullUrls(r);
   if (r.gmap && r.lat == null) { const g = parseGmap(r.gmap); if (g) { r.lat = g.lat; r.lng = g.lng; } }
   return r;
@@ -1091,20 +1114,79 @@ const FGENRES = [
   { k: '洋食・イタリアン', i: 'pizza', re: /洋食|イタリアン|パスタ|ピザ|ピッツァ|フレンチ|ビストロ|ハンバーグ|オムライス|バーガー|レストラン|trattoria|bistro/i },
   { k: '中華・アジア', i: 'chili', re: /中華(?!そば)|餃子|小籠包|カレー|タイ料理|韓国|ベトナム|エスニック|インド|スパイス|台湾/ },
 ];
+/* 飲食以外のカテゴリの種類。同じく、編集画面で選んだ「種類」があればそれ、なければタグ→（名前＋メモ）の順で言葉から見分ける */
+const SUBS = {
+  '飲食': FGENRES,
+  '観光': [
+    { k: '寺・神社', i: 'torii', re: /寺|神社|神宮|大社|稲荷|大仏|八幡|東照宮|仏閣|参拝|御朱印|鳥居|五重塔|霊場|お遍路/ },
+    { k: '城・史跡', i: 'castle', re: /城|史跡|遺跡|古墳|武家屋敷|古戦場|天守|世界遺産|歴史/ },
+    { k: '花・庭園', i: 'flower', re: /花(?!火)|フラワー|庭園|ガーデン|桜|梅林|紅葉|藤|ネモフィラ|ひまわり|コスモス|ラベンダー|あじさい|紫陽花|チューリップ|バラ|植物園|芝桜/ },
+    { k: '島', i: 'island', re: /島/ },
+    { k: '温泉街・街並み', i: 'town', re: /温泉|湯畑|街並|町並|古い町|商店街|横丁|小京都|街歩き|蔵の街|宿場|レトロ|港町|ストリート/ },
+    { k: 'イルミ・夜景', i: 'sparkle', re: /イルミ|夜景|ライトアップ|光の|ナイト|プロジェクション|夜の部/ },
+    { k: '博物館・美術館', i: 'museum', re: /博物館|美術館|ミュージアム|museum|記念館|資料館|科学館|ギャラリー|アート/i },
+    { k: '水族館・動物園', i: 'fish', re: /水族館|動物園|サファリ|アクアリウム|ふれあい/ },
+    { k: 'テーマパーク・体験', i: 'wheel', re: /テーマパーク|遊園地|ディズニー|ユニバーサル|USJ|ランド|ワールド|(^|[^ー])パーク|体験|アスレチック|牧場|工場見学/ },
+    { k: '展望・タワー', i: 'tower', re: /展望|タワー|スカイ|ロープウェイ|ゴンドラ|絶景/ },
+  ],
+  '自然': [
+    { k: '滝', i: 'waterfall', re: /滝/ },
+    { k: '山・高原', i: 'mountain', re: /山|岳|高原|峠|登山|ハイキング|トレッキング|尾瀬|雪原/ },
+    { k: '海・海岸', i: 'wave', re: /海|ビーチ|浜|岬|岩|磯|断崖|灯台|サンゴ|珊瑚/ },
+    { k: '湖・川・渓谷', i: 'lake', re: /湖|池|川|渓|峡|沼|清流|カヌー|ダム|湿原/ },
+    { k: '島', i: 'island', re: /島/ },
+    { k: '花・紅葉', i: 'flower', re: /花(?!火)|桜|紅葉|梅|ネモフィラ|ひまわり|コスモス|ラベンダー|芝桜|菜の花|つつじ/ },
+    { k: '公園・森', i: 'tree', re: /公園|森|樹|林|キャンプ|巨木|苔/ },
+    { k: '星空・洞窟', i: 'sparkle', re: /星空|天の川|洞窟|鍾乳洞|洞/ },
+  ],
+  'ホテル': [
+    { k: '旅館', i: 'house', re: /旅館|宿|民宿|ペンション|湯治|おやど|離れ/ },
+    { k: 'ホテル・リゾート', i: 'bed', re: /ホテル|リゾート|hotel|resort/i },
+    { k: 'グランピング・キャンプ', i: 'tent', re: /グランピング|キャンプ|コテージ|ロッジ|バンガロー|トレーラー/ },
+    { k: 'ゲストハウス', i: 'bed', re: /ゲストハウス|ホステル|カプセル|ドミトリー/ },
+  ],
+  '温泉&サウナ': [
+    { k: '温泉街', i: 'town', re: /温泉街|湯畑|湯の街|湯めぐり|外湯|街並|ガス灯/ },
+    { k: '温泉', i: 'spa', re: /温泉|湯|地獄|秘湯|露天|源泉/ },
+    { k: 'サウナ', i: 'sauna', re: /サウナ|ととの|ロウリュ|外気浴/ },
+    { k: '銭湯・スパ', i: 'bath', re: /銭湯|スパ|健康ランド|スーパー銭湯|岩盤浴/ },
+  ],
+  'イベント': [
+    { k: 'イルミネーション', i: 'sparkle', re: /イルミ|ライトアップ|光の|夜景/ },
+    { k: '祭り', i: 'lantern', re: /祭|まつり|縁日|神輿|山車/ },
+    { k: '花火', i: 'firework', re: /花火/ },
+    { k: 'ライブ・フェス', i: 'music', re: /ライブ|フェス|コンサート|音楽|ショー/ },
+    { k: '季節の催し・市', i: 'gift', re: /クリスマス|マーケット|マルシェ|朝市|蚤の市|フェア|雪まつり|花見|紅葉狩り/ },
+  ],
+};
+const G_OTHER = { k: 'その他', i: 'pin' };
 const FG_OTHER = { k: 'その他', i: 'food' };
-const fgOf = k => FGENRES.find(g => g.k === k) || FG_OTHER;
-const genresIn = t => FGENRES.filter(g => g.re.test(t)).map(g => g.k);
-function foodGenres(p) {
-  if (p.cat !== '飲食') return [];
-  if (p.genre && FGENRES.some(g => g.k === p.genre)) return [p.genre];
-  const tg = genresIn((p.tags || []).join(' '));
+const subsOf = cat => SUBS[cat] || null;
+const subOf = (cat, k) => (subsOf(cat) || []).find(g => g.k === k) || (cat === '飲食' ? FG_OTHER : { ...G_OTHER, i: tcat(cat).i });
+const fgOf = k => subOf('飲食', k);
+/* 県名・決まった言い回しで誤って当たらないように、見分ける前に消しておく言葉 */
+const GNORM = /宮城|茨城|城崎|広島|鹿児島|福島|徳島|島根|島県|山形|山梨|山口|富山|岡山|和歌山|山県|神奈川|香川|石川|岩手|国立公園|国定公園|クリスマスツリー|https?:\/\/\S+/g;
+const gIn = (cat, t) => (subsOf(cat) || []).filter(g => g.re.test(t)).map(g => g.k);
+const genresIn = t => gIn('飲食', t);
+function placeGenres(p) {
+  const L = subsOf(p.cat);
+  if (!L) return [];
+  if (p.genre && L.some(g => g.k === p.genre)) return [p.genre];
+  const clean = t => String(t || '').replace(GNORM, ' ');
+  const tg = gIn(p.cat, clean((p.tags || []).join(' ')));
   if (tg.length) return tg;
-  const nm = genresIn(p.name || '');
-  if (nm.length) return nm;
-  const mm = genresIn(String(p.memo || '').replace(/https?:\/\/\S+/g, ''));
-  return mm.length ? mm : ['その他'];
+  if (p.cat === '飲食') {
+    const nm = gIn(p.cat, clean(p.name));
+    if (nm.length) return nm;
+    const mm = gIn(p.cat, clean(p.memo));
+    return mm.length ? mm : ['その他'];
+  }
+  const nm = gIn(p.cat, clean(p.name + ' ' + p.memo));
+  return nm.length ? nm : ['その他'];
 }
-const plabel = p => p.cat === '飲食' ? fgOf(foodGenres(p)[0]) : tcat(p.cat);
+const foodGenres = p => p.cat === '飲食' ? placeGenres(p) : [];
+const plabel = p => subsOf(p.cat) ? subOf(p.cat, placeGenres(p)[0]) : tcat(p.cat);
+const glabel = p => { const g = placeGenres(p); return !g.length || (g.length === 1 && g[0] === 'その他') ? tcat(p.cat).k : g.slice(0, 2).join('・'); };
 let PREF = null;
 async function loadPref() { if (!PREF) { const r = await fetch('pref.json'); PREF = await r.json(); } return PREF; }
 const PREF_NAMES = ['', '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県', '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県', '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
@@ -1124,7 +1206,7 @@ const km = (a, b) => { const R = 6371, t = Math.PI / 180, dl = (b.lat - a.lat) *
 const gmap = p => safeUrl(p.gmap) || (p.name ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.name, p.addr].filter(Boolean).join(' ')) : p.lat != null ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` : '');
 function travelList() {
   const T = S.tv, q = norm(T.q);
-  let ps = recs('travel').filter(p => (T.list === 'all' || p.list === T.list) && (!T.cat || p.cat === T.cat) && (!T.genre || foodGenres(p).includes(T.genre)) && (!T.tag || (p.tags || []).includes(T.tag)) && (!T.pref || p.pref === +T.pref)
+  let ps = recs('travel').filter(p => (T.list === 'all' || p.list === T.list) && (!T.cat || p.cat === T.cat) && (!T.genre || placeGenres(p).includes(T.genre)) && (!T.tag || (p.tags || []).includes(T.tag)) && (!T.pref || p.pref === +T.pref)
     && (!q || norm([p.name, p.addr, p.memo, (p.tags || []).join(' '), PREF_NAMES[p.pref] || ''].join(' ')).includes(q)));
   if (T.near) {
     ps.forEach(p => { p._d = p.lat != null ? km(T.near, p) : null; });
@@ -1140,26 +1222,27 @@ const siteBtn = p => safeUrl(p.url) ? `<a class="btn sm" href="${esc(p.url)}" ta
   : `<a class="btn sm" href="https://www.google.com/search?q=${encodeURIComponent(p.name + ' 公式')}" target="_blank" rel="noopener">${IC.search}公式サイトを探す</a>`;
 const memoText = p => String(p.memo || '').replace(/https?:\/\/[^\s　、，,)）」]+/g, '').replace(/[\s　]*[\/｜|]\s*$/g, '').trim();
 function genreTiles(all) {
-  const T = S.tv, base = all.filter(p => p.cat === '飲食' && (T.list === 'all' || p.list === T.list)), cnt = {};
-  base.forEach(p => foodGenres(p).forEach(k => cnt[k] = (cnt[k] || 0) + 1));
-  const gs = [...FGENRES, ...(cnt['その他'] ? [FG_OTHER] : [])];
+  const T = S.tv, L = subsOf(T.cat); if (!L) return '';
+  const base = all.filter(p => p.cat === T.cat && (T.list === 'all' || p.list === T.list)), cnt = {};
+  base.forEach(p => placeGenres(p).forEach(k => cnt[k] = (cnt[k] || 0) + 1));
+  const other = subOf(T.cat, 'その他'), gs = [...L, ...(cnt['その他'] ? [other] : [])];
   const tile = (k, i, l, n) => `<button class="gt ${T.genre === k ? 'on' : ''} ${n ? '' : 'zero'}" data-act="tvGenre" data-v="${esc(k)}" aria-pressed="${T.genre === k}">${IC[i]}<b>${esc(l)}</b><small class="num">${n}件</small></button>`;
-  const g = T.genre ? fgOf(T.genre) : null;
-  return `<div class="gtiles" role="group" aria-label="飲食の種類">${tile('', 'food', 'すべて', base.length)}${gs.map(x => tile(x.k, x.i, x.k, cnt[x.k] || 0)).join('')}</div>
+  const g = T.genre ? subOf(T.cat, T.genre) : null;
+  return `<div class="gtiles" role="group" aria-label="${esc(T.cat)}の種類">${tile('', tcat(T.cat).i, 'すべて', base.length)}${gs.map(x => tile(x.k, x.i, x.k, cnt[x.k] || 0)).join('')}</div>
   ${g ? `<div class="gsec"><span class="gi">${IC[g.i]}</span><b>${esc(g.k)}</b><span class="tag num">${cnt[g.k] || 0}件</span></div>` : ''}`;
 }
 VIEWS.travel = () => {
   setTimeout(findOfficial, 800);
   const T = S.tv, all = recs('travel'), ps = travelList();
   const tags = [...new Set(all.flatMap(p => p.tags || []))].sort();
-  const card = p => { const c = tcat(p.cat), g = p.cat === '飲食' ? plabel(p) : null; return `<div class="pc" style="--cc:${c.c}"><div class="ph"><span class="ci">${IC[g ? g.i : c.i]}</span><b>${esc(g ? foodGenres(p).join('・') : c.k)}</b></div>
+  const card = p => { const c = tcat(p.cat), g = plabel(p); return `<div class="pc" style="--cc:${c.c}"><div class="ph"><span class="ci">${IC[g.i] || IC[c.i]}</span><b>${esc(glabel(p))}</b></div>
     <div class="pb"><div class="row" style="gap:6px">${lstBadge(p)}${p.pref ? `<span class="tag">${PREF_NAMES[p.pref]}</span>` : ''}${dist(p)}</div>
     <div class="pn">${esc(p.name)}</div>${p.addr ? `<div class="pm">${IC.pin.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${esc(p.addr)}</div>` : ''}
     ${memoText(p) ? `<div class="pm">${esc(memoText(p))}</div>` : ''}
     ${(p.tags || []).length ? `<div class="row" style="gap:4px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}
     <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a>${postBtn(p)}${siteBtn(p)}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
-  const line = p => { const c = tcat(p.cat), g = p.cat === '飲食' ? plabel(p) : null; return `<div class="pl" style="--cc:${c.c}"><div class="cd">${IC[g ? g.i : c.i]}</div><div class="m" data-act="editPlace" data-id="${esc(p.id)}" style="cursor:pointer"><div class="pn">${esc(p.name)}</div>
-    <div class="row" style="gap:6px;margin-top:2px">${lstBadge(p)}<span class="muted">${esc(g ? foodGenres(p).join('・') : c.k)}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}</span>${dist(p)}</div></div>
+  const line = p => { const c = tcat(p.cat), g = plabel(p); return `<div class="pl" style="--cc:${c.c}"><div class="cd">${IC[g.i] || IC[c.i]}</div><div class="m" data-act="editPlace" data-id="${esc(p.id)}" style="cursor:pointer"><div class="pn">${esc(p.name)}</div>
+    <div class="row" style="gap:6px;margin-top:2px">${lstBadge(p)}<span class="muted">${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}</span>${dist(p)}</div></div>
     ${postOf(p) ? `<a class="icb" style="color:#d6336c" href="${esc(postOf(p))}" target="_blank" rel="noopener" aria-label="投稿を見る">${IC.ig}</a>` : ''}
     ${safeUrl(p.url) ? `<a class="icb" style="color:var(--acc)" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="公式サイト">${IC.ext}</a>` : ''}
     <a class="icb" style="color:var(--acc)" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a></div>`; };
@@ -1172,7 +1255,7 @@ VIEWS.travel = () => {
   <div class="seg">${[['all', 'すべて', all.length], ['want', '行きたい', all.filter(p => p.list === 'want').length], ['reg', '行きつけ', all.filter(p => p.list === 'reg').length]].map(([k, l, n]) => `<button data-act="tvList" data-v="${k}" class="${T.list === k ? 'on' : ''}">${l} <span class="num" style="opacity:.6">${n}</span></button>`).join('')}</div>
   <div class="search">${IC.search}<input data-on="tvQ" value="${esc(T.q)}" placeholder="名前・地名・タグ・メモで探す" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!T.cat ? 'on' : ''}" data-act="tvCat" data-v="">全カテゴリ</button>${TCATS.map(c => `<button class="chip ${T.cat === c.k ? 'on' : ''}" data-act="tvCat" data-v="${esc(c.k)}">${esc(c.k)}</button>`).join('')}</div>
-  ${T.cat === '飲食' ? genreTiles(all) : ''}
+  ${genreTiles(all)}
   ${tags.length ? `<div class="chips sm" style="padding-top:6px">${tags.map(t => `<button class="chip ${T.tag === t ? 'on' : ''}" data-act="tvTag" data-v="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
   <div class="seg">${[['card', 'カード', 'grid'], ['list', 'リスト', 'list'], ['map', '地図', 'map'], ['jp', '日本地図', 'jp']].map(([k, l, i]) => `<button data-act="tvView" data-v="${k}" class="${T.view === k ? 'on' : ''}">${IC[i]}${l}</button>`).join('')}</div>
   <div class="row" style="margin:12px 16px 0"><button class="btn sm ${T.near ? 'pri' : ''}" data-act="near">${IC.nav}${T.near ? '現在地の周辺（近い順）' : '現在地の周辺'}</button>
@@ -1197,7 +1280,7 @@ async function drawMap() {
   ps.forEach(p => {
     const c = tcat(p.cat);
     L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 2, fillColor: c.c, fillOpacity: .95 }).addTo(LMAP)
-      .bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.cat === '飲食' ? '飲食・' + foodGenres(p).join('・') : c.k)} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
+      .bindPopup(`<b>${esc(p.name)}</b><br>${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
     pts.push([p.lat, p.lng]);
   });
   if (S.tv.near) { L.circleMarker([S.tv.near.lat, S.tv.near.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#2b6cd4', fillOpacity: 1 }).addTo(LMAP).bindPopup('現在地'); pts.push([S.tv.near.lat, S.tv.near.lng]); }
@@ -1226,6 +1309,11 @@ async function drawJapan() {
   el.innerHTML = `<svg viewBox="-0.3 -0.3 ${(W + .6).toFixed(2)} ${(H + .6).toFixed(2)}" role="img" aria-label="都道府県ごとの日本地図">${paths}${box}</svg>`
     + `<div class="lg" style="justify-content:center">${Object.keys(cnt).length ? Object.entries(cnt).sort((a, b) => (b[1].w + b[1].r) - (a[1].w + a[1].r)).map(([c, v]) => `<button class="tag" data-act="tvPref" data-v="${c}">${PREF_NAMES[c]} ${v.w + v.r}</button>`).join(' ') : '場所を追加すると、都道府県ごとに色がつきます'}</div>`;
 }
+function genreOpts(cat, cur) {
+  const L = subsOf(cat);
+  if (!L) return '<option value="">（このカテゴリは種類なし）</option>';
+  return `<option value="">自動（タグ・名前・メモから）</option>${L.map(g => `<option ${cur === g.k ? 'selected' : ''}>${esc(g.k)}</option>`).join('')}`;
+}
 function placeSheet(id) {
   const p = id ? get('travel', id) : null;
   const v = k => esc(p ? p[k] ?? '' : '');
@@ -1235,7 +1323,7 @@ function placeSheet(id) {
   <label class="f"><span>名前（必須）</span><input name="name" value="${v('name')}" required placeholder="例：〇〇温泉 / いつものラーメン屋"></label>
   <div class="f2"><label class="f"><span>リスト</span><select name="list"><option value="want" ${!p || p.list === 'want' ? 'selected' : ''}>行きたい</option><option value="reg" ${p && p.list === 'reg' ? 'selected' : ''}>行きつけ</option></select></label>
   <label class="f"><span>カテゴリ</span><select name="cat">${TCATS.map(c => `<option ${p && p.cat === c.k ? 'selected' : ''}>${esc(c.k)}</option>`).join('')}</select></label></div>
-  <label class="f"><span>飲食の種類（カテゴリが「飲食」のとき）</span><select name="genre"><option value="">自動（タグ・店名・メモから）</option>${FGENRES.map(g => `<option ${p && p.genre === g.k ? 'selected' : ''}>${esc(g.k)}</option>`).join('')}</select></label>
+  <label class="f"><span>種類</span><select name="genre" id="placeGenre">${genreOpts(p ? p.cat : '観光', p && p.genre)}</select></label>
   <label class="f"><span>タグ（読点・カンマ・空白で区切る）</span><input name="tags" value="${esc(p ? (p.tags || []).join('、') : '')}" placeholder="例：デート、一人旅、冬"></label>
   <label class="f"><span>住所・場所</span><input name="addr" value="${v('addr')}" placeholder="例：栃木県日光市山内2301"></label>
   <div class="row" style="margin:-4px 0 10px"><button type="button" class="btn sm" data-act="geoSearch">${IC.search}住所・名前から位置を探す</button><button type="button" class="btn sm" data-act="geoHere">${IC.nav}現在地にする</button></div>
@@ -1588,6 +1676,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked }); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyList')?.previousElementSibling?.previousElementSibling?.querySelector('h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyList')?.previousElementSibling?.querySelector('i'); if (pb) pb.style.width = g / n * 100 + '%'; return; }
   if (e.target.dataset.meal != null) { put('food', { id: `meal:${weekStart()}:${e.target.dataset.meal}`, on: e.target.checked }); render(); return; }
+  if (e.target.name === 'cat' && e.target.form && e.target.form.id === 'placeForm') { const g = $('#placeGenre'); if (g) g.innerHTML = genreOpts(e.target.value, ''); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
   if (e.target.dataset.actDate === 'hDay') { const d = e.target.value; S.hday = d && d < today() ? d : null; render(); return; }
   const k = e.target.dataset.h;
@@ -1603,7 +1692,7 @@ document.addEventListener('submit', async e => {
     const o = Object.fromEntries(new FormData(f));
     if (!o.name.trim()) return toast('名前を入れてください');
     const ex = f.dataset.id ? get('travel', f.dataset.id) : null;
-    const rec = { ...(ex || {}), id: ex ? ex.id : uid('p'), name: o.name.trim(), list: o.list, cat: o.cat, genre: o.cat === '飲食' ? o.genre || '' : '', addr: o.addr.trim(), gmap: o.gmap.trim(), memo: o.memo.trim(), url: o.url.trim(),
+    const rec = { ...(ex || {}), id: ex ? ex.id : uid('p'), name: o.name.trim(), list: o.list, cat: o.cat, genre: (subsOf(o.cat) || []).some(g => g.k === o.genre) ? o.genre : '', addr: o.addr.trim(), gmap: o.gmap.trim(), memo: o.memo.trim(), url: o.url.trim(),
       tags: o.tags.split(/[、,，\s#]+/).map(s => s.trim()).filter(Boolean), lat: S.edit.lat, lng: S.edit.lng, at: ex ? ex.at : Date.now() };
     rec.pref = await prefOf(rec.lat, rec.lng, rec.addr) || (ex && ex.pref) || 0;
     put('travel', rec); closeSheet(); render(); toast('保存しました');
