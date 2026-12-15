@@ -120,6 +120,7 @@ function route_(req) {
     case 'news': return news_(String(req.cat || 'top'));
     case 'healthIn': return healthIn_(req);
     case 'traininfo': return traininfo_();
+    case 'trainIn': return trainIn_(req);
   }
   throw new Error('unknown action');
 }
@@ -203,23 +204,26 @@ const TRAIN_LINES = {
 };
 const TRAIN_STATUS = ['運転見合わせ', '運転再開', '一部運休', '運休', '直通運転中止', '列車遅延', '遅延', '平常運転', 'お知らせ', 'その他'];
 
-function traininfo_() {
-  const cache = CacheService.getScriptCache();
-  const hit = cache.get('traininfo');
-  if (hit) return JSON.parse(hit);
-  let out;
-  try {
-    const res = UrlFetchApp.fetch(TRAIN_SRC, { muteHttpExceptions: true, followRedirects: true });
-    if (res.getResponseCode() !== 200) throw new Error('HTTP ' + res.getResponseCode());
-    out = trainParse_(res.getContentText('UTF-8'));
-    out.ok = Object.keys(out.lines).length > 0;
-    if (!out.ok) out.error = 'ページの形が変わったようです';
-  } catch (err) {
-    out = { ok: false, error: '運行情報を読めませんでした（' + err.message + '）', lines: {} };
-  }
+/** 運行情報：JRのサイトは Google からの読み取りを断る（403）ので、こちらからは取りに行かない。
+ *  iPhone のショートカットが JR東日本の運行情報ページを開いて中身を送り（action:'trainIn'）、ここで読み取って保存する。
+ *  乗り換えアプリは保存した結果を action:'traininfo' で受け取る。 */
+function trainIn_(req) {
+  const src = String(req.text || req.html || '');
+  if (src.length < 50) throw new Error('ページの中身が届いていません');
+  const out = trainParse_(src.slice(0, 600000));
+  out.ok = Object.keys(out.lines).length > 0;
+  if (!out.ok) out.error = '届いたページから運行情報を読み取れませんでした';
   out.at = Date.now();
-  try { cache.put('traininfo', JSON.stringify(out), out.ok ? 180 : 60); } catch (e) {}
-  return out;
+  const p = PropertiesService.getScriptProperties();
+  if (out.ok) p.setProperty('TRAIN_LAST', JSON.stringify(out));
+  p.setProperty('TRAIN_DEBUG', JSON.stringify({ at: out.at, len: src.length, ok: out.ok, head: src.replace(/\s+/g, ' ').slice(0, 1500) }));
+  try { CacheService.getScriptCache().remove('traininfo'); } catch (e) {}
+  return { ok: out.ok, n: Object.keys(out.lines).length, asOf: out.asOf, error: out.error };
+}
+function traininfo_() {
+  const raw = PropertiesService.getScriptProperties().getProperty('TRAIN_LAST');
+  if (!raw) return { ok: false, error: 'nodata', lines: {} };
+  return JSON.parse(raw);
 }
 // HTML を文字の並びにして、「路線名 → すぐ後の状況語 → 続く説明文」を拾う
 function trainParse_(html) {
@@ -255,4 +259,4 @@ function trainParse_(html) {
 }
 
 // エディタで実行して確認する用
-function testTraininfo() { Logger.log(JSON.stringify(trainParse_(UrlFetchApp.fetch(TRAIN_SRC).getContentText('UTF-8')), null, 1)); }
+function testTraininfo() { Logger.log(PropertiesService.getScriptProperties().getProperty('TRAIN_DEBUG')); }
