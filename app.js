@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215l';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261215n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -254,6 +254,7 @@ const S = {
   tv: { list: 'all', view: 'card', q: '', cat: '', genre: '', tag: '', pref: '', near: null },
   wtab: 'today', fc: null, wset: '',
   cl: '', ctab: 'today', cshow: null, cfq: null,
+  hday: null,
 };
 const route = () => (location.hash.slice(1).split('?')[0] || 'home');
 const VIEWS = {};
@@ -945,25 +946,39 @@ const MOODS = ['😣', '😕', '😐', '🙂', '😄'];
 /* 健康: 手入力の値を優先し、なければ iPhone ヘルスケア（ショートカットから届く hk）の値を使う */
 const hv = h => { const k = h.hk || {}; return { w: h.w ?? k.weight, st: h.st ?? k.steps, sl: h.sl ?? k.sleep, fw: h.w == null && k.weight != null, fst: h.st == null && k.steps != null, fsl: h.sl == null && k.sleep != null }; };
 const fromIp = '<span class="ip">iPhone</span>';
+/* 健康タブで見ている日（null＝今日）。前の日の記録もここで切り替えて見る・直す */
+const hDay = () => (S.hday && S.hday < today() ? S.hday : today());
+/* 「更新」ボタンで動かすショートカットの名前（iPhoneで付けた名前と同じにする） */
+const HK_SC_DEF = 'ホームに健康を送る';
+const hkSc = () => localStorage.getItem('hm_hk_sc') || HK_SC_DEF;
+const hkRun = () => `shortcuts://run-shortcut?name=${encodeURIComponent(hkSc())}`;
+const hSum = h => { const v = hv(h), k = h.hk || {}; return [v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', k.kcal != null ? `${k.kcal.toLocaleString()}kcal` : '', v.sl ? `睡眠${v.sl}h` : '', v.w ? `${v.w}kg` : '', h.wa ? `水${h.wa}杯` : '', h.md ? MOODS[h.md - 1] : ''].filter(Boolean); };
 VIEWS.health = () => {
-  const t = today(), h = get('health', t) || {}, v = hv(h);
+  const t = hDay(), isT = t === today(), h = get('health', t) || {}, v = hv(h);
   const wa = h.wa || 0;
   const k = h.hk, last = recs('health').filter(r => r.hk).sort((a, b) => b.id.localeCompare(a.id))[0];
   after = drawHealthChart;
+  const hist = recs('health').filter(r => r.id < today() && /^\d{4}-\d{2}-\d{2}$/.test(r.id) && hSum(r).length).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 30);
+  const nav = `<div class="card hnav"><button class="icb" data-act="hDay" data-v="-1" aria-label="前の日">‹</button>
+    <label class="hd8"><b>${md(t)}</b><span class="muted">${isT ? '今日' : t === addD(today(), -1) ? '昨日' : (Math.round((pd(today()) - pd(t)) / 864e5)) + '日前'}</span><input type="date" data-act-date="hDay" value="${t}" max="${today()}" aria-label="日付を選ぶ"></label>
+    <button class="icb" data-act="hDay" data-v="1" aria-label="次の日"${isT ? ' disabled style="opacity:.3"' : ''}>›</button>
+    ${isT ? '' : '<button class="btn sm" data-act="hDay" data-v="0">今日へ</button>'}</div>`;
   const hkCard = `<div class="card" style="margin-top:10px"><div class="pad">
     <div class="row" style="justify-content:space-between"><div style="font-weight:700">${IC.heart.replace('<svg', '<svg style="width:18px;height:18px;vertical-align:-3px;color:#e05a7a"')} iPhone ヘルスケア（自動）</div><button class="btn sm" data-act="hkGuide">${k || last ? '連携の設定' : 'iPhoneと連携する'}</button></div>
+    ${isT ? `<div class="hka"><a class="btn sm pri" href="${hkRun()}" data-act="hkRun">ショートカットで更新</a><button class="lk" data-act="hkName">名前：${esc(hkSc())}</button></div>` : ''}
     ${k ? `<div class="hk">
       <div><b class="num">${k.steps != null ? k.steps.toLocaleString() : '-'}</b><span>歩数</span></div>
       <div><b class="num">${k.kcal != null ? k.kcal.toLocaleString() : '-'}</b><span>消費kcal</span></div>
       <div><b class="num">${k.distance ?? '-'}</b><span>距離(km)</span></div></div>
       ${k.workouts ? `<div class="muted" style="margin-top:8px;white-space:pre-line">ワークアウト：${esc(k.workouts)}</div>` : ''}
       <div class="muted" style="margin-top:8px">受け取り ${new Date(k.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${k.weight != null ? ` · 体重 ${k.weight}kg` : ''}</div>`
-      : `<div class="muted" style="margin-top:8px;line-height:1.7">${last ? `今日の分はまだ届いていません（最後に届いたのは ${md(last.id)}）。毎晩の自動実行で届きます。` : 'iPhoneの「ショートカット」アプリで毎晩、歩数・消費カロリー・距離（・体重）をここへ送れます。右上のボタンから設定方法を見られます。'}</div>`}
+      : `<div class="muted" style="margin-top:8px;line-height:1.7">${!isT ? 'この日はiPhoneから届いていません。' : last ? `今日の分はまだ届いていません（最後に届いたのは ${md(last.id)}）。毎晩の自動実行で届きます。今すぐなら「ショートカットで更新」。` : 'iPhoneの「ショートカット」アプリで毎晩、歩数・消費カロリー・距離（・体重）をここへ送れます。右上のボタンから設定方法を見られます。'}</div>`}
   </div></div>`;
   return hd('健康') + `<div class="page">
   <div class="hero2"><div class="l">TODAY'S TIP</div><h2 style="font-size:16px;font-weight:600">${esc(tipOfDay())}</h2></div>
   <a class="card" href="kintore/" style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-top:10px"><span style="width:40px;height:40px;border-radius:12px;background:linear-gradient(160deg,#14825c,#00301f);display:grid;place-items:center;color:#c5d800;flex:none"><svg viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/></svg></span><span style="flex:1"><b>筋トレ</b><span class="muted" style="display:block">記録・BIG3・グラフ・動画メニュー</span></span><span class="muted">開く ›</span></a>
-  <div class="sec"><h3>今日の記録 · ${md(t)}</h3></div>
+  <div class="sec"><h3>${isT ? '今日の記録' : 'この日の記録'}</h3></div>
+  ${nav}
   ${hkCard}
   <div class="hgrid">
     <div class="hbox"><div class="l">${IC.drop}水分</div><div class="v num">${wa}<small>杯</small></div>
@@ -973,17 +988,20 @@ VIEWS.health = () => {
     <div class="hbox"><div class="l">${IC.scale}体重${v.fw ? fromIp : ''}</div><div class="v num">${v.w ?? '-'}<small>kg</small></div><input type="number" step="0.1" min="20" max="200" inputmode="decimal" data-h="w" value="${h.w ?? ''}" placeholder="${v.fw ? v.w : '例 65.0'}" aria-label="体重"></div>
     <div class="hbox"><div class="l">${IC.walk}歩数${v.fst ? fromIp : ''}</div><div class="v num">${v.st != null ? Number(v.st).toLocaleString() : '-'}<small>歩</small></div><input type="number" step="100" min="0" inputmode="numeric" data-h="st" value="${h.st ?? ''}" placeholder="${v.fst ? v.st : '例 8000'}" aria-label="歩数"></div>
   </div>
-  <div class="card" style="margin-top:10px"><div class="pad"><div class="muted" style="font-weight:700;margin-bottom:6px">今日の気分</div>
+  <div class="card" style="margin-top:10px"><div class="pad"><div class="muted" style="font-weight:700;margin-bottom:6px">${isT ? '今日' : 'この日'}の気分</div>
     <div class="row" style="justify-content:space-between">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i + 1}" style="font-size:28px;padding:4px 8px;border-radius:12px;${h.md === i + 1 ? 'background:var(--soft);outline:2px solid var(--g2)' : 'opacity:.6'}" aria-label="気分${i + 1}">${m}</button>`).join('')}</div></div></div>
   <div class="sec"><h3>この2週間</h3><span class="muted">棒＝睡眠　線＝体重</span></div>
   <div class="card"><div class="chart" id="hChart"></div></div>
   <div class="sec"><h3>歩数・消費カロリー</h3><span class="muted">棒＝歩数　線＝kcal</span></div>
   <div class="card"><div class="chart" id="sChart"></div></div>
+  <div class="sec"><h3>これまでの記録</h3><span class="muted">タップでその日を開く</span></div>
+  <div class="card">${hist.length ? hist.map(r => `<button class="hrow${r.id === t ? ' on' : ''}" data-act="hDay" data-d="${r.id}"><b>${md(r.id)}</b><span>${hSum(r).join(' · ')}</span><i>›</i></button>`).join('') : '<div class="empty">前の日の記録はまだありません</div>'}</div>
   </div>`;
 };
 function drawHealthChart() {
   const el = $('#hChart'); if (!el) return;
-  const days = Array.from({ length: 14 }, (_, i) => addD(today(), i - 13));
+  const end = hDay() < addD(today(), -13) ? hDay() : today();
+  const days = Array.from({ length: 14 }, (_, i) => addD(end, i - 13));
   const rows = days.map(d => hv(get('health', d) || {}));
   const W = 340, H = 150, x0 = 26, x1 = W - 26, y0 = 12, y1 = H - 22;
   const bw = (x1 - x0) / 14;
@@ -1021,7 +1039,7 @@ function hkGuide() {
   <h3>送り先（コピーして使う）</h3>
   <div class="cp"><input id="hkUrl" readonly value="${esc(API_URL)}"><button class="btn sm pri" data-act="copyUrl">コピー</button></div>
   <h3>1. ショートカットを作る</h3>
-  <p class="muted">ショートカット App →「ショートカット」タブ → 右上の「＋」。名前は「ホームに健康を送る」など。</p>
+  <p class="muted" style="line-height:1.7">ショートカット App →「ショートカット」タブ → 右上の「＋」。名前は <code>${esc(hkSc())}</code> にする（健康タブの「ショートカットで更新」はこの名前のショートカットを動かします。別の名前で作ってあるなら、ボタン横の「名前」で合わせられます）。</p>
   <ol>
   ${sample('歩数', 'steps')}
   ${sample('アクティブエネルギー', 'kcal')}
@@ -1032,14 +1050,14 @@ function hkGuide() {
   ${step('', '（任意）「通知を表示」', '本文に「URLの内容」を入れると、送れたかがわかります（<code>"ok":true</code> なら成功）。')}
   </ol>
   <h3>2. 一度手で実行する</h3>
-  <p class="muted" style="line-height:1.7">作ったショートカットをタップして実行し、ヘルスケアの読み取りと送信の確認が出たら「許可」（送信は「常に許可」）。この画面を開き直して「iPhone ヘルスケア」に数値が出れば成功です。</p>
+  <p class="muted" style="line-height:1.7">健康タブの「ショートカットで更新」を押す（または作ったショートカットをタップして実行）。ヘルスケアの読み取りと送信の確認が出たら「許可」（送信は「常に許可」）。この画面を開き直して「iPhone ヘルスケア」に数値が出れば成功です。</p>
   <h3>3. 毎晩の自動実行をオンにする</h3>
   <p class="muted" style="line-height:1.7">ショートカット App →「オートメーション」タブ → 右上「＋」→「時刻」→ 時刻 <b>23:45</b>、「毎日」、<b>「すぐに実行」</b>を選ぶ → 次へ → 作ったショートカットを選ぶ。<br>その日の分を何度送っても上書きされるだけなので、日中に手で実行してもかまいません。</p>
   <p class="muted" style="line-height:1.7">メモ：手で入れた体重・歩数があればそちらを優先して表示します。パスワードはショートカットの中に保存されるので、ショートカットを人に共有しないでください。</p>
   </div>`);
 }
 function setHealth(k, v) {
-  const t = today(), h = { ...(get('health', today()) || {}), id: t };
+  const t = hDay(), h = { ...(get('health', t) || {}), id: t };
   if (v === '' || v == null || isNaN(v)) delete h[k]; else h[k] = v;
   put('health', h);
 }
@@ -1512,8 +1530,11 @@ const ACT = {
   openRecipe: el => { const r = RECIPES.find(x => x.id === el.dataset.id); S.foodTab = 'recipe'; S.foodQ = r ? r.name : ''; S.foodCat = ''; S.foodFav = false; render(); const d = $('#recipeList details.rc'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   foodCat: el => { S.foodCat = el.dataset.v; S.foodFav = false; render(); },
   foodFav: () => { S.foodFav = !S.foodFav; S.foodCat = ''; render(); },
-  water: el => { const h = get('health', today()) || {}; setHealth('wa', Math.max(0, (h.wa || 0) + +el.dataset.v)); render(); },
+  water: el => { const h = get('health', hDay()) || {}; setHealth('wa', Math.max(0, (h.wa || 0) + +el.dataset.v)); render(); },
   mood: el => { setHealth('md', +el.dataset.v); render(); },
+  hDay: el => { const d = el.dataset.d || (el.dataset.v === '0' ? null : addD(hDay(), +el.dataset.v)); S.hday = d && d < today() ? d : null; render(); if (el.dataset.d) window.scrollTo({ top: 0, behavior: 'smooth' }); },
+  hkRun: () => { hkWait = Date.now(); },
+  hkName: () => { const n = prompt('iPhoneで付けたショートカットの名前（このボタンはこの名前のショートカットを動かします）', hkSc()); if (n == null) return; const v = n.trim(); if (!v || v === HK_SC_DEF) localStorage.removeItem('hm_hk_sc'); else localStorage.setItem('hm_hk_sc', v); render(); toast('名前を変えました'); },
   newsCat: el => { S.newsCat = el.dataset.v; render(); },
   newsRef: () => { loadNews(S.newsCat, true); toast('更新しています'); },
   tvList: el => { S.tv.list = el.dataset.v; render(); },
@@ -1568,6 +1589,7 @@ document.addEventListener('change', e => {
   if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked }); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyList')?.previousElementSibling?.previousElementSibling?.querySelector('h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyList')?.previousElementSibling?.querySelector('i'); if (pb) pb.style.width = g / n * 100 + '%'; return; }
   if (e.target.dataset.meal != null) { put('food', { id: `meal:${weekStart()}:${e.target.dataset.meal}`, on: e.target.checked }); render(); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
+  if (e.target.dataset.actDate === 'hDay') { const d = e.target.value; S.hday = d && d < today() ? d : null; render(); return; }
   const k = e.target.dataset.h;
   if (k) { const v = e.target.value === '' ? '' : Number(e.target.value); setHealth(k, v); render(); }
 });
@@ -1670,11 +1692,14 @@ $('#loginBtn').onclick = doLogin;
 $('#pwIn').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
 $('#localBtn').onclick = useLocal;
 let started = false;
+/* 「ショートカットで更新」を押して戻ってきたら、届いた分を少し待ってからもう一度読む */
+let hkWait = 0;
 function start() {
   $('#app').classList.remove('hidden');
   if (started) { render(); return; }
   started = true; render();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); if (route() === 'home') render(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); if (route() === 'home') render();
+    if (Date.now() - hkWait < 10 * 60e3) { hkWait = 0; [3e3, 8e3, 15e3].forEach(ms => setTimeout(() => sync(), ms)); } } });
   setInterval(() => sync(), 5 * 60e3);
 }
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
