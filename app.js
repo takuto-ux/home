@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216h';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216i';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -87,6 +87,7 @@ const IC = {
   gift: P('<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>'),
   chili: P('<path d="M6 10c0 6 6 10 13 10-4-3-5-7-5-10a4 4 0 00-8 0z"/><path d="M10 6c0-2 1-3 3-3"/>'),
   dots: P('<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'),
+  house: P('<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5M10 20v-5h4v5"/>'),
   grid: P('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'),
   list: P('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
   map: P('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'),
@@ -277,7 +278,7 @@ function logout() { pass = ''; localStorage.removeItem('hm_pass'); setSync('idle
 
 /* ===== 画面の切り替え ===== */
 const S = {
-  wx: null, news: {}, newsCat: 'top', newsErr: '',
+  wx: null, news: {}, newsCat: 'top', newsErr: '', htab: (() => { try { const v = localStorage.getItem('hm_htab'); return ['home', 'apps', 'feed'].includes(v) ? v : 'home'; } catch (x) { return 'home'; } })(),
   shopF: 'all', shopCat: '', shopQ: '', shopFor: (() => { try { return localStorage.getItem('hm_shopfor') === 'w' ? 'w' : 'm'; } catch (x) { return 'm'; } })(),
   foodCat: '', foodQ: '', foodFav: false,
   tv: { list: 'all', view: 'card', q: '', cat: '', genre: '', tag: '', pref: '', near: null },
@@ -413,8 +414,9 @@ function tile(o) {
     <div class="tb">${o.b}</div>
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
+const HTABS = [['home', 'ホーム', 'house'], ['apps', 'アプリ', 'grid'], ['feed', 'ニュース', 'news']];
 VIEWS.home = () => {
-  loadWx(); loadNews('top'); loadDl(); loadTi(); loadDia(); syncBuyExp(); loadBk();
+  loadWx(); loadNews('top'); if (S.htab === 'feed') loadNews('it'); loadDl(); loadTi(); loadDia(); syncBuyExp(); loadBk();
   const wt = wordStats(), tv = recs('travel');
   const top = shopItems().filter(i => i.for === S.shopFor)[0];
   const rcp = todayRecipe();
@@ -438,31 +440,34 @@ VIEWS.home = () => {
   // タイルが奇数のときは、最後の1枚を横いっぱいにしてすき間を作らない（スマホ幅のみ効く）
   if ((L.length + R.length) % 2) R[R.length - 1] = R[R.length - 1].replace('class="tile ', 'class="tile wide ');
   after = () => { tick(); updWx(); };
-  return `<section id="home"><div class="hbg"></div>
+  return `<section id="home" data-tab="${S.htab}"><div class="hbg"></div>
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
     ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
-  <a class="hsrch" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>
-  ${annivHtml()}
-  ${pd(today()).getDay() === 0 ? `<a class="rvs" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : ''}
-  <div id="bkWarn">${bkWarnHtml()}</div>
-  ${wremHtml()}
-  <div class="dlbox" id="dlBox">${dlHtml()}</div>
-  <div class="dlbox" id="diaBox">${diaInner()}</div>
+  <a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>
+  <div data-ht="home">${annivHtml()}</div>
+  ${pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : ''}
+  <div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>
+  <div data-ht="home">${wremHtml()}</div>
+  <div class="dlbox" id="dlBox" data-ht="home">${dlHtml()}</div>
   <div class="dash">
-    <div class="col">${L.join('')}</div>
-    <div class="core"><div class="orbwrap">
+    <div class="col" data-ht="apps">${L.join('')}</div>
+    <div class="core" data-ht="home"><div class="orbwrap">
       <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
       <div id="wxBox">${wxHtml()}</div>
       ${trHtml()}
       <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt"></span></div>
       <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
     </div></div>
-    <div class="col">${R.join('')}</div>
+    <div class="col" data-ht="apps">${R.join('')}</div>
   </div>
-  <a class="mstrip" href="#muse"><span class="ms-i">${IC.inbox}</span><span class="ms-t"><b>muse 受け取り</b><span>museが読み取った商品・場所・お店を、買い物・旅行へ</span></span><span class="ms-c">ラボ ${lab} · 場所 ${tv.length}</span>${IC.right}</a>
-  <div class="ticker"><div class="sec" style="margin:4px 2px 10px"><h3>HEADLINES</h3><a class="lnk" href="#news">もっと見る</a></div>
-    <div class="card">${news.length ? news.slice(0, 4).map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || 'ニュースを読み込み中…')}</div>`}</div></div>
-  <div class="foot">天気: Open-Meteo ／ ニュース: NHK ONE・ITmedia（RSS）</div>
+  <div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>
+  <a class="mstrip" data-ht="apps" href="#muse"><span class="ms-i">${IC.inbox}</span><span class="ms-t"><b>muse 受け取り</b><span>museが読み取った商品・場所・お店を、買い物・旅行へ</span></span><span class="ms-c">ラボ ${lab} · 場所 ${tv.length}</span>${IC.right}</a>
+  <div class="ticker" data-ht="feed"><div class="sec" style="margin:4px 2px 10px"><h3>HEADLINES</h3><a class="lnk" href="#news">もっと見る</a></div>
+    <div class="card">${news.length ? news.slice(0, S.htab === 'feed' ? 10 : 4).map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || 'ニュースを読み込み中…')}</div>`}</div></div>
+  ${(() => { const it = (S.news.it || {}).items || []; return `<div class="ticker hfeed" data-ht="feed"><div class="sec" style="margin:4px 2px 10px"><h3>IT · テクノロジー</h3><button class="lnk" data-act="newsGo" data-v="it">もっと見る</button></div>
+    <div class="card">${it.length ? it.slice(0, 6).map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || 'ITmedia のニュースを読み込み中…')}</div>`}</div></div>`; })()}
+  <div class="foot" data-ht="feed">天気: Open-Meteo ／ ニュース: NHK ONE・ITmedia（RSS）</div>
+  <nav class="htabs" aria-label="ホームの切り替え">${HTABS.map(([k, l, ic]) => `<button data-act="htab" data-v="${k}" class="${S.htab === k ? 'on' : ''}" aria-label="${l}">${IC[ic] || ''}<span>${l}</span></button>`).join('')}</nav>
   </section>`;
 };
 
@@ -1497,7 +1502,7 @@ function sleepCard(t, isT) {
   const avgL = W.avg ? `<line x1="${w0}" x2="${w0 + 7 * bw}" y1="${yb - sc(W.avg)}" y2="${yb - sc(W.avg)}" stroke="#c59a00" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${w0 - 3}" y="${yb - sc(W.avg) + 3}" text-anchor="end" font-size="9" fill="#c59a00">平均</text>` : '';
   return `<div class="sec"><h3>睡眠</h3><span class="muted">直近1週間</span></div>
   <div class="card"><div class="pad">${btns}
-    <div class="slst"><div><span class="muted">平均の睡眠</span><b class="num">${W.avg != null ? hLen(W.avg) : '-'}</b><small class="muted">${W.n}日分</small></div><div><span class="muted">平均の就寝</span><b class="num">${W.bed != null ? m2hm(W.bed) : '-'}</b></div><div><span class="muted">平均の起床</span><b class="num">${W.wake != null ? m2hm(W.wake) : '-'}</b></div></div>
+    <div class="slst"><div><span class="muted">平均の睡眠</span><b class="num">${W.avg != null ? hLen(W.avg) : '-'}</b><small class="muted">${W.n}日分</small></div><div><span class="muted">平均の就寝</span><b class="num">${W.bed != null ? m2hm(W.bed) : '-'}</b>${W.bed == null && W.n ? '<small class="muted">時刻の記録なし</small>' : ''}</div><div><span class="muted">平均の起床</span><b class="num">${W.wake != null ? m2hm(W.wake) : '-'}</b>${W.wake == null && W.n ? '<small class="muted">時刻の記録なし</small>' : ''}</div></div>
     <svg class="slch" viewBox="0 0 ${w0 + 7 * bw + 4} ${H}">${avgL}${bars}<line x1="${w0}" x2="${w0 + 7 * bw}" y1="${yb}" y2="${yb}" stroke="var(--line)"/></svg>
     <div class="sled"><span class="muted">${isT ? '今日' : md(t)}の記録を直す</span><label>就寝<input type="time" data-sl="bed" value="${esc(r.bed ? (r.bed.length === 4 ? '0' + r.bed : r.bed) : '')}"></label><label>起床<input type="time" data-sl="wake" value="${esc(r.wake ? (r.wake.length === 4 ? '0' + r.wake : r.wake) : '')}"></label></div>
     <div class="muted" style="font-size:11px;margin-top:4px">睡眠は起きた日の記録に入ります。就寝と起床の両方があると睡眠時間を自動で計算します（上の「睡眠」に時間を直接入れることもできます）。</div>
@@ -1580,7 +1585,7 @@ function drawHealthChart() {
   let s = '';
   rows.forEach((r, i) => { if (r.sl) { const h = Math.min(12, r.sl) / 12 * (y1 - y0); s += `<rect x="${x0 + i * bw + bw * .18}" y="${y1 - h}" width="${bw * .64}" height="${h}" rx="3" fill="rgba(0,112,79,.35)"/>`; } s += lab('', i); });
   s += line(rows.map(r => r.w), '#c59a00', 'kg') + `<text x="2" y="${y0 + 4}" font-size="9" fill="var(--sub)">12h</text><text x="2" y="${y1}" font-size="9" fill="var(--sub)">0</text>`;
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s}</svg>` + (rows.some(r => r.sl || r.w) ? '' : '<div class="empty" style="padding:6px">記録するとここにグラフが出ます</div>');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s}</svg>` + (rows.some(r => r.sl || r.w) ? '' : '<div class="empty" style="padding:6px">記録するとここにグラフが出ます</div>');
   const e2 = $('#sChart'); if (!e2) return;
   const raw = days.map(d => get('health', d) || {});
   const st = rows.map(r => Number(r.st) || 0), kc = raw.map(r => (r.hk || {}).kcal);
@@ -1589,7 +1594,7 @@ function drawHealthChart() {
   st.forEach((v, i) => { if (v) { const h = v / smax * (y1 - y0); s2 += `<rect x="${x0 + i * bw + bw * .18}" y="${y1 - h}" width="${bw * .64}" height="${h}" rx="3" fill="${v >= 8000 ? 'rgba(197,216,0,.75)' : 'rgba(0,112,79,.35)'}"/>`; } s2 += lab('', i); });
   s2 += `<line x1="${x0}" x2="${x1}" y1="${y1 - 8000 / smax * (y1 - y0)}" y2="${y1 - 8000 / smax * (y1 - y0)}" stroke="var(--sub)" stroke-width=".6" stroke-dasharray="3 3"/><text x="2" y="${y1 - 8000 / smax * (y1 - y0) + 3}" font-size="9" fill="var(--sub)">8千</text>`;
   s2 += line(kc, '#e05a7a', '');
-  e2.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s2}</svg>` + (st.some(Boolean) ? '' : '<div class="empty" style="padding:6px">iPhoneから届くか、歩数を入れるとグラフが出ます</div>');
+  e2.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s2}</svg>` + (st.some(Boolean) ? '' : '<div class="empty" style="padding:6px">iPhoneから届くか、歩数を入れるとグラフが出ます</div>');
 }
 /* iPhone ショートカットの作り方 */
 function hkGuide() {
@@ -2140,7 +2145,8 @@ const annivLeft = n => n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`
 function annivHtml() {
   const L = annivList();
   if (!L.length) return `<button class="anv anv0" data-act="annivOpen">${IC.gift}<span>誕生日や記念日を登録すると、ここに「あと○日」が出ます</span>${IC.plus}</button>`;
-  return `<div class="anv">${L.slice(0, 3).map(a => `<button class="anvi ${a.n <= 30 ? 'near' : ''}" data-act="annivOpen"><span class="anvn">${a.kind === '誕生日' ? IC.cake : IC.gift}<b>${esc(a.name)}</b>${annivWhat(a) ? `<span class="muted">${annivWhat(a)}</span>` : ''}</span><span class="anvd"><b class="num">${annivLeft(a.n)}</b><span class="muted">${md(a.d)}</span></span></button>`).join('')}${L.length > 3 ? `<button class="lnk" data-act="annivOpen">ほか${L.length - 3}件</button>` : ''}</div>`;
+  return `<div class="dlbox anvbox"><div class="dlh"><b>${IC.gift}記念日</b><span></span><button class="lnk" data-act="annivOpen">${L.length > 3 ? `すべて（${L.length}） ›` : '編集 ›'}</button></div>
+  ${L.slice(0, 3).map(a => `<button class="anvl ${a.n <= 30 ? 'near' : ''}" data-act="annivOpen"><span class="ai">${a.kind === '誕生日' ? IC.cake : IC.gift}</span><span class="am"><b>${esc(a.name)}</b><span class="muted">${md(a.d)}${annivWhat(a) ? ` · ${annivWhat(a)}` : ''}</span></span><span class="an num">${annivLeft(a.n)}</span></button>`).join('')}</div>`;
 }
 function annivSheet(id) {
   const L = annivList(), e = id ? get('health', id) : null;
@@ -2510,6 +2516,8 @@ Object.assign(ACT, {
   srMeal: el => { const k = el.dataset.id; S.then = () => openSheet(`<h2>${esc(MEAL_RECIPES[k].name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${mealRecipeHtml(k, museRecipes().filter(r => museKey(r) === k))}</div>`); go('food'); },
   srMuse: el => { const r = get('food', el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>レシピ<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${museRecipeHtml(r)}</div>`); go('food'); },
   srRcp: el => { const r = RECIPES.find(x => x.id === el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>${esc(r.name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet"><div class="row" style="gap:6px;margin-bottom:8px"><span class="tag">${esc(r.cat || '')}</span><span class="tag">約${r.min}分</span></div><div class="mh">材料</div><div class="pre">${esc(r.ing)}</div><div class="mh">作り方</div><ol class="ms">${(r.steps || []).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol></div>`); go('food'); },
+  htab: el => { const v = ['home', 'apps', 'feed'].includes(el.dataset.v) ? el.dataset.v : 'home'; const same = S.htab === v; S.htab = v; try { localStorage.setItem('hm_htab', v); } catch (x) { } if (same) { window.scrollTo(0, 0); return; } render(); window.scrollTo(0, 0); },
+  newsGo: el => { S.newsCat = el.dataset.v; go('news'); },
   diaPhoto: el => diaDaySheet(el.dataset.v, (DIA && DIA.days) || {}),
   srDia: el => diaDaySheet(el.dataset.id),
   srAll: el => { S.srAll = el.dataset.v; updSrch(); },

@@ -22,6 +22,7 @@ button{font:inherit;border:none;background:none;color:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
 a{color:inherit;text-decoration:none}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて太く滲まないように */
 .hidden{display:none!important}
 .num{font-variant-numeric:tabular-nums}
 #bar{position:fixed;top:0;left:0;height:3px;background:var(--lime);width:0;z-index:99;transition:width .4s}
@@ -495,7 +496,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 /* 睡眠 */
 .slnow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.slnow>div{flex:1;min-width:150px;display:flex;flex-direction:column;gap:2px}.slnow b{display:flex;align-items:center;gap:6px}.slnow b svg{width:18px;height:18px;color:var(--acc)}.slnow .muted{font-size:12px}
 .slst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.slst>div{display:flex;flex-direction:column;padding:8px 10px;border-radius:12px;background:var(--card2)}.slst span{font-size:11px}.slst b{font-size:17px}.slst small{font-size:10px}
-.slch{width:100%;height:auto;margin-top:10px;display:block}
+.slch{width:100%;height:auto;margin-top:10px;display:block;stroke:none}
 .sled{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:13px}.sled label{display:flex;align-items:center;gap:6px}.sled input{padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--card2);font-size:15px}
 /* 価格の見張り */
 .tag.down{background:rgba(11,122,82,.14);color:#0b7a52;font-weight:700}
@@ -535,7 +536,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .gyi input{width:68px;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
 .gyw{font-size:12px;margin-top:4px}
 /* 円グラフ・献立の栄養・週のまとめ */
-.piec{display:flex;align-items:center;gap:14px;padding:14px}.pie{width:132px;height:132px;flex:none}
+.piec{display:flex;align-items:center;gap:14px;padding:14px}.pie{width:132px;height:132px;flex:none;stroke:none}
 .pie .pt1{font-size:9px;fill:var(--sub)}.pie .pt2{font-size:12px;font-weight:700;fill:var(--ink)}
 .pil{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.pil div{display:flex;align-items:center;gap:6px;font-size:13px}
 .pil i{width:10px;height:10px;border-radius:3px;flex:none}.pil span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pil small{width:34px;text-align:right;color:var(--sub)}
@@ -555,6 +556,30 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .rvb .l{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)}.rvb .l svg{width:15px;height:15px}
 .rvb .v{font-size:24px;font-weight:800;margin:4px 0 2px}.rvb .v small{font-size:13px;font-weight:600;color:var(--sub);margin-left:2px}.rvb .muted{font-size:11.5px;line-height:1.5}
 .rvb:last-child{grid-column:1/-1}
+/* ホームの下のタブ（スマホ幅のみ。PC幅はこれまでどおり全部を1画面に出す） */
+.htabs{display:none}
+@media (max-width:979px){
+  #home{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+  .htabs{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;justify-content:space-around;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+  .htabs button{flex:1;border:0;background:none;color:var(--sub);font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px}
+  .htabs button svg{width:22px;height:22px}
+  .htabs button.on{color:var(--acc);font-weight:700}
+  #home[data-tab=home] [data-ht]:not([data-ht=home]),#home[data-tab=apps] [data-ht]:not([data-ht=apps]),#home[data-tab=feed] [data-ht]:not([data-ht=feed]){display:none!important}
+  #home[data-tab=apps] .dash,#home[data-tab=feed] .ticker:first-of-type{margin-top:12px}
+  .htop{flex-wrap:wrap;row-gap:8px}
+  .htop .hello{flex:1 1 calc(100% - 60px);order:0}
+  .htop .hello b{white-space:nowrap;font-size:22px}
+  .htop>.icb{order:1}
+  .htop>:not(.hello):not(.icb){order:2}
+}
+/* 記念日（締切と同じ形のリスト） */
+.anvl{display:flex;align-items:center;gap:10px;width:100%;padding:9px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.anvl .ai{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--soft);color:var(--acc)}.anvl .ai svg{width:17px;height:17px}
+.anvl .am{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.anvl .am b{font-size:14px;overflow-wrap:anywhere}.anvl .am .muted{font-size:12px}
+.anvl .an{flex:none;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--acc);white-space:nowrap}
+.anvl.near .ai{background:var(--g);color:var(--lime)}.anvl.near .an{background:var(--g);color:var(--lime)}
+.anvbox .dlh .lnk{font-size:12px}
 /* 家計簿の入力 */
 #expForm label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 #expForm input,#expForm select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
@@ -577,10 +602,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216h"></script>
-<script src="words.js?v=20261216h"></script>
-<script src="toeic.js?v=20261216h"></script>
-<script src="code.js?v=20261216h"></script>
-<script src="app.js?v=20261216h"></script>
+<script src="data.js?v=20261216i"></script>
+<script src="words.js?v=20261216i"></script>
+<script src="toeic.js?v=20261216i"></script>
+<script src="code.js?v=20261216i"></script>
+<script src="app.js?v=20261216i"></script>
 </body>
 </html>
