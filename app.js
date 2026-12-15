@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216k';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216l';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -429,7 +429,7 @@ VIEWS.home = () => {
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
     (() => { const t = monthTotal(ym(today())); return tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `${pd(today()).getMonth() + 1}月の支出 <b class="num">${yen(t.sum)}</b>`, f: `${t.n}件 · 買った物は自動で記録`, tc: 'rgba(0,112,79,.25)' }); })(),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
-    (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'MY ROOM', n: 'おへや', b: `${esc(rmCfg().name)}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
+    (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'MY ROOM', n: 'おへや', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
   ];
   const R = [
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
@@ -2546,6 +2546,7 @@ const RM_SHOP = [
   { id: 'lamp', cat: '家具', name: 'フロアランプ', p: 200 }, { id: 'clock', cat: '家具', name: 'かべ時計', p: 200 }, { id: 'table', cat: '家具', name: 'ローテーブル', p: 250 },
   { id: 'pic', cat: '家具', name: '絵', p: 250 }, { id: 'shelf', cat: '家具', name: '本棚', p: 300 }, { id: 'bed', cat: '家具', name: 'ふかふかベッド', p: 600 },
   { id: 'pudding', cat: 'ごちそう', name: 'プリン', p: 40 }, { id: 'ramen', cat: 'ごちそう', name: 'ラーメン', p: 60 }, { id: 'cake', cat: 'ごちそう', name: 'ケーキ', p: 80 },
+  { id: 'tiger', cat: 'なかま', name: 'トラの赤ちゃんを迎える', p: 1000 },
   { id: 'sea', cat: 'おでかけ', name: '海へ日帰り', p: 800 }, { id: 'onsen', cat: 'おでかけ', name: '温泉旅行', p: 1200 },
 ];
 const RM_PH = h => h >= 5 && h < 11 ? 'am' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'eve' : h >= 20 && h < 23 ? 'night' : 'sleep';
@@ -2559,14 +2560,16 @@ async function rmLoadDiary() {
   try { const r = await api('diary', { from: t, to: t }); const m = ((r.days || {})[t] || {}).mine; RMD = { day: t, ok: !!(m && (m.text || m.ph)), at: Date.now() }; localStorage.setItem('hm_rmd', JSON.stringify(RMD)); if (RMD.ok && route() === 'room') render(); }
   catch (e) { } finally { rmdBusy = false; }
 }
-const rmCfg = () => { const c = get('health', 'rm:cfg'); return { name: 'ころ', auto: true, tasks: RM_TASKS, ...(c || {}) }; };
+const rmCfg = () => { const c = get('health', 'rm:cfg'); return { name: 'リュウ', name2: 'タイガ', auto: true, tasks: RM_TASKS, ...(c || {}) }; };
 const rmX = () => recs('health').filter(r => r.t === 'rmx');
 const rmB = () => recs('health').filter(r => r.t === 'rmb');
 const rmBal = () => rmX().reduce((s, r) => s + (+r.p || 0), 0) - rmB().reduce((s, r) => s + (+r.p || 0), 0);
 const rmOwn = id => !!get('health', 'rm:b:' + id);
-const rmGoal = () => RM_SHOP.find(i => i.cat === '家具' && !rmOwn(i.id)) || RM_SHOP.filter(i => i.cat === 'おでかけ')[rmB().filter(b => b.cat === 'おでかけ').length % 2];
+const rmWho = () => { const c = rmCfg(); return rmOwn('tiger') ? `${c.name}と${c.name2}` : c.name; };
+const RM_ORDER = ['rug', 'plant', 'curtain', 'lamp', 'clock', 'tiger', 'table', 'pic', 'shelf', 'bed'];
+const rmGoal = () => RM_ORDER.map(id => RM_SHOP.find(i => i.id === id)).find(i => !rmOwn(i.id)) || RM_SHOP.filter(i => i.cat === 'おでかけ')[rmB().filter(b => b.cat === 'おでかけ').length % 2];
 function rmBuy(it, auto) {
-  const t = today(), id = 'rm:b:' + it.id + (it.cat === '家具' ? '' : ':' + t);
+  const t = today(), id = 'rm:b:' + it.id + (it.cat === '家具' || it.cat === 'なかま' ? '' : ':' + t);
   if (get('health', id) || rmBal() < it.p) return false;
   put('health', { id, t: 'rmb', item: it.id, name: it.name, cat: it.cat, p: it.p, d: t, at: Date.now(), ...(auto ? { auto: 1 } : {}) });
   return true;
@@ -2579,83 +2582,331 @@ function rmTick() {
   if (rmCfg().auto) { for (let i = 0; i < 20; i++) { const g = rmGoal(); if (!g || !rmBuy(g, 1)) break; bought = g; } }
   return { got, bought };
 }
+/* 住人の絵（オリジナル）。1匹目＝赤いドラゴン（たまご→あかちゃん→こども→わかもの）、2匹目＝ホワイトタイガー（あかちゃん→こども→わかもの）。
+   成長は「これまでに貯めたポイントの合計」で進む（使っても減らない）。足元が (0,0)、上が −y。 */
+let rmQ = 'r0', rmAid = 0;
+const RM_DST = [{ n: 'たまご', p: 0 }, { n: 'あかちゃん', p: 100 }, { n: 'こども', p: 1000 }, { n: 'わかもの', p: 3000 }];
+const RM_TST = [{ n: 'あかちゃん', p: 0 }, { n: 'こども', p: 1000 }, { n: 'わかもの', p: 3000 }];
+const rmEarn = (since = 0) => rmX().filter(r => !since || (r.at || 0) >= since).reduce((s, r) => s + (+r.p || 0), 0);
+const rmStg = (pts, st) => { let i = 0; st.forEach((s, k) => { if (pts >= s.p) i = k; }); const nx = st[i + 1]; return { i, n: st[i].n, pts, nx, need: nx ? nx.p - pts : 0, pr: nx ? (pts - st[i].p) / (nx.p - st[i].p) : 1 }; };
+const rmDStage = () => rmStg(rmEarn(), RM_DST);
+const rmTStage = () => { const b = get('health', 'rm:b:tiger'); return b ? rmStg(rmEarn(b.at || 1), RM_TST) : null; };
+const RMG = { 1: { hs: 1, bs: 1, horn: .55, wing: .62, crest: 3, eye: 1.14, tail: .8 }, 2: { hs: .93, bs: 1.13, horn: 1, wing: .9, crest: 5, eye: 1, tail: 1 }, 3: { hs: .84, bs: 1.3, horn: 1.5, wing: 1.28, crest: 7, eye: .86, tail: 1.22 } };
+const rmMir = s => `${s}<g transform="scale(-1 1)">${s}</g>`;
+// ぼかし・うろこ・毛並みなど、絵ごとに必要な定義（idは描くたびに変える）
+function rmDefs(p, kind) {
+  const D = kind === 'd';
+  return `<defs>
+  <filter id="${p}b1" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.4"/></filter>
+  <filter id="${p}b3" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.2"/></filter>
+  ${D ? `<radialGradient id="${p}sk" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#ff9a62"/><stop offset=".45" stop-color="#ec5530"/><stop offset=".85" stop-color="#b8301f"/><stop offset="1" stop-color="#8e2016"/></radialGradient>
+  <radialGradient id="${p}sk2" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#ff8a55"/><stop offset=".6" stop-color="#d9442a"/><stop offset="1" stop-color="#9a2418"/></radialGradient>
+  <linearGradient id="${p}bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4dc"/><stop offset=".55" stop-color="#ffd9a0"/><stop offset="1" stop-color="#e8a868"/></linearGradient>
+  <linearGradient id="${p}bl2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c47a3e" stop-opacity=".55"/><stop offset=".22" stop-color="#c47a3e" stop-opacity="0"/><stop offset=".78" stop-color="#c47a3e" stop-opacity="0"/><stop offset="1" stop-color="#c47a3e" stop-opacity=".55"/></linearGradient>
+  <linearGradient id="${p}mz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8452"/><stop offset="1" stop-color="#ffb486"/></linearGradient>
+  <linearGradient id="${p}hn" x1="0" y1="1" x2=".4" y2="0"><stop offset="0" stop-color="#d9a45a"/><stop offset=".55" stop-color="#f7e2b0"/><stop offset="1" stop-color="#fff8e4"/></linearGradient>
+  <linearGradient id="${p}fr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8762c"/><stop offset=".6" stop-color="#ffb23e"/><stop offset="1" stop-color="#ffd877"/></linearGradient>
+  <linearGradient id="${p}wg" x1="0" y1="1" x2=".6" y2="0"><stop offset="0" stop-color="#d84a2a"/><stop offset=".55" stop-color="#ff8a52"/><stop offset="1" stop-color="#ffc08a"/></linearGradient>
+  <radialGradient id="${p}ir" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ffe27a"/><stop offset=".45" stop-color="#ff9a24"/><stop offset=".85" stop-color="#b8420e"/><stop offset="1" stop-color="#5a1a06"/></radialGradient>
+  <pattern id="${p}sc" width="5" height="4.2" patternUnits="userSpaceOnUse"><path d="M0 4.2a2.5 2.5 0 015 0M-2.5 2.1a2.5 2.5 0 015 0M2.5 2.1a2.5 2.5 0 015 0" fill="none" stroke="#6e130c" stroke-width=".55"/><path d="M1 3.6a1.6 1.6 0 013 0" fill="none" stroke="#ffb98a" stroke-width=".45" opacity=".7"/></pattern>
+  <linearGradient id="${p}fd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".7" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+  <radialGradient id="${p}eg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#f6e6c8"/><stop offset="1" stop-color="#d9b98a"/></radialGradient>
+  <radialGradient id="${p}cu" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#c8503e"/><stop offset="1" stop-color="#6e1f1a"/></radialGradient>
+  <radialGradient id="${p}gl"><stop offset="0" stop-color="#ffd27a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>`
+  : `<radialGradient id="${p}fu" cx=".36" cy=".26" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f2f6"/><stop offset=".85" stop-color="#cfd4e0"/><stop offset="1" stop-color="#aab1c4"/></radialGradient>
+  <radialGradient id="${p}fu2" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e6e9f0"/><stop offset="1" stop-color="#b9c0d0"/></radialGradient>
+  <linearGradient id="${p}tn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f5ead9"/><stop offset="1" stop-color="#c9a985"/></linearGradient>
+  <radialGradient id="${p}ir" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#d8f2ff"/><stop offset=".4" stop-color="#5cb8f2"/><stop offset=".85" stop-color="#1f5eb0"/><stop offset="1" stop-color="#0e2c5e"/></radialGradient>
+  <linearGradient id="${p}ns" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b49a"/><stop offset="1" stop-color="#d6806a"/></linearGradient>
+  <pattern id="${p}hr" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><path d="M1 .5v2.6M3 2v1.8" stroke="#8c95ab" stroke-width=".45" stroke-linecap="round"/></pattern>`}
+  </defs>`;
+}
+const rmShadow = (p, w = 34) => `<ellipse cx="0" cy="1" rx="${w}" ry="${w * .2}" fill="#000" opacity=".32" filter="url(#${p}b3)"/>`;
+// —— ドラゴン ——
+function dgEyeF(p, x, y, e, mode) {
+  if (mode === 'sleep') return `<path d="M${x - 6 * e} ${y}q${6 * e} ${4.6 * e} ${12 * e} 0" fill="none" stroke="#4a120a" stroke-width="1.7" stroke-linecap="round"/><path d="M${x + 5 * e} ${y + 1.2}l2 1.6" stroke="#4a120a" stroke-width="1.2" stroke-linecap="round"/>`;
+  if (mode === 'happy') return `<path d="M${x - 6 * e} ${y + 1.5}q${6 * e} ${-7 * e} ${12 * e} 0" fill="none" stroke="#4a120a" stroke-width="2" stroke-linecap="round"/>`;
+  const rx = 8.2 * e, ry = 9.4 * e;
+  return `<ellipse cx="${x}" cy="${y + .6}" rx="${rx + 1.3}" ry="${ry + 1.3}" fill="#7a1a10" opacity=".55"/>
+  <ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fffaf4"/>
+  <circle cx="${x + .4 * e}" cy="${y + 1 * e}" r="${7 * e}" fill="url(#${p}ir)"/>
+  <ellipse cx="${x + .5 * e}" cy="${y + 1.3 * e}" rx="${3.1 * e}" ry="${4.6 * e}" fill="#1a0804"/>
+  <path d="M${x - rx} ${y - 1}q${rx} ${-ry * 1.25} ${rx * 2} 0" fill="none" stroke="#2a0a05" stroke-width="${1.8 * e}" stroke-linecap="round"/>
+  <ellipse cx="${x}" cy="${y + ry * .55}" rx="${rx * .8}" ry="${ry * .32}" fill="#ffcf8a" opacity=".35"/>
+  <ellipse cx="${x - 2.6 * e}" cy="${y - 2.8 * e}" rx="${2.7 * e}" ry="${3.2 * e}" fill="#fff"/><circle cx="${x + 2.9 * e}" cy="${y + 3.4 * e}" r="${1.25 * e}" fill="#fff"/><circle cx="${x + 1.2 * e}" cy="${y - 4.2 * e}" r="${.7 * e}" fill="#fff" opacity=".85"/>`;
+}
+function dgHead(p, G, mode) {
+  const hn = G.horn, e = G.eye, tx = 13 + 13 * hn, ty = -24 - 20 * hn;
+  const horn = `<path d="M8 -20Q${12 + 5 * hn} ${-30 - 9 * hn} ${tx} ${ty}Q${17 + 6 * hn} ${-23 - 7 * hn} 19 -15Z" fill="url(#${p}hn)"/><path d="M${10 + 2 * hn} ${-24 - 3 * hn}q4 -1 6.5 1.6M${11 + 4 * hn} ${-29 - 6 * hn}q3.4 -.6 5.4 1.6" stroke="#b9853f" stroke-width=".8" fill="none" opacity=".8"/><path d="M8.6 -20.5Q${12 + 4 * hn} ${-29 - 9 * hn} ${tx - .6} ${ty + 1}" stroke="#fff" stroke-width=".9" fill="none" opacity=".7"/>`;
+  const frill = `<path d="M25 -9L${40 + 4 * hn} -17L35 -7.6L${44 + 4 * hn} -2L34 .4L${40 + 3 * hn} 8L25 6Z" fill="url(#${p}fr)"/><path d="M27 -5L${38 + 4 * hn} -14M28 -1L${41 + 4 * hn} -2M27 3L${37 + 3 * hn} 7" stroke="#c4501c" stroke-width=".8" opacity=".8"/>`;
+  const crest = Array.from({ length: G.crest }, (_, i) => { const a = (i - (G.crest - 1) / 2) * 13, r = 27.5, x = Math.sin(a * Math.PI / 180) * r, y = -Math.cos(a * Math.PI / 180) * r * .95 - 1, h = 6 + (G.crest - Math.abs(i - (G.crest - 1) / 2) * 2) * .9; return `<path d="M${x - 3.4} ${y + 1.5}L${x + Math.sin(a * Math.PI / 180) * h} ${y - h}L${x + 3.4} ${y + 1.5}Z" fill="url(#${p}fr)" stroke="#c4501c" stroke-width=".6"/>`; }).join('');
+  const shape = 'M0 -28C20 -28 31 -16 31 -2C31 9 26 17 18 21Q9 24.5 0 24.5Q-9 24.5 -18 21C-26 17 -31 9 -31 -2C-31 -16 -20 -28 0 -28Z';
+  const look = mode === 'sleep' || mode === 'happy' ? mode : '';
+  return `${rmMir(horn)}${crest}${rmMir(frill)}
+  <path d="${shape}" fill="#ffc68a" transform="translate(1.4 -1.2)" opacity=".85"/>
+  <path d="${shape}" fill="url(#${p}sk)"/>
+  <path d="${shape}" fill="url(#${p}sc)" opacity=".26" mask="url(#${p}hm)"/>
+  <mask id="${p}hm"><rect x="-40" y="-40" width="80" height="80" fill="url(#${p}fd)"/></mask>
+  <ellipse cx="-10" cy="-17" rx="13" ry="6.4" fill="#fff" opacity=".32" filter="url(#${p}b1)" transform="rotate(-18 -10 -17)"/>
+  ${rmMir('<path d="M7 -13q5 -3.4 11 -1.6" stroke="#ffb07c" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/>')}
+  <path d="M-13 12C-13 6 -7 4.4 0 4.4S13 6 13 12C13 18 7 21.4 0 21.4S-13 18 -13 12Z" fill="url(#${p}mz)" opacity=".75"/>
+  <path d="M-12 15Q0 21 12 15" stroke="#e98a5a" stroke-width="1" fill="none" opacity=".6"/>
+  ${rmMir('<ellipse cx="4" cy="9.6" rx="1.2" ry=".8" fill="#6e1a0e" transform="rotate(20 4 9.6)"/>')}
+  ${mode === 'happy' ? '<path d="M-6 14.5Q0 21 6 14.5Q0 16.6 -6 14.5Z" fill="#7a1e14"/><path d="M-3 16.4Q0 19 3 16.4" fill="#ff8a8a"/>' : `<path d="M-8 14.6Q0 19.6 8 14.6" stroke="#7a1e14" stroke-width="1.4" fill="none" stroke-linecap="round"/>${mode === 'sleep' ? '' : '<path d="M4.4 16.4l1.3 2.6 1.3 -3.2z" fill="#fff"/>'}`}
+  ${rmMir('<ellipse cx="19.5" cy="9.5" rx="5.5" ry="3.2" fill="#ff5a5a" opacity=".35" filter="url(#' + p + 'b1)"/>')}
+  ${dgEyeF(p, -12.5, -2, e, look)}${dgEyeF(p, 12.5, -2, e, look)}`;
+}
+function dgWing(p, sc, rot) {
+  return `<g transform="rotate(${rot}) scale(${sc})"><path d="M0 0C6 -10 16 -26 26 -40C27 -32 30 -26 37 -22C31 -20 28 -15 28 -9C24 -11 19 -9 16 -4C12 -6 7 -4 4 2Z" fill="url(#${p}wg)" stroke="#a42a18" stroke-width=".8"/>
+  <path d="M22 -33L37 -22M18 -26L28 -9M12 -17L16 -4" stroke="#b8361e" stroke-width="1" opacity=".75"/>
+  <path d="M0 0C6 -10 16 -26 26 -40" stroke="#9e2a1a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M1 -1C7 -11 16 -26 25.4 -39" stroke="#ff9a6a" stroke-width="1" fill="none" opacity=".8"/>
+  <path d="M26 -40l2.6 -3.4 -.4 4.2z" fill="#f7e2b0"/></g>`;
+}
+function dgTail(p, G, lie) {
+  const sp = Array.from({ length: 6 }, (_, i) => { const t = i / 6, x = 16 + 36 * t + (t > .6 ? -8 * (t - .6) * 2 : 0), y = -16 - 34 * t * t - 4; return `<path d="M${x - 2.6} ${y + 2}l${2.6 + t} ${-6 - 2 * (1 - t)} ${2.6} ${3.4}z" fill="url(#${p}fr)"/>`; }).join('');
+  return `<g transform="${lie ? 'translate(18 0) rotate(28) ' : ''}scale(${G.tail})"><path d="M12 -18C42 -14 56 -24 54 -42C53 -50 48 -56 42 -58L40 -55C44 -50 46 -44 45 -38C44 -24 34 -7 12 -4Z" fill="url(#${p}sk2)"/>
+  <path d="M12 -18C42 -14 56 -24 54 -42C53 -50 48 -56 42 -58L40 -55C44 -50 46 -44 45 -38C44 -24 34 -7 12 -4Z" fill="url(#${p}sc)" opacity=".3"/>
+  <path d="M14 -6C34 -8 43 -22 44 -36" stroke="url(#${p}bl)" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".9"/>${sp}
+  <path d="M41 -57C36 -64 38 -70 44 -73C46 -68 50 -66 52 -62C48 -60 45 -58 41 -57Z" fill="url(#${p}fr)" stroke="#c4501c" stroke-width=".6"/></g>`;
+}
+// pose: sit / stretch（翼を広げて朝ののび）/ lie（ねそべり）/ sleep
+function rmDragonArt(stage, pose, o = {}) {
+  const p = 'g' + rmQ + 'd' + (++rmAid), G = RMG[stage] || RMG[1];
+  if (!stage) return rmEggArt(p, o);
+  const lie = pose === 'lie' || pose === 'sleep', bs = G.bs, by = lie ? .62 : bs;
+  const wsc = G.wing * (pose === 'stretch' ? 1.32 : lie ? .8 : 1), wr = pose === 'stretch' ? -24 : lie ? 18 : 0;
+  const leg = rmMir(`<ellipse cx="20" cy="-13" rx="14" ry="14.5" fill="url(#${p}sk)"/><ellipse cx="20" cy="-13" rx="14" ry="14.5" fill="url(#${p}sc)" opacity=".3"/><path d="M9 -22q8 -6 17 -2" stroke="#ffb07c" stroke-width="1.6" fill="none" opacity=".6"/>
+    <ellipse cx="21" cy="-2.6" rx="11.4" ry="5.4" fill="url(#${p}sk2)"/>${[14, 20.5, 27].map(x => `<path d="M${x - 2.2} -1.4q2.2 -3.2 4.4 0l-.6 2.6h-3.2z" fill="url(#${p}hn)"/>`).join('')}`);
+  const torso = 'M-20 -54C-32 -44 -34 -16 -22 -2H22C34 -16 32 -44 20 -54Q0 -60 -20 -54Z', belly = 'M-12 -50C-20 -38 -21 -14 -13 -3H13C21 -14 20 -38 12 -50Q0 -53 -12 -50Z';
+  const plates = [-44, -37, -30, -23, -16, -9].map(y => { const w = 10 + 6 * Math.sin((y + 52) / 50 * Math.PI); return `<path d="M${-w} ${y}Q0 ${y + 2.8} ${w} ${y}" stroke="#d99a5a" stroke-width=".9" fill="none" opacity=".75"/>`; }).join('');
+  const arm = rmMir(`<path d="M24 -49C29 -40 23 -31 15 -29.5C9 -28.6 7 -32.6 10 -35.4C14 -37.6 15.6 -42 13.6 -48Z" fill="url(#${p}sk2)"/><ellipse cx="11.5" cy="-31.6" rx="5" ry="3.8" fill="url(#${p}sk)"/>${[8.5, 11.5, 14.5].map(x => `<path d="M${x - 1.3} -29.6l1.3 2.6 1.3 -2.6z" fill="#fff4dc"/>`).join('')}`);
+  const sx = bs * .96, wings = rmMir(`<g transform="translate(${lie ? 12 : 16 * sx} ${lie ? -24 : -46 * by})">${dgWing(p, wsc, wr)}</g>`);
+  const spk = Array.from({ length: 5 }, (_, i) => { const x = -4 + i * 9, y = -27.6 + Math.pow((x - 10) / 32, 2) * 13; return `<path d="M${x - 3} ${y + 2}l3 -6.4 3 6.4z" fill="url(#${p}fr)" stroke="#c4501c" stroke-width=".5"/>`; }).join('');
+  const body = lie ? `${spk}<ellipse cx="10" cy="-14" rx="32" ry="14" fill="#ffc68a" transform="translate(1.2 -1)"/><ellipse cx="10" cy="-14" rx="32" ry="14" fill="url(#${p}sk)"/><ellipse cx="10" cy="-14" rx="32" ry="14" fill="url(#${p}sc)" opacity=".34"/>
+    <path d="M-16 -6Q10 2 38 -6Q12 -1 -16 -6Z" fill="url(#${p}bl)" opacity=".9"/><ellipse cx="29" cy="-11" rx="11.4" ry="10.4" fill="url(#${p}sk)"/><ellipse cx="29" cy="-11" rx="11.4" ry="10.4" fill="url(#${p}sc)" opacity=".3"/><ellipse cx="2" cy="-22" rx="12" ry="3.6" fill="#fff" opacity=".28" filter="url(#${p}b1)"/>`
+    : `<g transform="scale(${sx} ${by})">${leg}
+    <path d="${torso}" fill="#ffc68a" transform="translate(1.4 -1)" opacity=".8"/><path d="${torso}" fill="url(#${p}sk)"/><path d="${torso}" fill="url(#${p}sc)" opacity=".34"/>
+    <path d="${belly}" fill="url(#${p}bl)"/><path d="${belly}" fill="url(#${p}bl2)"/>${plates}
+    <ellipse cx="-4" cy="-40" rx="5" ry="9" fill="#fff" opacity=".35" filter="url(#${p}b1)"/>${arm}</g>`;
+  const neckY = lie ? -30 : -52 * by, hy = neckY - (lie ? 12 : 17) * G.hs;
+  const paws = lie ? rmMir(`<ellipse cx="13" cy="-3.4" rx="9" ry="5.2" fill="url(#${p}sk2)"/>${[8, 12.5, 17].map(x => `<path d="M${x - 1.6} -1.2q1.6 -2.6 3.2 0l-.5 2h-2.2z" fill="url(#${p}hn)"/>`).join('')}`) : '';
+  const head = `<g transform="translate(0 ${hy}) scale(${G.hs})${pose === 'sleep' ? ' rotate(-6)' : ''}">${dgHead(p, G, pose === 'sleep' ? 'sleep' : pose === 'stretch' ? 'happy' : '')}</g>`;
+  const glow = o.glow ? `<circle cx="0" cy="${hy}" r="48" fill="url(#${p}gl)" opacity=".5"/>` : '';
+  const book = o.book && !lie ? `<g transform="translate(0 -26)"><path d="M-14 -2l14 3 14 -3v12l-14 3 -14 -3z" fill="#3b5f9a"/><path d="M-12 -1l12 2.6 12 -2.6v10l-12 2.6 -12 -2.6z" fill="#f7f2e6"/><path d="M0 1.6v12" stroke="#c9bfa8" stroke-width=".8"/></g>` : '';
+  const ao = `<ellipse cx="0" cy="${neckY + 3}" rx="${18 * G.hs}" ry="4.6" fill="#5a0e08" opacity=".38" filter="url(#${p}b1)"/>`;
+  return `<g>${rmDefs(p, 'd')}${glow}${rmShadow(p, lie ? 46 : 32 * bs)}${dgTail(p, G, lie)}${wings}${body}${lie ? '' : ao}${paws}${head}${book}</g>`;
+}
+function rmEggArt(p, o) {
+  const pr = o.pr || 0, crack = pr > .45, spots = [[-8, -30, 4.6, 3], [7, -36, 3.4, 2.4], [10, -20, 4.8, 3.4], [-12, -14, 3.6, 2.6], [1, -9, 3, 2], [-3, -40, 2.4, 1.8]];
+  const egg = 'M0 -46C15 -46 23 -26 23 -15C23 -3 13 2 0 2C-13 2 -23 -3 -23 -15C-23 -26 -15 -46 0 -46Z';
+  return `<g>${rmDefs(p, 'd')}${crack ? `<circle cx="0" cy="-22" r="40" fill="url(#${p}gl)" opacity="${.3 + pr * .5}"/>` : ''}${rmShadow(p, 30)}
+  <ellipse cx="0" cy="-2" rx="30" ry="9" fill="url(#${p}cu)"/><path d="M-30 -2Q0 10 30 -2" stroke="#e8b04a" stroke-width="1.4" fill="none"/><circle cx="-29" cy="1" r="2.2" fill="#e8b04a"/><circle cx="29" cy="1" r="2.2" fill="#e8b04a"/>
+  <g class="rmegg"><path d="${egg}" fill="url(#${p}eg)"/>${spots.map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#e2552e" opacity=".85" transform="rotate(${x * 2} ${x} ${y})"/>`).join('')}
+  <path d="${egg}" fill="url(#${p}sc)" opacity=".12"/><ellipse cx="-8" cy="-32" rx="5" ry="9" fill="#fff" opacity=".6" filter="url(#${p}b1)" transform="rotate(20 -8 -32)"/>
+  ${crack ? `<path d="M-6 -44l3 6 -4 5 5 4 -3 6" stroke="#6e3a1c" stroke-width="1.1" fill="none" stroke-linejoin="round"/>${pr > .75 ? '<path d="M8 -30l-4 4 5 3 -3 5" stroke="#6e3a1c" stroke-width="1" fill="none"/>' : ''}` : ''}</g></g>`;
+}
+// —— ホワイトタイガー ——
+const tgS = (d, w = 2) => `<path d="${d}" fill="none" stroke="#7a4b2c" stroke-width="${w}" stroke-linecap="round" opacity=".9"/>`;
+function tgEyeF(p, x, y, e, mode) {
+  if (mode === 'sleep') return `<path d="M${x - 5.6 * e} ${y}q${5.6 * e} ${4.2 * e} ${11.2 * e} 0" fill="none" stroke="#3a2a22" stroke-width="1.6" stroke-linecap="round"/>`;
+  const rx = 7.4 * e, ry = 8 * e;
+  return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff"/>
+  <circle cx="${x + .3 * e}" cy="${y + .8 * e}" r="${6.2 * e}" fill="url(#${p}ir)"/><circle cx="${x + .4 * e}" cy="${y + 1 * e}" r="${3.3 * e}" fill="#0a1426"/>
+  <path d="M${x - rx - .6} ${y - .5}q${rx + .6} ${-ry * 1.3} ${rx * 2 + 1.2} 0" fill="none" stroke="#2a1e1a" stroke-width="${1.3 * e}" stroke-linecap="round"/>
+  <path d="M${x + (x > 0 ? rx : -rx)} ${y - 2.4}l${x > 0 ? 2.4 : -2.4} -2" stroke="#2a1e1a" stroke-width="1.1" stroke-linecap="round"/>
+  <ellipse cx="${x}" cy="${y + ry * .5}" rx="${rx * .7}" ry="${ry * .3}" fill="#bfe8ff" opacity=".4"/>
+  <ellipse cx="${x - 2.4 * e}" cy="${y - 2.4 * e}" rx="${2.4 * e}" ry="${2.8 * e}" fill="#fff"/><circle cx="${x + 2.6 * e}" cy="${y + 3 * e}" r="${1.1 * e}" fill="#fff"/>`;
+}
+function tgHeadF(p, G, mode) {
+  const e = G.eye * 1.08, shape = 'M0 -25C17 -25 27 -14 27 -1C27 12 17 21 0 21C-17 21 -27 12 -27 -1C-27 -14 -17 -25 0 -25Z';
+  const ear = `<circle cx="17" cy="-19" r="8.6" fill="#6b4a36"/><circle cx="17.2" cy="-18.4" r="7.4" fill="url(#${p}fu2)"/><ellipse cx="17" cy="-17.6" rx="4.4" ry="4.8" fill="#f2c4bf"/><path d="M14 -16l1 -4M17 -15.6v-4.6M20 -16l-1 -4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`;
+  const cheek = `<path d="M18 -9L33 -5L27.4 -.6L35.6 4L27.6 7L32.6 12.4L22.6 11.4L25.4 17L14 12.6Z" fill="url(#${p}tn)"/><path d="M19 -5L29 -2.6L25 .6L30.6 4.4L24.6 6.4L28 10.4L21 9.4" fill="#fff" opacity=".7"/>`;
+  return `${rmMir(ear)}${rmMir(cheek)}
+  <path d="${shape}" fill="#dfe3ec" transform="translate(1.2 -1)"/><path d="${shape}" fill="url(#${p}fu)"/><path d="${shape}" fill="url(#${p}hr)" opacity=".16"/>
+  <path d="M-8 -24.6l2 -4.6 2.4 4 2 -5.4 2 5.2 2.6 -4.4 1.6 4.8" fill="url(#${p}fu2)"/>
+  ${tgS('M0 -24v7', 2.2)}${tgS('M-5 -23q2.4 2.6 1.4 6M5 -23q-2.4 2.6 -1.4 6', 1.8)}${tgS('M-11 -20q3 1.6 3.6 4.4M11 -20q-3 1.6 -3.6 4.4', 1.6)}
+  ${rmMir(tgS('M27 -4q-5 .4 -8 3.4M27.2 1q-5 .2 -7.4 2.6', 1.8))}${rmMir(tgS('M23 -13q-3.6 1.4 -5.4 4', 1.4))}
+  <ellipse cx="-9" cy="-14" rx="11" ry="5.4" fill="#fff" opacity=".7" filter="url(#${p}b1)" transform="rotate(-14 -9 -14)"/>
+  ${tgEyeF(p, -9.6, -2.4, e, mode)}${tgEyeF(p, 9.6, -2.4, e, mode)}
+  ${rmMir('<ellipse cx="5.4" cy="9.6" rx="6.6" ry="5.2" fill="#fff"/>')}<ellipse cx="0" cy="14" rx="5" ry="3.6" fill="#f4f5f8"/>
+  ${rmMir('<circle cx="4" cy="9" r=".55" fill="#8a7a74"/><circle cx="6.4" cy="10.6" r=".55" fill="#8a7a74"/><circle cx="4.4" cy="11.8" r=".55" fill="#8a7a74"/>')}
+  <path d="M-4.6 3.6Q0 1.6 4.6 3.6Q2.2 8 0 8.6Q-2.2 8 -4.6 3.6Z" fill="url(#${p}ns)"/><ellipse cx="-1.4" cy="4" rx="1.4" ry=".8" fill="#fff" opacity=".6"/>
+  <path d="M0 8.6v2.6M-4.6 11.6Q-2.2 14 0 11.2Q2.2 14 4.6 11.6" stroke="#6b4a40" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+  ${rmMir('<path d="M11 9.6Q20 8 30 9M11 11.6Q20 12.4 29 15" stroke="#9aa3b8" stroke-width=".6" fill="none" opacity=".8"/>')}
+  ${rmMir('<ellipse cx="16" cy="6" rx="4" ry="2.4" fill="#ffb3b3" opacity=".3" filter="url(#' + p + 'b1)"/>')}`;
+}
+function rmTigerArt(stage, pose, o = {}) {
+  const p = 'g' + rmQ + 't' + (++rmAid), G = RMG[(stage || 0) + 1] || RMG[1];
+  const lie = pose === 'lie' || pose === 'sleep', bs = G.bs;
+  const tail = lie ? `<path d="M26 -8C44 -6 50 -16 44 -26" stroke="url(#${p}fu2)" stroke-width="6.4" fill="none" stroke-linecap="round"/><path d="M26 -8C44 -6 50 -16 44 -26" stroke="#5e3a24" stroke-width="6.6" fill="none" stroke-dasharray="2.4 5" stroke-dashoffset="-2"/>`
+    : `<path d="M16 -6C36 -4 42 -18 34 -30" stroke="url(#${p}fu2)" stroke-width="6.4" fill="none" stroke-linecap="round"/><path d="M16 -6C36 -4 42 -18 34 -30" stroke="#5e3a24" stroke-width="6.6" fill="none" stroke-dasharray="2.4 5" stroke-dashoffset="-2"/>`;
+  const paw = x => `<ellipse cx="${x}" cy="-3.6" rx="8.4" ry="5.6" fill="url(#${p}fu2)"/><path d="M${x - 3} -1.4v-2.6M${x} -1v-3M${x + 3} -1.4v-2.6" stroke="#a7aec0" stroke-width=".8" stroke-linecap="round"/>`;
+  let body;
+  if (lie) body = `<ellipse cx="10" cy="-14" rx="31" ry="14" fill="url(#${p}fu)"/><ellipse cx="10" cy="-14" rx="31" ry="14" fill="url(#${p}hr)" opacity=".16"/><ellipse cx="27" cy="-11" rx="11" ry="10" fill="url(#${p}fu)"/>
+    ${tgS('M14 -27q2 6 0 11M21 -26q2 6 .4 11M28 -22q2 4 1 8M33 -16q-2 3 -4 4', 2)}${paw(-9)}${paw(9)}`;
+  else body = `<g transform="scale(${bs * .96} ${bs})">${rmMir(`<ellipse cx="18" cy="-11" rx="12" ry="12" fill="url(#${p}fu)"/>${tgS('M24 -20q2 4 1 8M27 -14q-1 3 -3 4', 1.8)}`)}
+    <path d="M-18 -46C-28 -36 -30 -12 -22 0H22C30 -12 28 -36 18 -46Q0 -52 -18 -46Z" fill="url(#${p}fu)"/><path d="M-18 -46C-28 -36 -30 -12 -22 0H22C30 -12 28 -36 18 -46Q0 -52 -18 -46Z" fill="url(#${p}hr)" opacity=".16"/>
+    <path d="M-12 -46C-17 -38 -13 -30 -9 -28L-6 -31 -3 -27 0 -31 3 -27 6 -31 9 -28C13 -30 17 -38 12 -46Z" fill="#fff" opacity=".9"/>
+    ${rmMir(tgS('M24 -38q-5 2 -6 6M26 -30q-5 1.4 -7 5M26 -20q-4 1 -6 4', 1.8))}
+    ${rmMir(`<path d="M-15 -28C-17 -18 -16 -9 -15 -4Q-9.5 -1 -4 -4C-3 -12 -3 -21 -5.4 -28Q-10 -31 -15 -28Z" fill="url(#${p}fu2)" transform="scale(-1 1)"/>${tgS('M10 -16h4M10.6 -11h3.6', 1.4)}`)}${paw(-9.4)}${paw(9.4)}</g>`;
+  const th = G.hs * 1.32, ny = lie ? -26 : -48 * bs, hy = ny - (lie ? 9 : 17) * th;
+  const head = `<g transform="translate(0 ${hy}) scale(${th})${pose === 'sleep' ? ' rotate(5)' : ''}">${tgHeadF(p, G, pose === 'sleep' ? 'sleep' : '')}</g>`;
+  return `<g>${rmDefs(p, 't')}${rmShadow(p, lie ? 44 : 30 * bs)}${tail}${body}<ellipse cx="0" cy="${ny + 3}" rx="${16 * G.hs}" ry="4" fill="#5a6278" opacity=".3" filter="url(#${p}b1)"/>${head}</g>`;
+}
+// 部屋に置く：translate(x y) scale(k) の形で返す（Zの並べ替えで y を読むため）
+function rmPut(art, x, y, k, cls) { return `<g transform="translate(${x} ${y}) scale(${k})"><g class="${cls}">${art}</g></g>`; }
+// Blenderなどで作った画像があれば絵の代わりに使う（img/room/ に .webp か .png。ないものは描いた絵のまま）
+let RMI = {}; try { RMI = JSON.parse(localStorage.getItem('hm_rmimg') || '{}'); } catch (e) { }
+if (RMI.v !== APP_VER) RMI = { v: APP_VER };
+const rmImgBusy = {};
+const rmImgName = (who, st, pose) => who === 'd' ? (st.i ? `dragon_${RM_DN[st.i]}_${pose}` : st.pr > .45 ? 'dragon_egg_crack' : 'dragon_egg') : `tiger_${RM_TN[st.i]}_${pose}`;
+const RM_DN = ['egg', 'baby', 'child', 'young'], RM_TN = ['baby', 'child', 'young'];
+function rmImg(name) {
+  const r = RMI[name];
+  if (r && (r.u || Date.now() - r.at < 10 * 60e3)) return r.u || null;
+  if (rmImgBusy[name] || typeof Image === 'undefined') return null;
+  rmImgBusy[name] = 1;
+  const one = ex => new Promise(ok => { const im = new Image(); im.onload = () => ok(`img/room/${name}.${ex}?v=${APP_VER}`); im.onerror = () => ok(null); im.src = `img/room/${name}.${ex}?v=${APP_VER}`; });
+  one('webp').then(u => u || one('png')).then(u => {
+    RMI[name] = { u, at: Date.now() }; delete rmImgBusy[name];
+    try { localStorage.setItem('hm_rmimg', JSON.stringify(RMI)); } catch (e) { }
+    if (u && route() === 'room') render();
+  });
+  return null;
+}
+// 住人1匹を置く。画像があれば画像（どの段階も同じ大きさの枠で、足元を下中央に合わせる）、なければ描いた絵
+function rmRes(who, st, pose, x, y, k, cls, o = {}) {
+  const u = rmImg(rmImgName(who, st, pose === 'egg' ? 'sit' : pose));
+  if (u) return rmPut(`<image href="${u}" x="-75" y="-146" width="150" height="150" preserveAspectRatio="xMidYMax meet"/>`, x, y, o.ik || .46, cls);
+  return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
+}
+
+let rmSeq = 0;
 function rmScene() {
+  const q = 'r' + (++rmSeq); rmQ = q;
   const ph = RM_PH(new Date().getHours()), own = id => rmOwn(id), t = today();
   const wc = (((S.wx || {}).d || {})[wxLoc(t)] || {}).current, wx = S.wx && S.wx.day === t && wc ? WMO(wc.weather_code)[0] : 'sun';
   const treat = rmB().filter(b => b.cat === 'ごちそう' && b.d === t).pop(), trips = rmB().filter(b => b.cat === 'おでかけ');
-  const wall = { am: '#f3e7d3', day: '#f6efe0', eve: '#eed3b6', night: own('lamp') ? '#8a6f5a' : '#5d607b', sleep: '#2c3046' }[ph];
-  const floor = { am: '#d9b98f', day: '#dcbd93', eve: '#c99f76', night: own('lamp') ? '#7a5a42' : '#4f4a5c', sleep: '#262838' }[ph];
-  const sky = { am: '#bfe3ff', day: wx === 'sun' ? '#8fd0ff' : '#b7c3cf', eve: '#f4a66a', night: '#1f2a4d', sleep: '#10162e' }[ph];
-  const dark = ph === 'night' || ph === 'sleep';
-  let s = `<svg class="rmsvg" viewBox="0 0 360 220" role="img" aria-label="おへや（${RM_PHN[ph]}）">
-  <rect width="360" height="150" fill="${wall}"/><rect y="150" width="360" height="70" fill="${floor}"/><rect y="148" width="360" height="4" fill="rgba(0,0,0,.08)"/>
-  <rect x="34" y="28" width="92" height="72" rx="6" fill="${sky}" stroke="#fff" stroke-width="5"/><line x1="80" y1="28" x2="80" y2="100" stroke="#fff" stroke-width="3"/>`;
-  if (wx === 'sun' || wx === 'partly') s += ph === 'am' || ph === 'day' ? `<circle cx="${ph === 'am' ? 55 : 105}" cy="48" r="9" fill="#ffd34d"/>` : ph === 'eve' ? '<circle cx="104" cy="82" r="11" fill="#ff8f4d"/>' : '<circle cx="104" cy="46" r="7" fill="#fff4c2"/><circle cx="60" cy="40" r="1.2" fill="#fff"/><circle cx="48" cy="60" r="1" fill="#fff"/>';
-  if (wx === 'cloud' || wx === 'partly' || wx === 'fog') s += '<ellipse cx="62" cy="56" rx="16" ry="7" fill="rgba(255,255,255,.85)"/><ellipse cx="98" cy="70" rx="13" ry="6" fill="rgba(255,255,255,.75)"/>';
-  if (wx === 'rain' || wx === 'thunder') s += Array.from({ length: 10 }, (_, i) => `<line x1="${42 + i * 8}" y1="${36 + (i % 3) * 18}" x2="${39 + i * 8}" y2="${46 + (i % 3) * 18}" stroke="#7fa7d6" stroke-width="2" stroke-linecap="round"/>`).join('');
-  if (wx === 'snow') s += Array.from({ length: 10 }, (_, i) => `<circle cx="${42 + i * 8}" cy="${38 + (i % 3) * 20}" r="2" fill="#fff"/>`).join('');
-  if (own('curtain')) s += '<path d="M24 22h22v84c-8-4-14-10-22-14z" fill="#e58f7e"/><path d="M136 22h-22v84c8-4 14-10 22-14z" fill="#e58f7e"/><rect x="22" y="18" width="116" height="5" rx="2" fill="#a0715a"/>';
-  if (own('clock')) s += `<circle cx="190" cy="42" r="13" fill="#fff" stroke="#6b5b4d" stroke-width="3"/><path d="M190 42V34M190 42l6 3" stroke="#333" stroke-width="2" stroke-linecap="round"/>`;
-  if (own('pic')) s += '<rect x="226" y="30" width="44" height="34" rx="3" fill="#fffaf0" stroke="#8a6a4a" stroke-width="4"/><path d="M230 60l12-14 9 9 6-6 9 11z" fill="#5fae7a"/><circle cx="259" cy="40" r="4" fill="#f5b942"/>';
-  trips.slice(-3).forEach((b, i) => { s += `<rect x="${286 + i * 18}" y="${34 + (i % 2) * 6}" width="22" height="16" rx="2" fill="${b.item === 'sea' ? '#7cc4e8' : '#e8a87c'}" stroke="#fff" stroke-width="2" transform="rotate(${i % 2 ? 6 : -5} ${297 + i * 18} 42)"/>`; });
-  if (own('shelf')) s += '<rect x="292" y="70" width="50" height="90" rx="3" fill="#a87b55"/><rect x="297" y="78" width="40" height="22" fill="#7d5a3c"/><rect x="297" y="106" width="40" height="22" fill="#7d5a3c"/><rect x="297" y="134" width="40" height="20" fill="#7d5a3c"/><rect x="300" y="82" width="6" height="18" fill="#d9534f"/><rect x="307" y="85" width="5" height="15" fill="#5b8def"/><rect x="313" y="80" width="7" height="20" fill="#f0ad4e"/><rect x="301" y="111" width="6" height="17" fill="#5fae7a"/><rect x="308" y="113" width="8" height="15" fill="#c27ba0"/>';
-  else s += '<rect x="300" y="132" width="38" height="26" fill="#c9a36f"/><path d="M300 132l19-8 19 8" fill="#d8b582"/><line x1="300" y1="140" x2="338" y2="140" stroke="#a8844f"/>';
-  if (own('lamp')) s += `<line x1="262" y1="96" x2="262" y2="168" stroke="#555" stroke-width="3"/><ellipse cx="262" cy="170" rx="10" ry="3" fill="#555"/><path d="M248 96h28l-6-20h-16z" fill="${dark ? '#ffe08a' : '#f3e1b5'}"/>${dark ? '<ellipse cx="262" cy="150" rx="46" ry="30" fill="rgba(255,220,130,.18)"/>' : ''}`;
-  else s += `<line x1="180" y1="0" x2="180" y2="18" stroke="#444" stroke-width="2"/><circle cx="180" cy="23" r="6" fill="${dark ? '#ffe7a0' : '#eee'}"/>`;
-  if (own('rug')) s += '<ellipse cx="170" cy="188" rx="80" ry="20" fill="#9cc5b0"/><ellipse cx="170" cy="188" rx="64" ry="14" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>';
-  if (own('plant')) s += '<path d="M20 150h22l-3 24h-16z" fill="#c76b4a"/><path d="M31 150c-12-8-14-22-4-30 2 10 4 16 4 30zM31 150c10-10 18-14 22-26-10 2-18 10-22 26zM31 150c-2-14 2-28 8-34 0 12-2 22-8 34z" fill="#4f9a63"/>';
-  const bx = 60, by = 176;
-  s += own('bed') ? `<rect x="${bx - 30}" y="${by - 26}" width="96" height="40" rx="8" fill="#8b6a4f"/><rect x="${bx - 26}" y="${by - 30}" width="88" height="26" rx="10" fill="#f6f1ea"/><rect x="${bx + 14}" y="${by - 30}" width="48" height="26" rx="10" fill="#8fb3e0"/><rect x="${bx - 24}" y="${by - 36}" width="26" height="12" rx="6" fill="#fff"/>`
-    : `<rect x="${bx - 30}" y="${by - 6}" width="88" height="12" rx="4" fill="#e9e3d8"/><rect x="${bx + 10}" y="${by - 8}" width="48" height="12" rx="4" fill="#b8c4d6"/>`;
-  if (own('table')) s += '<rect x="150" y="168" width="74" height="9" rx="3" fill="#a8774f"/><rect x="156" y="177" width="5" height="14" fill="#8a603e"/><rect x="213" y="177" width="5" height="14" fill="#8a603e"/>';
-  if (treat) s += `<g transform="translate(${own('table') ? 194 : 200} ${own('table') ? 160 : 186})">${treat.item === 'ramen' ? '<path d="M-10 0h20a10 8 0 01-20 0z" fill="#e5533d"/><path d="M-7 -1c3-6 6 2 9-4M0 -1c2-5 5 1 7-3" stroke="#f5e1a0" stroke-width="2" fill="none"/>' : treat.item === 'cake' ? '<path d="M-9 4h18v-9l-18 3z" fill="#fff3d6"/><path d="M-9 -2l18-3v3l-18 3z" fill="#f28fa5"/><circle cx="3" cy="-7" r="2.5" fill="#e5333d"/>' : '<path d="M-8 4h16l-3-10h-10z" fill="#f6d36b"/><path d="M-5 -6h10l-1-3h-8z" fill="#8a4b25"/>'}</g>`;
-  // 住人（まるい生きもの）。時間帯で場所と表情が変わる
-  const pos = { am: [112, 160], day: [own('table') ? 176 : 150, 172], eve: [92, 158], night: [own('table') ? 176 : 150, 172], sleep: [bx - 10, by - (own('bed') ? 26 : 10)] }[ph];
-  const [x, y] = pos;
-  if (ph === 'sleep') s += `<g><ellipse cx="${x}" cy="${y}" rx="16" ry="12" fill="#ffd9a8"/><path d="M${x - 8} ${y - 1}q3 2 6 0M${x + 2} ${y - 1}q3 2 6 0" stroke="#5a4636" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="${x + 18}" y="${y - 14}" class="rmz">z</text><text x="${x + 26}" y="${y - 24}" class="rmz">Z</text></g>`;
-  else s += `<g class="rmme"><ellipse cx="${x}" cy="${y + 16}" rx="16" ry="3.5" fill="rgba(0,0,0,.12)"/><circle cx="${x}" cy="${y}" r="17" fill="#ffd9a8"/><circle cx="${x - 13}" cy="${y - 13}" r="5" fill="#ffd9a8"/><circle cx="${x + 13}" cy="${y - 13}" r="5" fill="#ffd9a8"/>
-    <circle cx="${x - 6}" cy="${y - 2}" r="2.2" fill="#3d2f25"/><circle cx="${x + 6}" cy="${y - 2}" r="2.2" fill="#3d2f25"/><ellipse cx="${x - 10}" cy="${y + 4}" rx="3" ry="2" fill="#f7a8a0" opacity=".7"/><ellipse cx="${x + 10}" cy="${y + 4}" rx="3" ry="2" fill="#f7a8a0" opacity=".7"/><path d="M${x - 3} ${y + 4}q3 3 6 0" stroke="#3d2f25" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>`;
-  if (dark && !own('lamp')) s += `<rect width="360" height="220" fill="rgba(10,14,40,${ph === 'sleep' ? .35 : .2})"/>`;
-  s += '</svg>';
-  const nm = rmCfg().name, rain = wx === 'rain' || wx === 'thunder', snow = wx === 'snow';
-  const doing = ph === 'sleep' ? `${own('bed') ? 'ふかふかのベッドで' : 'うすい布団で'}すやすや寝ている`
+  const dark = ph === 'night' || ph === 'sleep', lamp = own('lamp'), gray = wx === 'cloud' || wx === 'fog' || wx === 'rain' || wx === 'thunder' || wx === 'snow';
+  const P = {
+    am: { w: ['#f1e9dc', '#e0d3c0'], sd: '#d3c5b0', ce: '#f5efe6', fl: ['#c08f61', '#8f633f'], sk: ['#9dd2ff', '#ffe0b5'] },
+    day: { w: ['#eef0f2', '#d9dee4'], sd: '#c9d0d8', ce: '#f6f7f9', fl: ['#bf8e62', '#8d613c'], sk: gray ? ['#a7b4c2', '#d6dde5'] : ['#5fb0f0', '#c4e6ff'] },
+    eve: { w: ['#f2d4b6', '#d6a480'], sd: '#c99472', ce: '#f4ddc6', fl: ['#a9714a', '#744a2e'], sk: ['#3e5a9c', '#ff9858'] },
+    night: { w: ['#353d58', '#272d44'], sd: '#21273b', ce: '#2b324b', fl: ['#4d382a', '#2f2118'], sk: ['#0b1330', '#253463'] },
+    sleep: { w: ['#2b3149', '#1f2438'], sd: '#1a1f31', ce: '#22283d', fl: ['#3c2c22', '#241912'], sk: ['#070c22', '#18224a'] },
+  }[ph];
+  const glowCol = lamp ? 'rgba(255,196,120,' : 'rgba(255,230,170,';
+  let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
+  <linearGradient id="rgW${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.w[0]}"/><stop offset="1" stop-color="${P.w[1]}"/></linearGradient>
+  <linearGradient id="rgF${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.fl[1]}"/><stop offset="1" stop-color="${P.fl[0]}"/></linearGradient>
+  <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
+  <linearGradient id="rgBeam${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ph === 'eve' ? '#ffb06a' : '#fff6dc'}" stop-opacity="${gray ? .12 : .34}"/><stop offset="1" stop-color="${ph === 'eve' ? '#ffb06a' : '#fff6dc'}" stop-opacity="0"/></linearGradient>
+  <radialGradient id="rgVig${q}" cx=".5" cy=".45" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${dark ? .45 : .22}"/></radialGradient>
+  <radialGradient id="rgGlow${q}"><stop offset="0" stop-color="${glowCol}.55)"/><stop offset=".45" stop-color="${glowCol}.2)"/><stop offset="1" stop-color="${glowCol}0)"/></radialGradient>
+  </defs>
+  <rect width="360" height="230" fill="url(#rgW${q})"/>
+  <path d="M0 0h360l-46 16H46z" fill="${P.ce}"/><path d="M0 0l46 16v132L0 230z" fill="${P.sd}"/><path d="M360 0l-46 16v132l46 82z" fill="${P.sd}" opacity=".85"/>
+  <path d="M46 148h268l46 82H0z" fill="url(#rgF${q})"/>
+  ${Array.from({ length: 9 }, (_, i) => `<path d="M${46 + (i + 1) * 26.8} 148L${(i + 1) * 36} 230" stroke="rgba(0,0,0,.14)" stroke-width="1"/>`).join('')}
+  <path d="M38 162h284M26 183h308M12 207h336" stroke="rgba(0,0,0,.07)"/>
+  <path d="M46 141h268v7H46z" fill="rgba(0,0,0,.12)"/><path d="M0 222l46 -81v7L0 230z" fill="rgba(0,0,0,.1)"/>
+  <rect x="70" y="32" width="84" height="78" rx="2" fill="url(#rgS${q})"/>`;
+  // 窓の外：遠くのビル
+  s += `<path d="M70 110v-16h8v-8h10v12h7v-18h12v22h6v-10h9v14h8v-20h11v24h13v14z" fill="${dark ? '#0b1022' : ph === 'eve' ? '#6a4a5e' : '#8fa3b8'}" opacity="${dark ? 1 : .75}"/>`;
+  if (dark) s += [[80, 92], [92, 100], [110, 86], [111, 96], [124, 98], [140, 90], [142, 100], [148, 96]].map(([x, y]) => `<rect x="${x}" y="${y}" width="2" height="2" fill="#ffd77a" opacity=".9"/>`).join('');
+  if (!gray) s += ph === 'am' ? '<circle cx="92" cy="54" r="10" fill="#fff2b8"/><circle cx="92" cy="54" r="16" fill="#fff2b8" opacity=".3"/>' : ph === 'day' ? '<circle cx="138" cy="46" r="9" fill="#fff8d6"/><circle cx="138" cy="46" r="16" fill="#fff8d6" opacity=".35"/>' : ph === 'eve' ? '<circle cx="120" cy="88" r="12" fill="#ffb26b"/><circle cx="120" cy="88" r="20" fill="#ffb26b" opacity=".3"/>' : '<circle cx="134" cy="48" r="7" fill="#f4f1dc"/><circle cx="131" cy="46" r="6.4" fill="' + P.sk[0] + '"/><circle cx="84" cy="44" r=".9" fill="#fff"/><circle cx="100" cy="58" r=".7" fill="#fff"/><circle cx="118" cy="40" r=".8" fill="#fff"/>';
+  if (gray || wx === 'partly') s += `<ellipse cx="94" cy="56" rx="18" ry="6" fill="#fff" opacity="${dark ? .15 : .8}"/><ellipse cx="128" cy="68" rx="14" ry="5" fill="#fff" opacity="${dark ? .12 : .7}"/>`;
+  if (wx === 'rain' || wx === 'thunder') s += Array.from({ length: 14 }, (_, i) => `<line x1="${74 + i * 6}" y1="${36 + (i % 4) * 16}" x2="${71 + i * 6}" y2="${46 + (i % 4) * 16}" stroke="#bcd3ee" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>`).join('');
+  if (wx === 'snow') s += Array.from({ length: 14 }, (_, i) => `<circle cx="${74 + i * 6}" cy="${38 + (i % 4) * 18}" r="1.6" fill="#fff"/>`).join('');
+  s += '<rect x="70" y="32" width="84" height="78" rx="2" fill="none" stroke="#262a33" stroke-width="4"/><path d="M112 32v78M70 71h84" stroke="#262a33" stroke-width="2.4"/><path d="M64 110h96v4H64z" fill="#3a3f4a"/>';
+  if (!dark) s += '<path d="M72 114h80l70 104H96z" fill="url(#rgBeam${q})"/>';
+  if (own('curtain')) s += '<path d="M56 24h22c-2 30 2 62 6 92H56z" fill="#2f5d50"/><path d="M168 24h-22c2 30 -2 62 -6 92h28z" fill="#2f5d50"/><path d="M60 24c2 30 1 60 4 92M164 24c-2 30 -1 60 -4 92" stroke="rgba(0,0,0,.18)" stroke-width="2" fill="none"/><rect x="52" y="20" width="120" height="4" rx="2" fill="#20242c"/>';
+  if (own('clock')) s += '<circle cx="196" cy="46" r="12" fill="#f7f7f5" stroke="#20242c" stroke-width="2.6"/><path d="M196 46v-7M196 46l5 3" stroke="#20242c" stroke-width="1.8" stroke-linecap="round"/><circle cx="196" cy="46" r="1.4" fill="#d9534f"/>';
+  if (own('pic')) s += '<rect x="224" y="30" width="48" height="36" fill="#20242c"/><rect x="228" y="34" width="40" height="28" fill="#f2efe8"/><path d="M228 62l12 -15 8 8 6 -6 14 13z" fill="#2f6b57"/><circle cx="258" cy="42" r="4" fill="#e8963a"/><path d="M226 68h44" stroke="rgba(0,0,0,.12)" stroke-width="3"/>';
+  trips.slice(-3).forEach((b, i) => { s += `<g transform="rotate(${i % 2 ? 7 : -6} ${292 + i * 7} ${40 + i * 9})"><rect x="${282 + i * 7}" y="${32 + i * 9}" width="22" height="15" fill="#fff"/><rect x="${284 + i * 7}" y="${34 + i * 9}" width="18" height="11" fill="${b.item === 'sea' ? '#4fa6d6' : '#d9845a'}"/></g>`; });
+  if (own('shelf')) s += '<path d="M260 66h46v82h-46z" fill="#3a2f2a"/><path d="M264 70h38v22h-38zM264 96h38v22h-38zM264 122h38v22h-38z" fill="#231c18"/><path d="M267 74h5v18h-5zM273 77h4v15h-4zM278 72h6v20h-6z" fill="#c9553f"/><path d="M286 79h5v13h-5z" fill="#d9b25b"/><path d="M267 101h6v17h-6zM274 103h5v15h-5z" fill="#4d7fbf"/><path d="M282 108h14v10h-14z" fill="#8bb06a"/><path d="M268 130h12v14h-12z" fill="#d9d2c4"/><path d="M262 148h44l4 6h-52z" fill="rgba(0,0,0,.2)"/>';
+  else s += '<path d="M268 128l18 -6 18 6v20h-36z" fill="#c69c64"/><path d="M268 128l18 6 18 -6M286 134v14" stroke="#a37c48" fill="none"/><path d="M266 148h40l4 5h-46z" fill="rgba(0,0,0,.18)"/>';
+  const Z = [];
+  if (own('plant')) Z.push([155, '<path d="M54 138h20l-3 16h-14z" fill="#3a3f4a"/><path d="M64 138c-14 -6 -18 -20 -10 -30c3 10 6 18 10 30zM64 138c10 -10 22 -12 26 -26c-10 2 -18 10 -26 26zM64 138c-2 -16 0 -30 7 -38c2 12 0 26 -7 38z" fill="#3f8a5a"/><path d="M64 138c-6 -10 -16 -14 -22 -12c6 4 12 8 22 12z" fill="#2f6b47"/><ellipse cx="64" cy="155" rx="13" ry="3" fill="rgba(0,0,0,.2)"/>']);
+  if (own('rug')) s += '<ellipse cx="186" cy="190" rx="86" ry="20" fill="#2e4a44"/><ellipse cx="186" cy="190" rx="74" ry="15" fill="none" stroke="#c5d800" stroke-opacity=".55" stroke-width="1.4"/><ellipse cx="186" cy="190" rx="60" ry="11" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1"/>';
+  Z.push([own('bed') ? 213 : 211, own('bed') ? '<ellipse cx="74" cy="214" rx="64" ry="7" fill="rgba(0,0,0,.25)"/><path d="M14 186l114 0 10 22H4z" fill="#3a2f2a"/><path d="M16 178l110 0 8 16H8z" fill="#ecebe6"/><path d="M60 178h66l8 16H56z" fill="#3c5f8f"/><path d="M18 174h30l2 8H14z" fill="#fff"/><path d="M4 208h134v5H4z" fill="#2a221e"/>'
+    : '<ellipse cx="66" cy="212" rx="56" ry="5" fill="rgba(0,0,0,.2)"/><path d="M22 196h92l8 12H12z" fill="#e8e4dc"/><path d="M60 194h56l8 12H58z" fill="#7d8ea6"/><path d="M12 208h110v3H12z" fill="#c9c3b8"/>']);
+  if (own('table')) Z.push([193, '<ellipse cx="190" cy="192" rx="44" ry="6" fill="rgba(0,0,0,.22)"/><path d="M152 172h78l8 9h-94z" fill="#6b4a33"/><path d="M144 181h94v4h-94z" fill="#4a3324"/><path d="M150 185h5v8h-5zM227 185h5v8h-5z" fill="#3a281c"/>']);
+  if (lamp) Z.push([202, `<ellipse cx="318" cy="202" rx="14" ry="3.4" fill="rgba(0,0,0,.3)"/><path d="M318 200V112" stroke="#20242c" stroke-width="2.6"/><path d="M318 112c-14 0 -18 -6 -18 -10h36c0 4 -4 10 -18 10z" fill="#20242c"/><ellipse cx="318" cy="200" rx="11" ry="2.6" fill="#20242c"/>${dark ? '<ellipse cx="318" cy="108" rx="14" ry="3" fill="#ffe2a8"/>' : ''}`]);
+  else s += `<path d="M180 0v20" stroke="#20242c" stroke-width="1.4"/><path d="M175 20h10v4h-10z" fill="#20242c"/><circle cx="180" cy="29" r="5.4" fill="${dark ? '#ffe9b0' : '#f2f2ee'}"/>`;
+  // 住人の位置と姿勢
+  const tbl = own('table');
+  const two = own('tiger'), bedY = own('bed') ? 188 : 202, bedX = own('bed') ? 82 : 76;
+  // 1匹目＝ドラゴン（成長する）、2匹目＝ホワイトタイガー（迎えたら）
+  const ds = rmDStage(), ts = two ? rmTStage() : null, dk = [.5, .42, .44, .46][ds.i];
+  const A = !ds.i ? ['egg', tbl ? 120 : 186, tbl ? 206 : 204] : ph === 'sleep' ? ['sleep', bedX + 4, bedY + 2] : ph === 'am' ? ['stretch', 236, 214] : ph === 'eve' ? ['sit', 126, 170]
+    : ['sit', tbl ? 196 : 188, tbl ? 202 : 196, { book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
+  const B = ph === 'sleep' ? ['sleep', 192, 214] : ph === 'am' ? ['sit', 120, 174] : ph === 'eve' ? ['sit', 170, 176] : ph === 'day' ? ['sleep', 124, 218] : ['lie', 142, 200];
+  const cub = rmRes('d', ds, A[0], A[1], A[2], dk, A[0] === 'sleep' ? 'rmzz' : A[0] === 'egg' ? '' : 'rmme', A[3] || {});
+  if (ts) Z.push([B[2] + .4, rmRes('t', ts, B[0], B[1], B[2], [.4, .43, .46][ts.i], B[0] === 'sleep' ? 'rmzz' : 'rmme')]);
+  if (treat) Z.push([tbl ? 194 : 199, `<g transform="translate(${tbl ? 214 : 222} ${tbl ? 170 : 196})">${treat.item === 'ramen' ? '<ellipse cx="0" cy="2" rx="11" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-10 -4h20a10 8 0 01-20 0z" fill="#20242c"/><path d="M-9 -4h18" stroke="#c5d800" stroke-width="1.2"/><path d="M-6 -5c3 -6 6 2 9 -4M1 -5c2 -5 5 1 7 -3" stroke="#f5e1a0" stroke-width="1.6" fill="none"/>' : treat.item === 'cake' ? '<ellipse cx="0" cy="3" rx="10" ry="2.4" fill="rgba(0,0,0,.2)"/><path d="M-8 3h16v-9l-16 3z" fill="#fff3d6"/><path d="M-8 -3l16 -3v3l-16 3z" fill="#e2778e"/><circle cx="3" cy="-8" r="2.4" fill="#d83a45"/>' : '<ellipse cx="0" cy="3" rx="9" ry="2.2" fill="rgba(0,0,0,.2)"/><path d="M-7 3h14l-3 -10h-8z" fill="#f2cf63"/><path d="M-4 -7h8l-1 -3h-6z" fill="#7a3f1e"/>'}</g>`]);
+  const cy0 = +(/translate\([\d.]+ ([\d.]+)\)/.exec(cub) || [0, 0])[1];
+  Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' ? cub + `<text x="${own('bed') ? 54 : 48}" y="${own('bed') ? 168 : 182}" class="rmz">z</text><text x="${own('bed') ? 46 : 40}" y="${own('bed') ? 158 : 172}" class="rmz" style="font-size:16px">Z</text>` : cub]);
+  Z.sort((a, b) => a[0] - b[0]).forEach(z => { s += z[1]; });
+  if (dark) s += `<rect width="360" height="230" fill="rgba(6,10,28,${ph === 'sleep' ? (lamp ? .32 : .45) : (lamp ? .1 : .3)})"/>`;
+  if (dark) s += lamp ? `<ellipse cx="318" cy="130" rx="120" ry="95" fill="url(#rgGlow${q})"/><ellipse cx="300" cy="200" rx="90" ry="24" fill="url(#rgGlow${q})" opacity=".7"/>` : `<ellipse cx="180" cy="40" rx="${ph === 'sleep' ? 40 : 110}" ry="${ph === 'sleep' ? 30 : 80}" fill="url(#rgGlow${q})" opacity="${ph === 'sleep' ? .3 : .8}"/>`;
+  if (false) { const m = /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.-]+)/.exec(cub); if (m) { const [cx, cy, sc] = [+m[1], +m[2], Math.abs(+m[3])]; const ey = cy + (-47.6) * sc; s += `<circle cx="${cx - 6.5 * sc}" cy="${ey}" r="1.4" fill="#ffe27a" opacity=".55"/><circle cx="${cx + 6.5 * sc}" cy="${ey}" r="1.4" fill="#ffe27a" opacity=".55"/>`; } }
+  s += '<rect width="360" height="230" fill="url(#rgVig${q})"/></svg>';
+  const c0 = rmCfg(), nm = c0.name, nm2 = c0.name2, rain = wx === 'rain' || wx === 'thunder', snow = wx === 'snow';
+  const doing = !ds.i ? (ds.pr > .45 ? 'たまごの中。ときどきコトコト動いている' : 'たまごの中で眠っている') : ph === 'sleep' ? `${own('bed') ? 'ふかふかのベッドで' : 'うすい布団で'}翼にくるまって寝ている`
     : treat && (ph === 'night' || ph === 'day') ? `${treat.name}を食べてごきげん`
-    : ph === 'am' ? (rain ? '雨の音を聞きながら、のびをしている' : '窓をあけて、のびをしている')
-    : ph === 'day' ? (rain ? '雨なので、部屋でごろごろしている' : snow ? '雪をながめている' : own('table') ? 'テーブルでおひるごはん' : 'ひなたでのんびりしている')
-    : ph === 'eve' ? (rain ? '雨がやむのを待っている' : '夕日をながめている')
-    : own('shelf') ? '本棚の本を読んでいる' : own('lamp') ? 'ランプの下でゆっくりしている' : '暗い部屋でぼんやりしている';
-  return { svg: s, ph, doing: `${esc(nm)}は${doing}` };
+    : ph === 'am' ? (rain ? '雨の音を聞きながら、のびをしている' : '朝日の中で、翼を広げてのびをしている')
+    : ph === 'day' ? (rain ? '雨なので、部屋でごろごろしている' : snow ? '雪をじっと見ている' : tbl ? 'テーブルのそばでくつろいでいる' : 'ひなたでうろこをあたためている')
+    : ph === 'eve' ? (rain ? '雨がやむのを待っている' : '窓の前で夕日をながめている')
+    : own('shelf') ? '本棚の本をながめている' : lamp ? 'ランプの明かりでくつろいでいる' : '暗い部屋で目を光らせている';
+  const doing2 = !two ? '' : ph === 'sleep' ? 'となりで丸くなって寝ている' : ph === 'am' ? '窓の外をじっと見ている' : ph === 'day' ? 'ひなたで昼寝している' : ph === 'eve' ? 'となりで夕日を見ている' : 'そばでくつろいでいる';
+  return { svg: s, ph, doing: `${esc(nm)}は${doing}${two ? `。${esc(nm2)}は${doing2}` : ''}` };
 }
 VIEWS.room = () => {
   loadWx(); loadGym(); rmLoadDiary();
   const { got, bought } = rmTick();
-  if (got.length || bought) S.then = () => toast(bought ? `${rmCfg().name}が「${bought.name}」を買いました` : `${got.map(a => a.name).join('・')} で +${got.reduce((s, a) => s + a.pts, 0)}pt`);
-  const c = rmCfg(), t = today(), bal = rmBal(), sc = rmScene(), g = rmGoal();
+  if (got.length || bought) S.then = () => toast(bought ? (bought.id === 'tiger' ? `${rmCfg().name2}（トラの赤ちゃん）がやってきました` : `${rmCfg().name}が「${bought.name}」を買いました`) : `${got.map(a => a.name).join('・')} で +${got.reduce((s, a) => s + a.pts, 0)}pt`);
+  const c = rmCfg(), t = today(), bal = rmBal(), sc = rmScene(), g = rmGoal(), who = rmWho();
+  // 成長：段階が上がったら知らせる（前回見た段階は端末ごとに覚える）
+  const ds = rmDStage(), ts = rmTStage();
+  let seen = null; try { seen = JSON.parse(localStorage.getItem('hm_rmstg') || 'null'); } catch (e) { }
+  const up = seen && ds.i > seen.d ? (ds.i === 1 ? `${c.name}がたまごから生まれました！` : `${c.name}が「${ds.n}」に成長しました`) : seen && ts && ts.i > (seen.t || 0) ? `${c.name2}が「${ts.n}」に成長しました` : '';
+  localStorage.setItem('hm_rmstg', JSON.stringify({ d: ds.i, t: ts ? ts.i : 0 }));
+  if (up) S.then = () => toast(up);
+  const pose = (w, st) => sc.ph === 'sleep' ? 'sleep' : w === 'd' && !st.i ? 'egg' : w === 'd' && sc.ph === 'am' ? 'stretch' : 'sit';
+  const pet = (w, st, nm, list) => { const ps = pose(w, st), k = w === 'd' ? [1.25, 1.15, 1.02, .9][st.i] : [1.1, 1, .9][st.i];
+    return `<div class="rmpet"><svg viewBox="-80 -152 160 162" role="img" aria-label="${esc(nm)}（${st.n}）">${rmRes(w, st, ps, 0, 2, k, ps === 'sleep' ? 'rmzz' : ps === 'egg' ? '' : 'rmme', { ik: 1 })}</svg>
+    <div class="rmpn"><b>${esc(nm)}</b><span class="rmtag">${st.n}</span></div>
+    <div class="rmdots">${list.map((x, i) => `<i class="${i <= st.i ? 'on' : ''}" title="${x.n}"></i>`).join('')}</div>
+    ${st.nx ? `<div class="rmbar"><i style="width:${Math.round(st.pr * 100)}%"></i></div><span class="muted rmnx">${st.i || w === 't' ? `「${st.nx.n}」まで` : '生まれるまで'} あと <b class="num">${st.need}</b>pt</span>` : '<span class="muted rmnx">いちばん大きくなりました</span>'}</div>`; };
+  const pets = `<div class="card"><div class="pad"><h3 class="rmh">育てる</h3><p class="muted rmnote">これまでに貯めたポイントの合計で育ちます（買い物で使っても減りません）。</p>
+    <div class="rmpets">${pet('d', ds, c.name, RM_DST)}${ts ? pet('t', ts, c.name2, RM_TST) : ''}</div></div></div>`;
   const doneX = id => get('health', `rm:x:${t}:${id}`);
   const todayPts = rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0);
   const row = (id, name, pts, auto) => { const d = doneX(id); return `<button class="rmt ${d ? 'on' : ''}" ${auto ? 'disabled' : `data-act="rmDo" data-id="${esc(id)}"`}><span class="rmck">${d ? IC.check : ''}</span><span class="rmtn">${esc(name)}${auto ? '<small>記録から自動</small>' : ''}</span><b class="num">+${pts}</b></button>`; };
   const hist = [...rmX().map(r => ({ ...r, s: 1 })), ...rmB().map(r => ({ ...r, s: -1 }))].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
-  const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const own = i.cat === '家具' && rmOwn(i.id), td = i.cat !== '家具' && get('health', `rm:b:${i.id}:${t}`);
-    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own ? '<span class="rmtag">おへやにある</span>' : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
+  const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const once = i.cat === '家具' || i.cat === 'なかま', own = once && rmOwn(i.id), td = !once && get('health', `rm:b:${i.id}:${t}`);
+    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own ? `<span class="rmtag">${i.cat === 'なかま' ? 'いっしょに暮らしている' : 'おへやにある'}</span>` : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
   return `<section>${hd('おへや', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
   <div class="card rmcard"><div class="rmscene">${sc.svg}</div>
     <div class="pad"><div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
-    <div class="rmbal"><div><span class="muted">${esc(c.name)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
+    <div class="rmbal"><div><span class="muted">${esc(who)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
     ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>
-  <div class="card"><div class="pad"><h3 class="rmh">今日のタスク</h3><p class="muted rmnote">できたらタップ。ポイントは${esc(c.name)}のものになります。</p>
+  ${pets}
+  <div class="card"><div class="pad"><h3 class="rmh">今日のタスク</h3><p class="muted rmnote">できたらタップ。ポイントは${esc(who)}のものになります。</p>
     <div class="rmtl">${c.tasks.map(x => row(x.id, x.name, x.pts)).join('')}</div>
     <h3 class="rmh" style="margin-top:14px">記録から自動で付くもの</h3><div class="rmtl">${RM_AUTO.map(a => row(a.id, a.name, a.pts, 1)).join('')}</div>
     ${pass ? '' : '<p class="muted rmnote">ふりかえりと筋トレは、ログインすると拾えます。</p>'}</div></div>
-  <div class="card"><div class="pad"><h3 class="rmh">${esc(c.name)}のお買い物</h3>
-    <label class="ck2"><input type="checkbox" data-act="rmAutoT" ${c.auto ? 'checked' : ''}> おまかせ（${esc(c.name)}が自分で家具→おでかけの順に買う）</label>
-    <div class="rmsh">家具</div>${shop('家具')}<div class="rmsh">ごちそう（その日だけ部屋に出ます）</div>${shop('ごちそう')}<div class="rmsh">おでかけ（はがきが壁に飾られます）</div>${shop('おでかけ')}</div></div>
+  <div class="card"><div class="pad"><h3 class="rmh">${esc(who)}のお買い物</h3>
+    <label class="ck2"><input type="checkbox" data-act="rmAutoT" ${c.auto ? 'checked' : ''}> おまかせ（${esc(c.name)}が自分で家具・なかま→おでかけの順に買う）</label>
+    <div class="rmsh">なかま</div>${shop('なかま')}<div class="rmsh">家具</div>${shop('家具')}<div class="rmsh">ごちそう（その日だけ部屋に出ます）</div>${shop('ごちそう')}<div class="rmsh">おでかけ（はがきが壁に飾られます）</div>${shop('おでかけ')}</div></div>
   ${hist.length ? `<div class="card"><div class="pad"><h3 class="rmh">ポイントの記録</h3>${hist.map(r => `<div class="rmhr"><span>${md(r.d)} ${esc(r.name)}${r.s < 0 && r.auto ? '<small class="muted">（おまかせ）</small>' : ''}</span><b class="num ${r.s < 0 ? 'neg' : ''}">${r.s > 0 ? '+' : '−'}${r.p}</b></div>`).join('')}</div></div>` : ''}
   </section>`;
 };
 function rmEditSheet() {
   const c = rmCfg();
   openSheet(`<h2>おへやの設定<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
-  <div class="card" style="margin:0 0 12px"><div class="pad"><label class="f"><span>住人の名前</span><input id="rmName" value="${esc(c.name)}" maxlength="12"></label></div></div>
+  <div class="card" style="margin:0 0 12px"><div class="pad"><div class="f2"><label class="f"><span>ドラゴンの名前</span><input id="rmName" value="${esc(c.name)}" maxlength="12"></label><label class="f"><span>トラの名前${rmOwn('tiger') ? '' : '（まだ来ていない）'}</span><input id="rmName2" value="${esc(c.name2)}" maxlength="12"></label></div></div></div>
   <div class="card" style="margin:0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">自分のタスク</div>
     <div id="rmRows">${c.tasks.map(x => `<div class="rmer" data-id="${esc(x.id)}"><input class="rmen" value="${esc(x.name)}" maxlength="30" aria-label="タスク名"><input class="rmep" type="number" min="1" max="500" inputmode="numeric" value="${x.pts}" aria-label="ポイント"><span class="muted">pt</span><button class="icb" data-act="rmRowDel" aria-label="削除">${IC.trash}</button></div>`).join('')}</div>
     <button class="btn" data-act="rmRowAdd" style="margin-top:6px">${IC.plus}タスクを追加</button>
@@ -2670,14 +2921,14 @@ Object.assign(ACT, {
     if (ex) { if (rmBal() - ex.p < 0) return toast('もう使ったポイントなので取り消せません'); del('health', k); render(); return; }
     put('health', { id: k, t: 'rmx', d: t, tid: id, name: x.name, p: x.pts, at: Date.now() }); render();
   },
-  rmBuy: el => { const it = RM_SHOP.find(i => i.id === el.dataset.id); if (it && rmBuy(it)) { toast(`「${it.name}」を買いました`); render(); } else toast('ポイントが足りません'); },
+  rmBuy: el => { const it = RM_SHOP.find(i => i.id === el.dataset.id); if (it && rmBuy(it)) { toast(it.id === 'tiger' ? `${rmCfg().name2}（トラの赤ちゃん）がやってきました` : `「${it.name}」を買いました`); render(); } else toast('ポイントが足りません'); },
   rmAutoT: el => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', auto: el.checked }); render(); },
   rmEdit: () => rmEditSheet(),
   rmRowDel: el => el.closest('.rmer').remove(),
   rmRowAdd: () => { $('#rmRows').insertAdjacentHTML('beforeend', `<div class="rmer" data-id="${uid('t')}"><input class="rmen" value="" maxlength="30" placeholder="例 ストレッチ" aria-label="タスク名"><input class="rmep" type="number" min="1" max="500" inputmode="numeric" value="10" aria-label="ポイント"><span class="muted">pt</span><button class="icb" data-act="rmRowDel" aria-label="削除">${IC.trash}</button></div>`); },
   rmSave: () => {
     const tasks = $$('#rmRows .rmer').map(r => ({ id: r.dataset.id, name: r.querySelector('.rmen').value.trim().slice(0, 30), pts: Math.max(1, Math.min(500, Math.round(+r.querySelector('.rmep').value) || 10)) })).filter(x => x.name).slice(0, 20);
-    put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', name: ($('#rmName').value.trim() || 'ころ').slice(0, 12), tasks });
+    put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', name: ($('#rmName').value.trim() || 'リュウ').slice(0, 12), name2: ($('#rmName2').value.trim() || 'タイガ').slice(0, 12), tasks });
     closeSheet(); render(); toast('保存しました');
   },
 });
