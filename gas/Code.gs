@@ -276,49 +276,43 @@ function testTraininfo() { Logger.log(PropertiesService.getScriptProperties().ge
 
 /* ===== ふりかえり日記（スケジュールアプリの日記欄） =====
  * - 自分で書いた分: HomeApp フォルダの diary.json（id = 日付 yyyy-MM-dd → {d, text, u}）
- * - Claude（Claude Duet）が毎晩書く分: マイドライブの「ふりかえり日記_Claude.json」（Claude が作って更新する。こちらは読むだけ）
- *   形式: {"v":1,"days":{"2026-12-15":{"summary":"…","did":["…"],"withClaude":["…"],"next":["…"],"at":"…"}}}
+ * - Claude（Claude Duet）が毎晩書く分: ドライブの「ふりかえり日記_Claude_2026-12-15.json」のような1日1ファイル（Claude が作る。こちらは読むだけ）
+ *   中身: {"date":"2026-12-15","summary":"…","did":["…"],"withClaude":["…"],"next":["…"]}
+ *   同じ日のファイルが複数あれば、いちばん新しく更新されたものを使う
  */
-const DIARY_CLAUDE_NAME = 'ふりかえり日記_Claude.json';
+const DIARY_CLAUDE_PREFIX = 'ふりかえり日記_Claude_';
 function ymd_(v, fb) {
   const m = String(v || '').trim().replace(/\//g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : fb;
 }
-function diaryClaudeFile_() {
-  const p = PropertiesService.getScriptProperties();
-  const id = p.getProperty('DIARY_CLAUDE_ID');
-  if (id) {
-    try { const f = DriveApp.getFileById(id); if (!f.isTrashed() && f.getName() === DIARY_CLAUDE_NAME) return f; } catch (e) { }
-  }
-  let best = null;
-  const it = DriveApp.getFilesByName(DIARY_CLAUDE_NAME);
+function diaryClaude_(from, to) {
+  const pick = {};
+  const it = DriveApp.searchFiles("title contains '" + DIARY_CLAUDE_PREFIX + "' and trashed = false");
   while (it.hasNext()) {
-    const f = it.next();
-    if (f.isTrashed()) continue;
-    if (!best || f.getLastUpdated() > best.getLastUpdated()) best = f;
+    const f = it.next(), name = f.getName();
+    if (name.indexOf(DIARY_CLAUDE_PREFIX) !== 0) continue;
+    const d = ymd_(name.slice(DIARY_CLAUDE_PREFIX.length), '');
+    if (!d || d < from || d > to) continue;
+    if (!pick[d] || f.getLastUpdated() > pick[d].getLastUpdated()) pick[d] = f;
   }
-  if (best) p.setProperty('DIARY_CLAUDE_ID', best.getId());
-  return best;
+  const days = {}, bad = [];
+  Object.keys(pick).forEach(d => {
+    try {
+      const o = JSON.parse(pick[d].getBlob().getDataAsString('UTF-8').replace(/^\uFEFF/, '')) || {};
+      days[d] = { summary: o.summary || '', did: o.did || [], withClaude: o.withClaude || [], next: o.next || [] };
+    } catch (e) { bad.push(d); }
+  });
+  return { days, error: bad.length ? bad.join('・') + ' のClaudeの日記を読めませんでした' : '' };
 }
-function diaryClaude_() {
-  const f = diaryClaudeFile_();
-  if (!f) return { found: false, days: {} };
-  try {
-    const o = JSON.parse(f.getBlob().getDataAsString('UTF-8').replace(/^\uFEFF/, '')) || {};
-    return { found: true, days: o.days || {}, at: f.getLastUpdated().getTime() };
-  } catch (e) {
-    return { found: true, days: {}, error: 'Claudeの日記ファイルを読めませんでした' };
-  }
-}
-/** from〜to（yyyy-MM-dd）の日記。{days:{日付:{claude, mine}}, claudeFile, claudeError} */
+/** from〜to（yyyy-MM-dd）の日記。{days:{日付:{claude, mine}}, claudeError} */
 function diary_(req) {
   const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
   const from = ymd_(req.from, today), to = ymd_(req.to, from);
-  const mine = read_('diary'), cl = diaryClaude_(), days = {};
+  const mine = read_('diary'), cl = diaryClaude_(from, to), days = {};
   const inR = d => d >= from && d <= to;
   Object.keys(cl.days).forEach(d => { if (inR(d)) (days[d] = days[d] || {}).claude = cl.days[d]; });
   Object.keys(mine).forEach(d => { const r = mine[d]; if (inR(d) && r && !r.del && r.text) (days[d] = days[d] || {}).mine = r; });
-  return { from, to, days, claudeFile: cl.found, claudeError: cl.error || '' };
+  return { from, to, days, claudeError: cl.error };
 }
 /** 自分の一言を保存（空なら消す） */
 function diaryPut_(req) {
