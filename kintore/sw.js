@@ -1,6 +1,6 @@
 /* 筋トレ: いつもネットから最新を取りに行き、オフラインのときだけ保存しておいたファイルを使う。
    ホームと同じサイトなので、消すキャッシュは自分の名前（kintore-）のものだけ。 */
-const C = 'kintore-v2';
+const C = 'kintore-v3';
 const FILES = ['./', 'index.html', 'guide.js', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest'];
 const fresh = url => { const u = new URL(url, location.href); u.searchParams.set('_sw', Date.now()); return fetch(u.href, { cache: 'no-store', credentials: 'same-origin' }); };
 self.addEventListener('install', e => {

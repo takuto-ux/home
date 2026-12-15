@@ -260,6 +260,12 @@ svg.body text{font-size:11px;fill:var(--sub);stroke:none}
 .gd .box.ok{border-left:4px solid var(--g2)}
 .gd .box.sf{border-left:4px solid var(--warn)}
 .gd ul{padding-left:18px}
+.gd .lks{display:flex;flex-direction:column;gap:6px}
+.gd .lk1{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:12px;background:var(--card);color:var(--tx);text-decoration:none;font-size:13px;line-height:1.45}
+.gd .lk1 b{flex:none;font-size:11px;padding:2px 7px;border-radius:7px;background:var(--acc);color:var(--card)}
+.gd .lk1 b.yt{background:#e0362c;color:#fff}
+.gd .lk1 span{flex:1;min-width:0}
+.gd .lk1 svg{flex:none;width:16px;height:16px;opacity:.6}
 .mus{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
 .mus span{font-size:12px;padding:2px 9px;border-radius:9px;background:var(--soft);color:var(--acc)}
 .mc .mt{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 6px}
@@ -316,10 +322,10 @@ svg.body text{font-size:11px;fill:var(--sub);stroke:none}
 <div id="guide" class="hidden"></div>
 <div id="toast"></div>
 <div id="intro" class="hidden"></div>
-<script src="guide.js?v=k20261215b"></script>
+<script src="guide.js?v=k20261215c"></script>
 <script>
 'use strict';
-const APP_VER = 'k20261215b';   // version.txt と同じ値にする
+const APP_VER = 'k20261215c';   // version.txt と同じ値にする
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec'; // ホームと同じ Apps Script
 const KEY = 'gym';
 const $ = (s, r = document) => r.querySelector(s);
@@ -347,6 +353,7 @@ const IC = {
   menu: '<svg viewBox="0 0 24 24"><path d="M6.5 6.5h11v11h-11z" opacity="0"/><path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/></svg>',
   play: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
@@ -803,6 +810,7 @@ function exGuide(id) {
   openSheet(`<h2>${esc(e.name)}<button class="icb" data-act="closeSheet">${IC.x}</button></h2>
   <div class="gd">${g ? `${bodyMap(g.m)}<div class="mus">${g.m.map(k => `<span>${MUSCLE[k]}</span>`).join('')}</div>
     <h3>やり方</h3><ol>${g.how.map(x => `<li><span>${esc(x)}</span></li>`).join('')}</ol>
+    ${LINKS[id] ? `<h3>動画と解説ページ</h3><div class="lks">${LINKS[id].map(([k, u, t]) => `<a class="lk1" href="${esc(u)}" target="_blank" rel="noopener"><b class="${k}">${k === 'yt' ? '動画' : 'ページ'}</b><span>${esc(t)}</span>${IC.ext}</a>`).join('')}</div>` : ''}
     <div class="box ok"><b>コツ</b>${esc(g.pt)}</div>
     <div class="box ng"><b>よくある間違い</b><ul>${g.ng.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
     <div class="box"><b>はじめの目安</b>${esc(g.start)}</div>

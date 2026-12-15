@@ -104,3 +104,33 @@ const INTRO = [
   ['4. 伸びを見る', '「BIG3・グラフ」で重さの伸びが見られます。全セットで回数ができたら、次は少し重くしましょう。'],
   ['安全のために', 'はじめは軽い重さでフォームを覚えましょう。痛みや体調の不安があるときは休み、気になる痛みは専門家に相談してください。'],
 ];
+
+// 種目ごとの動画（YouTube）と解説ページ。2026-12-15 に動画のタイトルとページの中身を確認済み
+const YT = 'https://www.youtube.com/watch?v=';
+const SL = 'https://smartlog.jp/';
+const LINKS = {
+  e_bench: [['yt', YT + 'gIYD2vAk0ZU', 'Tarzan「ベンチプレスの正しいやり方」'], ['page', SL + '72213', 'Smartlog「ベンチプレスの正しいフォーム＆手幅」']],
+  e_incdb: [['yt', YT + 'IYmn5kpoiMY', 'Tarzan「インクライン・ダンベルプレスの正しいやり方」'], ['page', SL + '205119', 'Smartlog「インクラインダンベルプレスの効果的なやり方」']],
+  e_dbfly: [['yt', YT + 'pt-PF_junHc', 'やんぺーfitness「ダンベルフライのフォームや重量設定、回数を解説【初心者必見】」'], ['page', SL + '154605', 'Smartlog「ダンベルフライの正しいやり方」']],
+  e_dips: [['yt', YT + 'gBLrGE0zF1E', 'ビーレジェンド「【初心者】ディップスの効果的なやり方」'], ['page', SL + '73734', 'Smartlog「ディップスの効果的なやり方」']],
+  e_pecfly: [['yt', YT + '0ykoEwYiAmA', 'Tarzan「ペクトラルフライの正しいやり方」'], ['page', SL + '173470', 'Smartlog「バタフライマシンの正しい使い方」']],
+  e_pushup: [['yt', YT + 'Fju4D1UDvKk', 'Tarzan「プッシュアップの正しいやり方」'], ['page', SL + '57633', 'Smartlog「正しい腕立て伏せのやり方」']],
+  e_dead: [['yt', YT + 'GtuTQFpXgdE', 'Tarzan「バーベルを使ったデッドリフトの正しいやり方」'], ['page', SL + '151082', 'Smartlog「デッドリフトの正しいフォーム＆やり方」']],
+  e_chin: [['yt', YT + 'SsiE2HhbYmw', 'Tarzan「プルアップ（懸垂）の正しいやり方」'], ['page', SL + '57819', 'Smartlog「懸垂の効果＆やり方」']],
+  e_bor: [['yt', YT + 'iGA4dnrq9A4', 'Tarzan「バーベルを使ったベントオーバーロウの正しいやり方」'], ['page', SL + '65968', 'Smartlog「ベントオーバーローイングのやり方」']],
+  e_latpd: [['yt', YT + 'qy64wWjmNO0', 'Tarzan「ラットプルダウンの正しいやり方」'], ['page', SL + '153175', 'Smartlog「ラットプルダウンの正しいやり方＆コツ」']],
+  e_srow: [['yt', YT + 'hR0UjG1IKpY', 'ジェクサー・フィットネス「トレーナーが解説！シーテッドロウの使い方」'], ['page', SL + '66173', 'Smartlog「シーテッドローイングの効果的なやり方」']],
+  e_squat: [['yt', YT + '9EhOrYO7Dis', 'Tarzan「バーベルを使った正しいスクワットのやり方」'], ['page', SL + '151073', 'Smartlog「スクワットの正しいやり方（初心者向け）」']],
+  e_legpress: [['yt', YT + 'XhKQQ9WoaPU', 'Tarzan「レッグプレスの正しいやり方」'], ['page', SL + '156366', 'Smartlog「レッグプレスの正しいやり方」']],
+  e_bulg: [['yt', YT + 'hckiafuKkWQ', 'Tarzan「ブルガリアン・スクワットの正しいやり方」'], ['page', SL + '73924', 'Smartlog「ブルガリアンスクワットの効果的なやり方」']],
+  e_legcurl: [['yt', YT + '8LHWSVarxlw', 'Tarzan「レッグカールの正しいやり方」'], ['page', SL + '151085', 'Smartlog「レッグカールの効果的なやり方」']],
+  e_legext: [['yt', YT + 'SvnV7N3FoV4', 'Tarzan「レッグエクステンションの正しいやり方」'], ['page', 'https://www.konami.com/sportsclub/fitness/machine/leg-extension.html', 'コナミスポーツクラブ「レッグエクステンション（マシンの使い方）」']],
+  e_sp: [['yt', YT + 'l9tKrjjrDEM', 'Tarzan「ダンベルを使ったショルダープレスの正しいやり方」'], ['page', SL + '71357', 'Smartlog「ダンベルショルダープレスの効果的なやり方」']],
+  e_side: [['yt', YT + 'YTmNFo3ErZk', 'Tarzan「ダンベルを使ったサイドレイズの正しいやり方」'], ['page', SL + '153187', 'Smartlog「サイドレイズのやり方＆コツ」']],
+  e_rear: [['yt', YT + 'SqSheaCX1bI', 'Tarzan「ベントオーバー・リアフライの正しいやり方」'], ['page', SL + '72023', 'Smartlog「リアレイズの効果的なやり方」']],
+  e_curl: [['yt', YT + 'zh8b39GFDOE', 'Tarzan「ダンベルカールの正しいやり方」'], ['page', SL + '144980', 'Smartlog「ダンベルカールのやり方」']],
+  e_tri: [['yt', YT + '8PaoBvxpx3c', '筋トレダンジョン「オーバーヘッドトライセプスエクステンションのやり方」'], ['page', SL + '67206', 'Smartlog「ダンベルフレンチプレスで上腕三頭筋を鍛える方法」']],
+  e_crunch: [['yt', YT + 'qtAe_Yph6uQ', 'Tarzan「クランチの正しいやり方」'], ['page', SL + '218901', 'Smartlog「腹筋を鍛えるクランチの正しいやり方」']],
+  e_plank: [['yt', YT + 'HgNFF7pFZSU', '筋トレダンジョン「プランクの正しいやり方・フォームを解説」'], ['page', SL + '151090', 'Smartlog「プランクの効果とやり方」（フロントブリッジの項）']],
+  e_roller: [['yt', YT + 'Mhj7aaUUZKI', 'ふみたん自重筋トレ大学「初心者でも腹筋に効く膝コロ！腰を痛めにくいフォーム」'], ['page', SL + '152753', 'Smartlog「膝コロの正しいやり方」']],
+};
