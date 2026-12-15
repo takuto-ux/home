@@ -106,6 +106,7 @@ function doPost(e) {
     const want = PropertiesService.getScriptProperties().getProperty('APP_PASSWORD');
     if (!want) return json_({ ok: false, error: 'nopass', ...fix });
     if (String(req.pass || '') !== want) { Utilities.sleep(800); return json_({ ok: false, error: 'auth', ...fix }); }
+    try { autoBackup_(); } catch (x) { }   // 週1回の自動バックアップ（失敗してもふつうの通信は止めない）
     return json_({ ok: true, data: route_(req), ...fix });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -124,6 +125,8 @@ function route_(req) {
     case 'trainIn': return trainIn_(req);
     case 'diary': return diary_(req);
     case 'diaryPut': return diaryPut_(req);
+    case 'backupInfo': return backupInfo_();
+    case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
   throw new Error('unknown action');
 }
@@ -327,3 +330,53 @@ function diaryPut_(req) {
 }
 function testDiary() { Logger.log(JSON.stringify(diary_({ from: '2026-12-01', to: '2026-12-31' }))); }
 
+
+/* ===== 週1回の自動バックアップ =====
+ * ドライブの HomeApp/backup フォルダに、全部のデータ（shop travel words health food gym diary）を1つの JSON で保存する。
+ * 時間のトリガーは使わない: アプリから通信があったとき、前回の成功から7日以上たっていれば取る
+ * （データが変わるのは通信のときだけなので、これで「週1回」になる。新しい許可もいらない）。
+ * 新しい順に BACKUP_KEEP 個だけ残し、古いものはゴミ箱へ。結果はスクリプト プロパティ BACKUP_LAST に残す。
+ * 失敗したら ok:false と理由を残し、6時間たつと次の通信でもう一度試す。
+ */
+const BACKUP_KEYS = KEYS.concat(EXTRA_KEYS, ['diary']);
+const BACKUP_KEEP = 12, BACKUP_EVERY = 7 * 864e5, BACKUP_RETRY = 6 * 36e5;
+function bkFolder_() { const r = root_(), it = r.getFoldersByName('backup'); return it.hasNext() ? it.next() : r.createFolder('backup'); }
+function bkLast_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('BACKUP_LAST') || 'null'); } catch (e) { return null; } }
+function backup_(why) {
+  const prev = bkLast_() || {}, now = Date.now();
+  const rec = { at: now, why: why, okAt: prev.okAt || 0, file: prev.file || '', n: prev.n || 0, bytes: prev.bytes || 0 };
+  try {
+    const keys = {}; let n = 0;
+    BACKUP_KEYS.forEach(k => { keys[k] = read_(k); n += Object.keys(keys[k]).length; });
+    const s = JSON.stringify({ app: 'home', at: new Date(now).toISOString(), keys: keys });
+    const name = 'HomeApp_backup_' + Utilities.formatDate(new Date(now), 'Asia/Tokyo', 'yyyy-MM-dd_HHmm') + '.json';
+    const f = bkFolder_();
+    f.createFile(name, s, 'application/json');
+    const all = [], it = f.getFiles();
+    while (it.hasNext()) { const x = it.next(); if (/^HomeApp_backup_.*\.json$/.test(x.getName())) all.push(x); }
+    all.sort((a, b) => b.getName().localeCompare(a.getName()));
+    all.slice(BACKUP_KEEP).forEach(x => { try { x.setTrashed(true); } catch (e) { } });
+    Object.assign(rec, { ok: true, okAt: now, file: name, n: n, bytes: s.length, err: '' });
+  } catch (e) { Object.assign(rec, { ok: false, err: String(e && e.message || e).slice(0, 300) }); }
+  PropertiesService.getScriptProperties().setProperty('BACKUP_LAST', JSON.stringify(rec));
+  return rec;
+}
+function backupDue_() {
+  const l = bkLast_();
+  if (!l) return true;
+  if (l.okAt && Date.now() - l.okAt < BACKUP_EVERY) return false;
+  return l.ok !== false || Date.now() - l.at >= BACKUP_RETRY;
+}
+function autoBackup_() {
+  if (!backupDue_()) return;
+  const lk = LockService.getScriptLock();
+  if (!lk.tryLock(100)) return;   // ほかの保存中なら次の通信で
+  try { if (backupDue_()) backup_('auto'); } finally { lk.releaseLock(); }
+}
+function backupInfo_() {
+  let folder = '';
+  try { folder = bkFolder_().getUrl(); } catch (e) { }
+  return Object.assign({}, bkLast_() || {}, { every: BACKUP_EVERY, keep: BACKUP_KEEP, folder: folder });
+}
+/** エディタから手で試す用 */
+function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }

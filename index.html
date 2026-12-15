@@ -504,6 +504,35 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 /* 旅行の地図 */
 .mapn{margin:10px 16px 6px;font-size:12px}
 .mpd{color:var(--acc,#2b6cd4);font-weight:700;background:none;border:0;padding:0;cursor:pointer;font-size:inherit}
+/* 横断検索・記念日・バックアップ・筋トレ提案 */
+.hsrch{position:relative;z-index:2;display:flex;align-items:center;gap:8px;max-width:1148px;width:calc(100% - 32px);margin:10px auto 0;padding:11px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);color:var(--sub)}
+.hsrch svg{width:18px;height:18px;flex:none}.hsrch span{font-weight:600;color:var(--ink)}.hsrch small{margin-left:auto;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:420px){.hsrch small{display:none}}
+.anv{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:8px;max-width:1148px;width:calc(100% - 32px);margin:10px auto 0}
+.anv0{align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:var(--glass);border:1px dashed var(--line);color:var(--sub);font-size:13px;text-align:left}
+.anv0 span{flex:1}.anv0 svg,.anvi svg{width:16px;height:16px;flex:none}
+.anvi{flex:1 1 160px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);text-align:left;min-width:0}
+.anvn{display:flex;align-items:center;gap:6px;min-width:0}.anvn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.anvn .muted{font-size:12px;white-space:nowrap}
+.anvd{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.anvd b{font-size:15px}.anvd .muted{font-size:11px}
+.anvi.near{background:linear-gradient(135deg,#00402c,#0b6a48);border-color:transparent;color:#fff}.anvi.near .muted{color:rgba(255,255,255,.75)}.anvi.near b.num{color:var(--lime)}
+.anv .lnk{align-self:center}
+.anvr{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.anvr:last-child{border-bottom:none}
+.anvr>div{flex:1;min-width:0;display:flex;flex-direction:column}.anvr .muted{font-size:12px}.anvr.near b.num{color:#e05a7a}
+.ck2{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--sub)}
+.bkw{position:relative;z-index:2;display:flex;align-items:center;gap:10px;max-width:1148px;width:calc(100% - 32px);margin:10px auto 0;padding:10px 14px;border-radius:14px;background:var(--card);border:2px solid rgba(224,90,122,.5);text-align:left}
+.bkw>svg{width:18px;height:18px;color:#e05a7a;flex:none}.bkw>span{flex:1;display:flex;flex-direction:column}.bkw .muted{font-size:12px}
+.bkerr{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(224,90,122,.12);color:#c0395c;font-size:13px}
+.srst{margin:10px 18px 0;font-size:12px;line-height:1.6}
+.srr{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border-bottom:1px solid var(--line);text-align:left}
+.srr:last-child{border-bottom:none}.srr b{flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srr .muted{flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srr svg{width:16px;height:16px;color:var(--sub);flex:none}
+.srm{display:block;padding:10px 14px}
+.sec h3 svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.gym{padding:12px 14px}.gyh{display:flex;align-items:center;justify-content:space-between;gap:8px}.gyh>div{display:flex;align-items:center;gap:6px}.gyh svg{width:18px;height:18px;color:#e86a1a}
+.gym .chip small{margin-left:4px;opacity:.65;font-size:10.5px}
+.gyr{padding:10px 0;border-top:1px solid var(--line)}.gyn{display:flex;flex-direction:column}.gyn .muted{font-size:12px}
+.gyi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.gyi label{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--sub)}
+.gyi input{width:68px;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
+.gyw{font-size:12px;margin-top:4px}
 /* 家計簿の入力 */
 #expForm label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 #expForm input,#expForm select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
@@ -526,10 +555,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216d"></script>
-<script src="words.js?v=20261216d"></script>
-<script src="toeic.js?v=20261216d"></script>
-<script src="code.js?v=20261216d"></script>
-<script src="app.js?v=20261216d"></script>
+<script src="data.js?v=20261216e"></script>
+<script src="words.js?v=20261216e"></script>
+<script src="toeic.js?v=20261216e"></script>
+<script src="code.js?v=20261216e"></script>
+<script src="app.js?v=20261216e"></script>
 </body>
 </html>

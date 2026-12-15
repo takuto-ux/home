@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -283,7 +283,7 @@ const S = {
   tv: { list: 'all', view: 'card', q: '', cat: '', genre: '', tag: '', pref: '', near: null },
   wtab: 'today', fc: null, wset: '',
   cl: '', ctab: 'today', cshow: null, cfq: null,
-  hday: null,
+  hday: null, gq: '', srAll: '', then: null,
 };
 const route = () => (location.hash.slice(1).split('?')[0] || 'home');
 const VIEWS = {};
@@ -295,6 +295,7 @@ function render() {
   $('#app').innerHTML = v();
   applyTheme(); setSync(syncState);
   if (after) after();
+  if (S.then) { const f = S.then; S.then = null; f(); }
 }
 window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
 const go = r => { location.hash = r === 'home' ? '' : r; };
@@ -413,7 +414,7 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 VIEWS.home = () => {
-  loadWx(); loadNews('top'); loadDl(); loadTi(); loadDia(); syncBuyExp();
+  loadWx(); loadNews('top'); loadDl(); loadTi(); loadDia(); syncBuyExp(); loadBk();
   const wt = wordStats(), tv = recs('travel');
   const top = shopItems()[0];
   const rcp = todayRecipe();
@@ -440,6 +441,9 @@ VIEWS.home = () => {
   return `<section id="home"><div class="hbg"></div>
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
     ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+  <a class="hsrch" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>
+  ${annivHtml()}
+  <div id="bkWarn">${bkWarnHtml()}</div>
   ${wremHtml()}
   <div class="dlbox" id="dlBox">${dlHtml()}</div>
   <div class="dlbox" id="diaBox">${diaInner()}</div>
@@ -682,12 +686,17 @@ function nutCard() {
 /* ===== 設定シート ===== */
 function settingsSheet() {
   const n = pendingCount();
+  loadBk(Date.now() - bkAt > 60e3);
   openSheet(`<h2>設定<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
   <div class="card" style="margin:0"><div class="pad">
     <div style="font-weight:700">保存と同期</div>
     <div class="muted" style="margin:4px 0 12px">${pass ? `ログイン中：スマホとPCで同じデータを使えます。${n ? `（未送信 ${n}件）` : ''}` : 'この端末だけに保存しています。ログインするとスマホとPCで共有できます。'}</div>
     <div class="row">${pass ? `<button class="btn pri" data-act="syncNow">${IC.ref}今すぐ同期</button><button class="btn" data-act="logout">ログアウト</button>` : `<button class="btn pri" data-act="toLogin">ログインする</button>`}</div>
   </div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">バックアップ（週1回・自動）</div>
+    <div id="bkBox" style="margin:4px 0 10px;line-height:1.7">${bkInner()}</div>
+    ${pass ? `<div class="row"><button class="btn" data-act="bkNow">${IC.ref}今すぐバックアップ</button>${BK && safeUrl(BK.folder) ? `<a class="btn" href="${esc(BK.folder)}" target="_blank" rel="noopener">${IC.ext}ドライブのフォルダ</a>` : ''}</div>` : ''}
+    <p class="muted" style="margin-top:8px;font-size:12px;line-height:1.6">ドライブの HomeApp/backup に、全部のデータ（買い物・旅行・英単語・健康・料理・筋トレ・ふりかえりの一言）を1つのファイルで保存します。アプリを使ったときに、前回から7日たっていれば取ります。</p></div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
     <div class="muted" style="margin:4px 0 12px">この画面の版：<b class="num">${APP_VER}</b>　新しい機能が出てこないときは、下のボタンで最新の版を読み込み直せます（データは消えません）。</div>
@@ -1435,6 +1444,7 @@ function setSleep(d, k, v) {
   put('health', h);
 }
 VIEWS.health = () => {
+  loadGym();
   const t = hDay(), isT = t === today(), h = get('health', t) || {}, v = hv(h);
   const wa = h.wa || 0;
   const k = h.hk, last = recs('health').filter(r => r.hk).sort((a, b) => b.id.localeCompare(a.id))[0];
@@ -1458,6 +1468,8 @@ VIEWS.health = () => {
   return hd('健康') + `<div class="page">
   <div class="hero2"><div class="l">TODAY'S TIP</div><h2 style="font-size:16px;font-weight:600">${esc(tipOfDay())}</h2></div>
   <a class="card" href="kintore/" style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-top:10px"><span style="width:40px;height:40px;border-radius:12px;background:linear-gradient(160deg,#14825c,#00301f);display:grid;place-items:center;color:#c5d800;flex:none"><svg viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/></svg></span><span style="flex:1"><b>筋トレ</b><span class="muted" style="display:block">記録・BIG3・グラフ・動画メニュー</span></span><span class="muted">開く ›</span></a>
+  <div class="sec"><h3>次の筋トレ</h3><span class="tag est">目安</span></div>
+  <div class="card gym" id="gymBox">${gymInner()}</div>
   <div class="sec"><h3>${isT ? '今日の記録' : 'この日の記録'}</h3></div>
   ${nav}
   ${hkCard}
@@ -2048,6 +2060,211 @@ VIEWS.code = () => {
 };
 
 /* ===== 操作 ===== */
+/* ===== 記念日カウントダウン（健康のデータに t:'anniv' で保存。同期のしくみはそのまま） ===== */
+const annivs = () => recs('health').filter(r => r.t === 'anniv' && /^\d{2}-\d{2}$/.test(r.md || ''));
+function annivNext(a, t = today()) {
+  const [mm, dd] = a.md.split('-').map(Number), ty = pd(t).getFullYear();
+  const mk = y => ymd(new Date(y, mm - 1, Math.min(dd, new Date(y, mm, 0).getDate())));   // 2/29 はうるう年以外 2/28
+  let d = mk(ty); if (d < t) d = mk(ty + 1);
+  return { d, n: Math.round((pd(d) - pd(t)) / 864e5), yrs: a.y ? pd(d).getFullYear() - a.y : null };
+}
+const annivList = () => annivs().map(a => ({ ...a, ...annivNext(a) })).sort((a, b) => a.n - b.n || String(a.name).localeCompare(String(b.name), 'ja'));
+const annivWhat = a => a.yrs > 0 ? (a.kind === '誕生日' ? `${a.yrs}歳` : `${a.yrs}周年`) : '';
+const annivLeft = n => n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`;
+function annivHtml() {
+  const L = annivList();
+  if (!L.length) return `<button class="anv anv0" data-act="annivOpen">${IC.gift}<span>誕生日や記念日を登録すると、ここに「あと○日」が出ます</span>${IC.plus}</button>`;
+  return `<div class="anv">${L.slice(0, 3).map(a => `<button class="anvi ${a.n <= 30 ? 'near' : ''}" data-act="annivOpen"><span class="anvn">${a.kind === '誕生日' ? IC.cake : IC.gift}<b>${esc(a.name)}</b>${annivWhat(a) ? `<span class="muted">${annivWhat(a)}</span>` : ''}</span><span class="anvd"><b class="num">${annivLeft(a.n)}</b><span class="muted">${md(a.d)}</span></span></button>`).join('')}${L.length > 3 ? `<button class="lnk" data-act="annivOpen">ほか${L.length - 3}件</button>` : ''}</div>`;
+}
+function annivSheet(id) {
+  const L = annivList(), e = id ? get('health', id) : null;
+  openSheet(`<h2>記念日<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  ${L.length ? `<div class="card" style="margin:0 0 12px">${L.map(a => `<div class="anvr ${a.n <= 30 ? 'near' : ''}"><div><b>${esc(a.name)}</b><span class="muted">${esc(a.kind || '記念日')} · ${+a.md.slice(0, 2)}/${+a.md.slice(3)}${a.y ? `（${a.y}年）` : ''}${annivWhat(a) ? ` · 次で${annivWhat(a)}` : ''}</span></div><b class="num">${annivLeft(a.n)}</b><button class="icb" data-act="annivOpen" data-id="${esc(a.id)}" aria-label="編集">${IC.edit}</button></div>`).join('')}</div>` : ''}
+  <div class="card" style="margin:0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">${e ? '編集' : '追加'}</div>
+    <label class="f"><span>名前</span><input id="anName" value="${esc(e ? e.name : '')}" placeholder="例 母の誕生日"></label>
+    <div class="f2"><label class="f"><span>日付</span><input id="anDate" type="date" value="${e ? (e.y ? e.y : '2000') + '-' + e.md : ''}"></label>
+      <label class="f"><span>種類</span><select id="anKind">${['誕生日', '記念日'].map(k => `<option ${e && e.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+    <label class="ck2"><input type="checkbox" id="anYear" ${!e || e.y ? 'checked' : ''}> 年も使う（何歳・何周年を出す）</label>
+    <div class="row" style="margin-top:10px"><button class="btn pri" data-act="annivSave" data-id="${esc(e ? e.id : '')}">${IC.check}保存</button>${e ? `<button class="btn del" data-act="annivDel" data-id="${esc(e.id)}">${IC.trash}削除</button>` : ''}</div>
+    <p class="muted" style="margin-top:8px;font-size:12px">毎年くり返します。30日以内になると、ホームで目立つ色になります。</p></div></div>`);
+}
+
+/* ===== 筋トレの次のメニュー提案（筋トレアプリ /kintore/ の記録を読むだけ。書き換えない） ===== */
+const GYM_PARTS = ['胸', '背中', '脚', '肩', '腕'];
+const GYM_U = { e_dips: 'bw', e_pushup: 'bw', e_chin: 'bw', e_crunch: 'bw', e_plank: 'sec', e_roller: 'bw' };
+const GYM_START = { 胸: [['e_bench', 'ベンチプレス'], ['e_incdb', 'インクラインダンベルプレス']], 背中: [['e_latpd', 'ラットプルダウン'], ['e_srow', 'シーテッドロウ']], 脚: [['e_squat', 'スクワット'], ['e_legpress', 'レッグプレス']], 肩: [['e_sp', 'ショルダープレス'], ['e_side', 'サイドレイズ']], 腕: [['e_curl', 'アームカール'], ['e_tri', 'トライセプスエクステンション']] };
+const kg = v => String(Math.round(v * 100) / 100);
+function gymDB() {
+  let a = {}, b = {};
+  try { a = JSON.parse(localStorage.getItem('km_d') || '{}') || {}; } catch (e) { }   // 同じ端末の筋トレアプリの記録
+  try { b = JSON.parse(localStorage.getItem('hm_gym') || '{}') || {}; } catch (e) { }   // Apps Script から読んだ記録
+  const o = { ...b };
+  Object.entries(a).forEach(([id, r]) => { if (r && (!o[id] || (r.u || 0) >= (o[id].u || 0))) o[id] = r; });
+  return o;
+}
+let gymBusy = false, gymAt = 0;
+async function loadGym() {
+  if (!pass || gymBusy || Date.now() - gymAt < 5 * 60e3) return;
+  gymBusy = true; gymAt = Date.now();
+  try { const d = await api('get', { key: 'gym' }); if (d && typeof d === 'object') { localStorage.setItem('hm_gym', JSON.stringify(d)); const b = $('#gymBox'); if (b) b.innerHTML = gymInner(); } }
+  catch (e) { } finally { gymBusy = false; }
+}
+function gymInfo() {
+  const D = gymDB(), live = r => r && !r.del;
+  const ex = id => live(D[id]) && D[id].t === 'ex' ? D[id] : null;
+  const wos = Object.values(D).filter(r => live(r) && r.t === 'wo' && r.date && (r.items || []).length).sort((a, b) => b.date.localeCompare(a.date) || (b.c || 0) - (a.c || 0));
+  const partOf = it => (ex(it.ex) || {}).part || it.p || 'その他', nameOf = it => (ex(it.ex) || {}).name || it.n || '';
+  const last = {};
+  wos.forEach(w => w.items.forEach(it => { const p = partOf(it); if (!last[p] || w.date > last[p]) last[p] = w.date; }));
+  const recent = new Set(wos.length ? wos[0].items.map(partOf) : []);
+  const order = GYM_PARTS.slice().sort((a, b) => (last[a] || '').localeCompare(last[b] || '') || GYM_PARTS.indexOf(a) - GYM_PARTS.indexOf(b));
+  return { wos, last, partOf, nameOf, next: order.find(p => !recent.has(p)) || order[0] };
+}
+function gymSuggest(G, p) {
+  const seen = new Map();
+  G.wos.forEach(w => w.items.forEach(it => { if (G.partOf(it) === p && it.ex && !seen.has(it.ex) && (it.sets || []).some(s => +s.r)) seen.set(it.ex, { date: w.date, it }); }));
+  const out = [...seen.entries()].slice(0, 3).map(([id, { date, it }]) => {
+    const sets = it.sets.filter(s => +s.r), u = GYM_U[id] || '', wt = Math.max(...sets.map(s => +s.w || 0)), n = Math.max(2, sets.length);
+    const prev = u === 'sec' ? sets.map(s => s.r).join('・') + '秒' : (wt ? `${kg(wt)}kg × ` : '') + sets.map(s => s.r).join('・') + '回';
+    let w = wt, r, why;
+    if (u === 'sec') { w = 0; r = Math.max(...sets.map(s => +s.r)) + 5; why = '5秒のばす'; }
+    else if (wt > 0 && sets.length >= 2 && sets.every(s => +s.w === wt && +s.r >= 10)) { w = wt + 2.5; r = 8; why = '全セット10回できたので +2.5kg（8回から。10回できたらまた +2.5kg）'; }
+    else if (wt > 0) { r = Math.min(10, Math.min(...sets.map(s => +s.r)) + 1); why = '同じ重さで、少ないセットを1回ずつ増やす（10回を目指す）'; }
+    else { w = 0; r = Math.min(...sets.map(s => +s.r)) + 1; why = '1回ずつ増やす'; }
+    return { id, name: G.nameOf(it), w, r, s: n, u, prev: `前回 ${md(date)}：${prev}`, why };
+  });
+  (GYM_START[p] || []).forEach(([id, name]) => { if (out.length < 2 && !out.some(x => x.id === id)) out.push({ id, name, w: null, r: 10, s: 3, u: GYM_U[id] || '', prev: 'まだ記録がありません', why: '10回がぎりぎりできる軽めの重さで3セット' }); });
+  return out;
+}
+function gymInner() {
+  const G = gymInfo(), cfg = get('health', 'cfg:gym') || {}, t = today();
+  const p = cfg.d === t && GYM_PARTS.includes(cfg.part) ? cfg.part : G.next;
+  const ed = cfg.d === t && cfg.part === p ? cfg.items || {} : {};
+  const L = gymSuggest(G, p).map(x => ({ ...x, ...(ed[x.id] || {}) }));
+  const ago = d => { const n = Math.round((pd(t) - pd(d)) / 864e5); return n === 0 ? '今日' : n === 1 ? '昨日' : `${n}日前`; };
+  return `<div class="gyh"><div>${IC.fire}<b>次は「${p}」</b>${p === G.next ? '<span class="tag est">提案</span>' : '<span class="tag">変更中</span>'}</div><a class="lnk" href="kintore/">筋トレで記録 ›</a></div>
+  <div class="chips sm" style="margin:6px 0 4px">${GYM_PARTS.map(x => `<button class="chip ${x === p ? 'on' : ''}" data-act="gymPart" data-v="${x}">${x}${G.last[x] ? `<small>${ago(G.last[x])}</small>` : ''}</button>`).join('')}</div>
+  ${L.map(x => `<div class="gyr"><div class="gyn"><b>${esc(x.name)}</b><span class="muted">${esc(x.prev)}</span></div>
+    <div class="gyi">${x.u ? '' : `<label><input type="number" step="2.5" min="0" inputmode="decimal" data-gym="${esc(x.id)}" data-f="w" value="${x.w == null ? '' : kg(x.w)}" placeholder="軽め"><span>kg</span></label>`}<label><input type="number" min="1" inputmode="numeric" data-gym="${esc(x.id)}" data-f="r" value="${x.r}"><span>${x.u === 'sec' ? '秒' : '回'}</span></label><label><input type="number" min="1" max="10" inputmode="numeric" data-gym="${esc(x.id)}" data-f="s" value="${x.s}"><span>セット</span></label></div>
+    <div class="muted gyw">${esc(x.why)}</div></div>`).join('')}
+  <p class="muted" style="margin-top:8px;font-size:12px;line-height:1.6">${G.wos.length ? `筋トレアプリの記録 ${G.wos.length}回分から、いちばん間があいた部位（直近と同じ部位は避ける）と、前回の重さ・回数を出しています。` : 'まだ筋トレアプリの記録がないので、はじめの目安です。'}あくまで目安なので、部位も数字も変えられます（今日のあいだ残ります）。体調や痛みがあるときは無理をしないでください。</p>`;
+}
+function gymSet(id, f, v) {
+  const t = today(), c = get('health', 'cfg:gym') || {}, G = gymInfo();
+  const part = c.d === t && GYM_PARTS.includes(c.part) ? c.part : G.next;
+  const items = c.d === t && c.part === part ? { ...(c.items || {}) } : {};
+  const n = parseFloat(v); items[id] = { ...(items[id] || {}), [f]: isFinite(n) && n >= 0 ? n : null };
+  put('health', { id: 'cfg:gym', d: t, part, items });
+}
+
+/* ===== 週1回の自動バックアップ（取るのは Apps Script。ここでは結果を見せるだけ） ===== */
+let BK = null; try { BK = JSON.parse(localStorage.getItem('hm_bk') || 'null'); } catch (e) { }
+let bkErr = '', bkBusy = false, bkAt = 0;
+async function loadBk(force, now) {
+  if (!pass || bkBusy || (!force && Date.now() - bkAt < 30 * 60e3)) return;
+  bkBusy = true; bkAt = Date.now(); updBk();
+  try { BK = await api(now ? 'backupNow' : 'backupInfo'); localStorage.setItem('hm_bk', JSON.stringify(BK)); bkErr = ''; if (now) toast(BK && BK.ok ? 'バックアップを取りました' : 'バックアップに失敗しました'); }
+  catch (e) { bkErr = /unknown action/.test(e.message) ? 'old' : e.code === 'net' ? 'net' : e.message; if (now) toast(bkErr === 'old' ? 'Apps Script の更新待ちです' : 'バックアップできませんでした'); }
+  finally { bkBusy = false; updBk(); }
+}
+const dtStr = t => { const d = new Date(t); return `${md(ymd(d))} ${d.getHours()}:${pad(d.getMinutes())}`; };
+const bkBad = () => !!(pass && BK && ((BK.ok === false) || (BK.okAt && Date.now() - BK.okAt > 8 * 864e5)));
+function bkWarnHtml() {
+  if (!bkBad()) return '';
+  const why = BK.ok === false ? `${dtStr(BK.at)} の自動バックアップに失敗しました` : `最後のバックアップが ${dtStr(BK.okAt)} から止まっています`;
+  return `<button class="bkw" data-act="settings">${IC.flag}<span><b>${why}</b><span class="muted">設定で確かめられます</span></span>${IC.right}</button>`;
+}
+function bkInner() {
+  if (!pass) return `<div class="muted">ログインすると、週1回 自動でドライブにバックアップします。</div>`;
+  if (bkErr === 'old') return `<div class="muted">ホームの Apps Script の更新待ちです（PC で gas\\deploy.ps1 を実行すると始まります）。</div>`;
+  if (!BK) return `<div class="muted">${bkBusy ? '確認中…' : esc(bkErr ? '状態を読めませんでした（' + (bkErr === 'net' ? '通信できませんでした' : bkErr) + '）' : '確認中…')}</div>`;
+  const ok = BK.okAt ? `<div>最終バックアップ：<b class="num">${dtStr(BK.okAt)}</b></div><div class="muted">${(BK.n || 0).toLocaleString()}件 · ドライブの HomeApp/backup に新しい順に${BK.keep || 12}回分</div>` : '<div class="muted">まだ1回も取れていません。</div>';
+  const bad = BK.ok === false ? `<div class="bkerr">${dtStr(BK.at)} に失敗しました：${esc(BK.err || '不明なエラー')}（6時間たつと次の通信でもう一度試します）</div>` : bkBad() ? `<div class="bkerr">8日以上バックアップが取れていません。</div>` : '';
+  return ok + bad;
+}
+function updBk() {
+  const a = $('#bkBox'); if (a) a.innerHTML = bkInner();
+  const w = $('#bkWarn'); if (w) w.innerHTML = bkWarnHtml();
+}
+
+/* ===== 横断検索（買い物・旅行・飲食・料理レシピ・ふりかえり・予定・やること） ===== */
+const SRCH = { dia: null, diaAt: 0, diaErr: '', sch: null, schAt: 0, schErr: '', busy: 0 };
+async function loadSrch() {
+  const t = today(), tasks = [];
+  if (pass && (!SRCH.dia || Date.now() - SRCH.diaAt > 10 * 60e3)) tasks.push((async () => {
+    try { const d = await api('diary', { from: DIARY_START, to: t }); SRCH.dia = (d && d.days) || {}; SRCH.diaErr = ''; }
+    catch (e) { SRCH.diaErr = /unknown action/.test(e.message) ? 'ホームの Apps Script の更新待ちです' : e.message; }
+    SRCH.diaAt = Date.now();
+  })());
+  const pw = schPw();
+  if (!pw) SRCH.schErr = 'スケジュールのパスワードが未保存です（ホームの「直近の締切」から入れられます）';
+  else if (!SRCH.sch || Date.now() - SRCH.schAt > 10 * 60e3) tasks.push((async () => {
+    try {
+      const r = await fetch(SCH_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'range', payload: { from: addD(t, -365), to: addD(t, 365), holTo: t }, password: pw }) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error === 'auth' ? 'スケジュールのパスワードが違います' : j.error);
+      SRCH.sch = { events: (j.data || {}).events || [], todos: (j.data || {}).todos || [] }; SRCH.schErr = '';
+    } catch (e) { SRCH.schErr = e.message === 'Failed to fetch' ? '通信できませんでした' : e.message; }
+    SRCH.schAt = Date.now();
+  })());
+  if (!tasks.length) return;
+  SRCH.busy++; updSrch();
+  try { await Promise.all(tasks); } finally { SRCH.busy--; updSrch(); }
+}
+const snip = (txt, q) => { const s = String(txt || '').replace(/\s+/g, ' '), i = s.toLowerCase().indexOf(String(q).toLowerCase().trim()); return i < 0 ? s.slice(0, 50) : (i > 18 ? '…' : '') + s.slice(Math.max(0, i - 18), i + 40); };
+const SR_T = [['shop', '買い物', 'bag'], ['travel', '旅行', 'plane'], ['eat', '飲食', 'food'], ['recipe', '料理レシピ', 'chef'], ['diary', 'ふりかえり', 'book'], ['ev', '予定', 'cal'], ['todo', 'やること', 'check']];
+function srchAll(q) {
+  const k = norm(q); if (!k) return null;
+  const txt = (...xs) => xs.flat(3).filter(x => x != null && x !== '').join(' ');
+  const hit = (...xs) => norm(txt(...xs)).includes(k);
+  const R = Object.fromEntries(SR_T.map(([x]) => [x, []]));
+  shopItems().forEach(i => { if (hit(i.name, i.brand, i.cat, i.memo, i.why, i.src)) R.shop.push({ t: i.name, s: [i.brand, i.cat, i.price].filter(Boolean).join(' · '), act: 'srShop', id: i.name }); });
+  recs('travel').forEach(p => { if (hit(p.name, p.cat, p.addr, p.memo, p.pref, p.tags, p.genre, p.sub)) (p.cat === '飲食' ? R.eat : R.travel).push({ t: p.name, s: [(plabel(p) || {}).k, p.list === 'reg' ? '行きつけ' : '行きたい', p.addr].filter(Boolean).join(' · '), act: 'srPlace', id: p.id }); });
+  Object.entries(MEAL_RECIPES).forEach(([key, r]) => { if (hit(r.name, r.kw, r.ing.map(x => x[0]))) R.recipe.push({ t: r.name, s: `献立のレシピ · 約${r.min}分`, act: 'srMeal', id: key }); });
+  museRecipes().forEach(r => { if (hit(r.name, r.ing, r.src, r.memo)) R.recipe.push({ t: r.name, s: 'museで受け取ったレシピ' + (r.src ? ' · ' + r.src : ''), act: 'srMuse', id: r.id }); });
+  RECIPES.forEach(r => { if (hit(r.name, r.cat, r.tags, r.ing)) R.recipe.push({ t: r.name, s: `今日のおすすめ · ${r.cat || ''} · 約${r.min}分`, act: 'srRcp', id: r.id }); });
+  Object.entries(SRCH.dia || {}).sort((a, b) => b[0].localeCompare(a[0])).forEach(([d, v]) => {
+    const c = v.claude || {}, all = txt(c.summary, c.did, c.withClaude, c.next, v.mine && v.mine.text);
+    if (norm(all).includes(k)) R.diary.push({ t: md(d), s: snip(all, q), act: 'srDia', id: d });
+  });
+  const t = today(), near = (a, b) => (a.d >= t) !== (b.d >= t) ? (a.d >= t ? -1 : 1) : a.d >= t ? a.d.localeCompare(b.d) : b.d.localeCompare(a.d);
+  const sch = SRCH.sch || { events: [], todos: [] }, seen = new Set();
+  sch.events.forEach(e => { if (!e || !hit(e.title, e.location, e.memo)) return; const d = String(e.start).slice(0, 10), key = d + '|' + e.title; if (seen.has(key)) return; seen.add(key); R.ev.push({ d, t: e.title || '(無題)', s: `${md(d)}${e.allDay ? '' : ' ' + String(e.start).slice(11, 16)}${e.location ? ' · ' + e.location : ''}`, href: SCHEDULE_URL }); });
+  sch.todos.forEach(x => { if (!x || !hit(x.title, x.memo, x.category)) return; R.todo.push({ d: x.due ? String(x.due).slice(0, 10) : '9999', t: x.title || '(無題)', s: (x.due ? `期限 ${md(String(x.due).slice(0, 10))}` : '期限なし') + (x.done ? ' · 完了' : '') + (x.category ? ' · ' + x.category : ''), href: SCHEDULE_URL }); });
+  R.ev.sort(near); R.todo.sort((a, b) => a.d.localeCompare(b.d));
+  return R;
+}
+function srchHtml() {
+  const q = S.gq || '', R = srchAll(q);
+  const st = [SRCH.busy ? 'ふりかえり・予定を読み込み中…' : '', SRCH.diaErr ? 'ふりかえり：' + SRCH.diaErr : '', SRCH.schErr ? '予定・やること：' + SRCH.schErr : ''].filter(Boolean);
+  const stHtml = st.length ? `<div class="muted srst">${st.map(esc).join('<br>')}</div>` : '';
+  if (!R) return stHtml + `<div class="empty">買い物ランキング・旅行・飲食・料理レシピ・ふりかえり・スケジュールの予定とやることを、まとめて探せます。</div>`;
+  const n = SR_T.reduce((a, [x]) => a + R[x].length, 0);
+  if (!n) return stHtml + `<div class="empty">「${esc(q)}」は見つかりませんでした。</div>`;
+  return stHtml + SR_T.filter(([x]) => R[x].length).map(([x, l, ic]) => {
+    const xs = R[x], more = S.srAll === x ? xs : xs.slice(0, 6);
+    return `<div class="sec"><h3>${IC[ic] || ''}${l}<span class="muted" style="font-weight:500;margin-left:6px">${xs.length}件</span></h3>${x === 'ev' || x === 'todo' ? '<span class="muted">スケジュールで開きます</span>' : ''}</div>
+    <div class="card">${more.map(it => it.href ? `<a class="srr" href="${it.href}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span class="muted">${esc(it.s)}</span>${IC.ext}</a>` : `<button class="srr" data-act="${it.act}" data-id="${esc(it.id)}"><b>${esc(it.t)}</b><span class="muted">${esc(it.s)}</span>${IC.right}</button>`).join('')}
+    ${xs.length > more.length ? `<button class="lnk srm" data-act="srAll" data-v="${x}">ほか${xs.length - more.length}件を表示</button>` : ''}</div>`;
+  }).join('');
+}
+function updSrch() { const b = $('#srchRes'); if (b) b.innerHTML = srchHtml(); }
+VIEWS.search = () => {
+  loadSrch();
+  after = () => { const i = $('#gq'); if (i && !S.gq) i.focus(); };
+  return hd('ホーム全体を検索') + `<div class="page">
+  <div class="search">${IC.search}<input id="gq" data-on="gq" type="search" value="${esc(S.gq || '')}" placeholder="商品・場所・お店・レシピ・日記・予定" aria-label="ホーム全体を検索" enterkeyhint="search" autocomplete="off"></div>
+  <div id="srchRes">${srchHtml()}</div></div>`;
+};
+function diaDaySheet(d) {
+  const v = (SRCH.dia || {})[d] || {}, c = v.claude || {}, li = xs => (xs || []).length ? `<ul class="mp">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  openSheet(`<h2>${md(d)} のふりかえり<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  ${c.summary ? `<p style="line-height:1.7">${esc(c.summary)}</p>` : ''}
+  ${(c.did || []).length ? `<div class="mh">やったこと</div>${li(c.did)}` : ''}${(c.withClaude || []).length ? `<div class="mh">Claude と</div>${li(c.withClaude)}` : ''}${(c.next || []).length ? `<div class="mh">次にやること</div>${li(c.next)}` : ''}
+  ${v.mine && v.mine.text ? `<div class="mh">自分のひとこと</div><div class="pre">${esc(v.mine.text)}</div>` : ''}
+  <a class="btn" href="${SCHEDULE_URL}" target="_blank" rel="noopener" style="margin-top:12px">${IC.ext}スケジュールで開く</a>`);
+}
+
 const ACT = {
   clang: el => { S.cl = el.dataset.v; localStorage.setItem('hm_cl', S.cl); S.cshow = null; S.cfq = null; render(); },
   ctab: el => { S.ctab = el.dataset.v; S.cshow = null; S.cfq = null; render(); },
@@ -2160,10 +2377,32 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && ACT[a.dataset.act]) ACT[a.dataset.act](a, e);
 });
+Object.assign(ACT, {
+  annivOpen: el => annivSheet(el.dataset.id || ''),
+  annivSave: el => {
+    const name = ($('#anName').value || '').trim(), dv = $('#anDate').value, useY = $('#anYear').checked;
+    if (!name) { toast('名前を入れてください'); return; }
+    const m = dv.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) { toast('日付を選んでください'); return; }
+    const ex = el.dataset.id ? get('health', el.dataset.id) : null;
+    put('health', { ...(ex || {}), id: ex ? ex.id : uid('anv:'), t: 'anniv', name: name.slice(0, 60), md: `${m[2]}-${m[3]}`, y: useY ? +m[1] : null, kind: $('#anKind').value });
+    toast('保存しました'); annivSheet(''); if (route() === 'home') softRender();
+  },
+  annivDel: el => { if (!confirm('この記念日を消しますか？')) return; del('health', el.dataset.id); annivSheet(''); if (route() === 'home') softRender(); },
+  gymPart: el => { put('health', { id: 'cfg:gym', d: today(), part: el.dataset.v, items: {} }); const b = $('#gymBox'); if (b) b.innerHTML = gymInner(); },
+  bkNow: () => loadBk(true, true),
+  srShop: el => { S.shopQ = el.dataset.id; S.shopF = 'all'; S.shopCat = ''; go('shop'); },
+  srPlace: el => { const p = get('travel', el.dataset.id); if (!p) return; S.tv = { ...S.tv, list: 'all', view: 'card', q: p.name, cat: '', genre: '', tag: '', pref: '' }; go('travel'); },
+  srMeal: el => { const k = el.dataset.id; S.then = () => openSheet(`<h2>${esc(MEAL_RECIPES[k].name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${mealRecipeHtml(k, museRecipes().filter(r => museKey(r) === k))}</div>`); go('food'); },
+  srMuse: el => { const r = get('food', el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>レシピ<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${museRecipeHtml(r)}</div>`); go('food'); },
+  srRcp: el => { const r = RECIPES.find(x => x.id === el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>${esc(r.name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet"><div class="row" style="gap:6px;margin-bottom:8px"><span class="tag">${esc(r.cat || '')}</span><span class="tag">約${r.min}分</span></div><div class="mh">材料</div><div class="pre">${esc(r.ing)}</div><div class="mh">作り方</div><ol class="ms">${(r.steps || []).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol></div>`); go('food'); },
+  srDia: el => diaDaySheet(el.dataset.id),
+  srAll: el => { S.srAll = el.dataset.v; updSrch(); },
+});
 let inT;
 document.addEventListener('input', e => {
   const k = e.target.dataset.on;
   if (k === 'gmapPaste') { const p = parseGmap(e.target.value); if (p) { S.edit = p; posInfo(); } return; }
+  if (k === 'gq') { S.gq = e.target.value; S.srAll = ''; clearTimeout(inT); inT = setTimeout(updSrch, 200); return; }
   if (k) {
     const set = { shopQ: v => S.shopQ = v, foodQ: v => S.foodQ = v, tvQ: v => S.tv.q = v }[k];
     if (set) { set(e.target.value); clearTimeout(inT); inT = setTimeout(() => { render(); const i = $(`[data-on="${k}"]`); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
@@ -2176,6 +2415,7 @@ document.addEventListener('change', e => {
   if (e.target.name === 'cat' && e.target.form && e.target.form.id === 'placeForm') { const g = $('#placeGenre'); if (g) g.innerHTML = genreOpts(e.target.value, ''); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
   if (e.target.dataset.actDate === 'hDay') { const d = e.target.value; S.hday = d && d < today() ? d : null; render(); return; }
+  if (e.target.dataset.gym) { gymSet(e.target.dataset.gym, e.target.dataset.f, e.target.value); return; }
   if (e.target.dataset.sl) { setSleep(hDay(), e.target.dataset.sl, e.target.value); render(); return; }
   const k = e.target.dataset.h;
   if (k) { const v = e.target.value === '' ? '' : Number(e.target.value); setHealth(k, v); render(); }
