@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -37,6 +37,7 @@ const IC = {
   plane: P('<path d="M10.5 13.5L3 11l1.5-1.5 8 .5 4-4a2 2 0 013 3l-4 4 .5 8L14.5 22 12 14.5"/>'),
   book: P('<path d="M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2z"/><path d="M4 20a2 2 0 002 2h13v-4M9 8h6"/>'),
   code: P('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>'),
+  mic: P('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M8 21h8"/>'),
   flag: P('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
   train: P('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 17l-2 4M15 17l2 4M8.5 14h.01M15.5 14h.01"/>'),
   wallet: P('<path d="M4 7a2 2 0 012-2h11v4"/><rect x="4" y="7" width="17" height="13" rx="2"/><path d="M16 13.5h2"/>'),
@@ -427,6 +428,7 @@ VIEWS.home = () => {
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
   ];
   const R = [
+    tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
@@ -592,6 +594,7 @@ const diaInner = () => { const t = today(); return `<div class="dlh"><b>${IC.boo
 
 /* ===== 家計簿（買い物ランキングで「買った」にした物＋手入力の支出。データは shop の中に t:'exp' で保存） ===== */
 const KAKEIBO_URL = 'https://takuto-ux.github.io/kakeibo/';
+const SPEAKER_URL = 'https://takuto-ux.github.io/speaker-memo/';
 const EXP_CATS = ['食費', '日用品', '交通費', '趣味', '服・美容', '交際費', '本・学習', 'ガジェット', 'その他'];
 const yen = n => n == null || isNaN(n) ? '—' : '¥' + Math.round(n).toLocaleString();
 const parseYen = v => { const s = String(v ?? '').replace(/[，,\s]/g, ''); let m = s.match(/([\d.]+)万/); if (m) return Math.round(parseFloat(m[1]) * 10000); m = s.match(/\d+/); return m ? +m[0] : null; };
@@ -1334,6 +1337,18 @@ VIEWS.food = () => {
 /* ===== 健康 ===== */
 const MOODS = ['😣', '😕', '😐', '🙂', '😄'];
 /* 健康: 手入力の値を優先し、なければ iPhone ヘルスケア（ショートカットから届く hk）の値を使う */
+/* 身長（健康の 'cfg:body' に保存。未設定なら Taku さんの 174.1cm）と BMI */
+const HEIGHT_DEF = 174.1;
+const heightCm = () => { const r = get('health', 'cfg:body'); return r && +r.h > 0 ? +r.h : HEIGHT_DEF; };
+const bmiOf = w => { const h = heightCm() / 100; return w > 0 && h > 0 ? Math.round(w / (h * h) * 10) / 10 : null; };
+const bmiLab = b => b == null ? '' : b < 18.5 ? '低体重' : b < 25 ? '普通体重' : b < 30 ? '肥満（1度）' : '肥満（2度以上）';
+const lastWeight = upTo => { const r = recs('health').filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.id) && x.id <= upTo && hv(x).w != null).sort((a, b) => b.id.localeCompare(a.id))[0]; return r ? { d: r.id, w: +hv(r).w } : null; };
+function bmiCard(d) {
+  const lw = lastWeight(d), b = lw ? bmiOf(lw.w) : null, h = heightCm();
+  return `<div class="card bmic"><div class="pad"><div class="bmr"><div><div class="muted" style="font-weight:700">BMI</div><div class="v num">${b != null ? b.toFixed(1) : "-"}</div></div>
+    <div class="bmm">${b != null ? `<b>${bmiLab(b)}</b><span class="muted">${md(lw.d)}の体重 ${lw.w}kg ÷ 身長${h}cm の2乗</span>` : '<span class="muted">体重を記録すると出ます</span>'}<span class="muted">普通体重は 18.5〜25 未満${b != null ? `（身長${h}cmなら ${Math.round(18.5 * (h / 100) ** 2 * 10) / 10}〜${Math.round(25 * (h / 100) ** 2 * 10) / 10}kg）` : ''}</span></div></div>
+    <div class="row" style="margin-top:10px"><span class="muted">身長</span><input type="number" id="htIn" step="0.1" min="100" max="230" inputmode="decimal" value="${h}" aria-label="身長(cm)" style="max-width:110px"><span class="muted">cm</span><button class="btn sm" data-act="htSave">身長を保存</button></div></div></div>`;
+}
 const hv = h => { const k = h.hk || {}; return { w: h.w ?? k.weight, st: h.st ?? k.steps, sl: h.sl ?? k.sleep, fw: h.w == null && k.weight != null, fst: h.st == null && k.steps != null, fsl: h.sl == null && k.sleep != null }; };
 const fromIp = '<span class="ip">iPhone</span>';
 /* 健康タブで見ている日（null＝今日）。前の日の記録もここで切り替えて見る・直す */
@@ -1380,6 +1395,7 @@ VIEWS.health = () => {
   </div>
   <div class="card" style="margin-top:10px"><div class="pad"><div class="muted" style="font-weight:700;margin-bottom:6px">${isT ? '今日' : 'この日'}の気分</div>
     <div class="row" style="justify-content:space-between">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i + 1}" style="font-size:28px;padding:4px 8px;border-radius:12px;${h.md === i + 1 ? 'background:var(--soft);outline:2px solid var(--g2)' : 'opacity:.6'}" aria-label="気分${i + 1}">${m}</button>`).join('')}</div></div></div>
+  ${bmiCard(t)}
   ${nutCard()}
   <div class="sec"><h3>この2週間</h3><span class="muted">棒＝睡眠　線＝体重</span></div>
   <div class="card"><div class="chart" id="hChart"></div></div>
@@ -1997,6 +2013,7 @@ const ACT = {
   openRecipe: el => { const r = RECIPES.find(x => x.id === el.dataset.id); S.foodTab = 'recipe'; S.foodQ = r ? r.name : ''; S.foodCat = ''; S.foodFav = false; render(); const d = $('#recipeList details.rc'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   foodCat: el => { S.foodCat = el.dataset.v; S.foodFav = false; render(); },
   foodFav: () => { S.foodFav = !S.foodFav; S.foodCat = ''; render(); },
+  htSave: () => { const v = parseFloat(($('#htIn') || {}).value); if (!(v >= 100 && v <= 230)) { toast('身長は cm で入れてください（例 174.1）'); return; } put('health', { ...(get('health', 'cfg:body') || {}), id: 'cfg:body', h: Math.round(v * 10) / 10 }); toast('身長を保存しました'); render(); },
   water: el => { const h = get('health', hDay()) || {}; setHealth('wa', Math.max(0, (h.wa || 0) + +el.dataset.v)); render(); },
   mood: el => { setHealth('md', +el.dataset.v); render(); },
   hDay: el => { const d = el.dataset.d || (el.dataset.v === '0' ? null : addD(hDay(), +el.dataset.v)); S.hday = d && d < today() ? d : null; render(); if (el.dataset.d) window.scrollTo({ top: 0, behavior: 'smooth' }); },
