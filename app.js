@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216h';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -593,7 +593,7 @@ function diaOne(label, d) {
   if (d < DIARY_START) body = `<div class="muted">${md(label === '1週間前' ? addD(DIARY_START, 7) : (() => { const x = pd(DIARY_START); return ymd(new Date(x.getFullYear(), x.getMonth() + 1, x.getDate())); })())}から出ます（${md(DIARY_START)}に書き始めたため）</div>`;
   else if (!DIA || DIA.day !== today()) body = `<div class="muted">${esc(diaErr || '読み込み中…')}</div>`;
   else if (!c && !mi) body = '<div class="muted">この日のふりかえりはありません</div>';
-  else body = `${c && c.summary ? `<div class="dsm">${esc(c.summary)}</div>` : ''}${c && list(c.did).length ? `<div class="muted">やったこと：${esc(list(c.did).slice(0, 3).join('／'))}</div>` : ''}${mi ? `<div class="dmi">${esc(String(mi.text).slice(0, 160))}</div>` : ''}`;
+  else body = `${c && c.summary ? `<div class="dsm">${esc(c.summary)}</div>` : ''}${c && list(c.did).length ? `<div class="muted">やったこと：${esc(list(c.did).slice(0, 3).join('／'))}</div>` : ''}${mi && mi.th ? `<button class="dph" data-act="diaPhoto" data-v="${d}" aria-label="写真を大きく見る"><img src="${esc(mi.th)}" alt=""></button>` : ''}${mi && mi.text ? `<div class="dmi">${esc(String(mi.text).slice(0, 160))}</div>` : ''}`;
   return `<div class="dia1"><div class="dl"><b>${label}</b><span class="num">${md(d)}</span></div>${body}</div>`;
 }
 const diaInner = () => { const t = today(); return `<div class="dlh"><b>${IC.book}ふりかえりを見返す</b><span></span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">日記を書く ›</a></div>
@@ -2322,13 +2322,21 @@ VIEWS.search = () => {
   <div class="search">${IC.search}<input id="gq" data-on="gq" type="search" value="${esc(S.gq || '')}" placeholder="商品・場所・お店・レシピ・日記・予定" aria-label="ホーム全体を検索" enterkeyhint="search" autocomplete="off"></div>
   <div id="srchRes">${srchHtml()}</div></div>`;
 };
-function diaDaySheet(d) {
-  const v = (SRCH.dia || {})[d] || {}, c = v.claude || {}, li = xs => (xs || []).length ? `<ul class="mp">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+async function loadDiaPhoto(d) {
+  try { const r = await api('diaryPhotoGet', { date: d });
+    const i = $('#dpFull'), n = $('#dpNote');
+    if (r && r.data && /^data:image\/jpeg;base64,/.test(r.data)) { if (i) i.src = r.data; if (n) n.remove(); } else if (n) n.textContent = '大きい写真は見つかりませんでした'; }
+  catch (e) { const n = $('#dpNote'); if (n) n.textContent = /unknown action/.test(e.message) ? 'ホームの Apps Script の更新待ちです' : e.message; }
+}
+function diaDaySheet(d, src) {
+  const v = (src || SRCH.dia || {})[d] || {}, c = v.claude || {}, li = xs => (xs || []).length ? `<ul class="mp">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   openSheet(`<h2>${md(d)} のふりかえり<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
   ${c.summary ? `<p style="line-height:1.7">${esc(c.summary)}</p>` : ''}
   ${(c.did || []).length ? `<div class="mh">やったこと</div>${li(c.did)}` : ''}${(c.withClaude || []).length ? `<div class="mh">Claude と</div>${li(c.withClaude)}` : ''}${(c.next || []).length ? `<div class="mh">次にやること</div>${li(c.next)}` : ''}
+  ${v.mine && v.mine.th ? `<div class="mh">写真</div><img class="dpf" id="dpFull" src="${esc(v.mine.th)}" alt=""><div class="muted" id="dpNote">大きい写真を読み込み中…</div>` : ''}
   ${v.mine && v.mine.text ? `<div class="mh">自分のひとこと</div><div class="pre">${esc(v.mine.text)}</div>` : ''}
   <a class="btn" href="${SCHEDULE_URL}" target="_blank" rel="noopener" style="margin-top:12px">${IC.ext}スケジュールで開く</a>`);
+  if (v.mine && v.mine.th) loadDiaPhoto(d);
 }
 
 /* ===== 週次レビュー（日〜土の1週間。日曜は終わったばかりの週を出す） ===== */
@@ -2343,7 +2351,7 @@ async function loadRevDia(ws) {
 }
 function weekReview(ws) {
   const we = addD(ws, 6), t = today(), inW = d => d >= ws && d <= we, past = Math.min(7, Math.max(0, Math.round((pd(t) - pd(ws)) / 864e5) + 1));
-  const dia = REV.dia[ws], diaDays = dia ? Object.keys(dia).filter(inW).filter(d => { const v = dia[d] || {}; return (v.mine && v.mine.text) || v.claude; }).length : null;
+  const dia = REV.dia[ws], diaDays = dia ? Object.keys(dia).filter(inW).filter(d => { const v = dia[d] || {}; return (v.mine && (v.mine.text || v.mine.th)) || v.claude; }).length : null;
   const sw = sleepWeek(we);
   const G = gymInfo(), gw = G.wos.filter(w => inW(w.date)), gDays = new Set(gw.map(w => w.date)).size, gParts = [...new Set(gw.flatMap(w => w.items.map(G.partOf)))];
   const xs = exps().filter(e => inW(e.d || '')), spend = xs.reduce((a, e) => a + (+e.amt || 0), 0);
@@ -2502,6 +2510,7 @@ Object.assign(ACT, {
   srMeal: el => { const k = el.dataset.id; S.then = () => openSheet(`<h2>${esc(MEAL_RECIPES[k].name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${mealRecipeHtml(k, museRecipes().filter(r => museKey(r) === k))}</div>`); go('food'); },
   srMuse: el => { const r = get('food', el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>レシピ<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${museRecipeHtml(r)}</div>`); go('food'); },
   srRcp: el => { const r = RECIPES.find(x => x.id === el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>${esc(r.name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet"><div class="row" style="gap:6px;margin-bottom:8px"><span class="tag">${esc(r.cat || '')}</span><span class="tag">約${r.min}分</span></div><div class="mh">材料</div><div class="pre">${esc(r.ing)}</div><div class="mh">作り方</div><ol class="ms">${(r.steps || []).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol></div>`); go('food'); },
+  diaPhoto: el => diaDaySheet(el.dataset.v, (DIA && DIA.days) || {}),
   srDia: el => diaDaySheet(el.dataset.id),
   srAll: el => { S.srAll = el.dataset.v; updSrch(); },
   catEdit: () => catSheet(),

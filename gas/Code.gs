@@ -125,6 +125,8 @@ function route_(req) {
     case 'trainIn': return trainIn_(req);
     case 'diary': return diary_(req);
     case 'diaryPut': return diaryPut_(req);
+    case 'diaryPhoto': return diaryPhoto_(req);
+    case 'diaryPhotoGet': return diaryPhotoGet_(req);
     case 'backupInfo': return backupInfo_();
     case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
@@ -315,18 +317,65 @@ function diary_(req) {
   const mine = read_('diary'), cl = diaryClaude_(from, to), days = {};
   const inR = d => d >= from && d <= to;
   Object.keys(cl.days).forEach(d => { if (inR(d)) (days[d] = days[d] || {}).claude = cl.days[d]; });
-  Object.keys(mine).forEach(d => { const r = mine[d]; if (inR(d) && r && !r.del && r.text) (days[d] = days[d] || {}).mine = r; });
+  Object.keys(mine).forEach(d => { const r = mine[d]; if (inR(d) && r && !r.del && (r.text || r.ph)) (days[d] = days[d] || {}).mine = r; });
   return { from, to, days, claudeError: cl.error };
 }
-/** 自分の一言を保存（空なら消す） */
+/** 自分の一言を保存（空なら消す。写真が付いている日は写真を残す） */
 function diaryPut_(req) {
   const d = ymd_(req.date, '');
   if (!d) throw new Error('bad date');
   const text = String(req.text || '').slice(0, 4000);
+  const cur = read_('diary')[d] || {};
   const rec = { d, text, u: Date.now() };
-  if (!text.trim()) rec.del = 1;
+  if (cur.ph && !cur.del) { rec.ph = 1; rec.th = cur.th || ''; rec.pu = cur.pu || 0; }
+  if (!text.trim() && !rec.ph) rec.del = 1;
   put_('diary', { [d]: rec });
   return rec;
+}
+
+/* ===== 写真日記（ふりかえりに写真を1枚）
+ * - 写真の本体: HomeApp/diary_photos/diary_photo_yyyy-MM-dd.jpg（スマホ側で長い辺1280pxに縮めたJPEG）
+ * - diary.json には小さなサムネイル（th, 長い辺240px）と ph:1 だけを入れる（同期のデータを重くしないため）
+ */
+const DIARY_PHOTO_MAX = 4 * 1024 * 1024, DIARY_TH_MAX = 60000;
+function diaryPhotoFolder_() { const r = root_(), it = r.getFoldersByName('diary_photos'); return it.hasNext() ? it.next() : r.createFolder('diary_photos'); }
+function diaryPhotoName_(d) { return 'diary_photo_' + d + '.jpg'; }
+function diaryPhotoTrash_(d) { const it = diaryPhotoFolder_().getFilesByName(diaryPhotoName_(d)); while (it.hasNext()) it.next().setTrashed(true); }
+function jpegB64_(v, max) {
+  const m = String(v || '').match(/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/);
+  if (!m || m[1].length > max) return null;
+  return m[1];
+}
+/** {date, data:'data:image/jpeg;base64,…', th:'data:image/jpeg;base64,…'} で付ける／替える。{date, del:1} で外す */
+function diaryPhoto_(req) {
+  const d = ymd_(req.date, '');
+  if (!d) throw new Error('bad date');
+  const cur = read_('diary')[d] || {};
+  const text = cur.del ? '' : String(cur.text || '');
+  const now = Date.now();
+  if (req.del) {
+    diaryPhotoTrash_(d);
+    const rec = { d, text, u: now };
+    if (!text.trim()) rec.del = 1;
+    put_('diary', { [d]: rec });
+    return rec;
+  }
+  const b64 = jpegB64_(req.data, Math.ceil(DIARY_PHOTO_MAX * 4 / 3)), th = jpegB64_(req.th, DIARY_TH_MAX);
+  if (!b64) throw new Error('写真の形式か大きさが合いません');
+  if (!th) throw new Error('サムネイルの形式か大きさが合いません');
+  diaryPhotoTrash_(d);
+  diaryPhotoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', diaryPhotoName_(d)));
+  const rec = { d, text, ph: 1, th: 'data:image/jpeg;base64,' + th, pu: now, u: now };
+  put_('diary', { [d]: rec });
+  return rec;
+}
+/** 写真の本体を返す {data:'data:image/jpeg;base64,…'}（無ければ data:''） */
+function diaryPhotoGet_(req) {
+  const d = ymd_(req.date, '');
+  if (!d) throw new Error('bad date');
+  const it = diaryPhotoFolder_().getFilesByName(diaryPhotoName_(d));
+  if (!it.hasNext()) return { d, data: '' };
+  return { d, data: 'data:image/jpeg;base64,' + Utilities.base64Encode(it.next().getBlob().getBytes()) };
 }
 function testDiary() { Logger.log(JSON.stringify(diary_({ from: '2026-12-01', to: '2026-12-31' }))); }
 
