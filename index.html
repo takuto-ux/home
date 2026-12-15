@@ -65,6 +65,20 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 [data-theme=dark] .chip.on{background:#0f7a55;border-color:#0f7a55}
 .chips.sm .chip{padding:4px 11px;font-size:12px}
 .chips.sm .chip.on{background:var(--soft);color:var(--acc);border-color:var(--g2)}
+.gtiles{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
+.gtiles::-webkit-scrollbar{display:none}
+.gt{flex:none;min-width:78px;padding:10px 10px 8px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--tx);font:inherit;cursor:pointer}
+.gt svg{width:26px;height:26px;color:var(--acc)}
+.gt b{font-size:12px;line-height:1.25;text-align:center;white-space:nowrap}
+.gt small{font-size:11px;color:var(--sub)}
+.gt.zero{opacity:.5}
+.gt.on{background:var(--g);border-color:var(--g);color:#fff;opacity:1}
+.gt.on svg{color:var(--lime)}
+.gt.on small{color:rgba(255,255,255,.8)}
+[data-theme=dark] .gt.on{background:#0f7a55;border-color:#0f7a55}
+.gsec{display:flex;align-items:center;gap:10px;margin:14px 16px 0}
+.gsec .gi{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--acc)}
+.gsec b{font-size:18px;font-weight:800}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:12px;background:var(--soft);color:var(--acc);font-weight:600;font-size:14px}
 .btn.pri{background:var(--g);color:#fff}
 [data-theme=dark] .btn.pri{background:#0f7a55}
@@ -404,10 +418,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261215h"></script>
-<script src="words.js?v=20261215h"></script>
-<script src="toeic.js?v=20261215h"></script>
-<script src="code.js?v=20261215h"></script>
-<script src="app.js?v=20261215h"></script>
+<script src="data.js?v=20261215i"></script>
+<script src="words.js?v=20261215i"></script>
+<script src="toeic.js?v=20261215i"></script>
+<script src="code.js?v=20261215i"></script>
+<script src="app.js?v=20261215i"></script>
 </body>
 </html>
