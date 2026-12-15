@@ -121,6 +121,8 @@ function route_(req) {
     case 'healthIn': return healthIn_(req);
     case 'traininfo': return traininfo_();
     case 'trainIn': return trainIn_(req);
+    case 'diary': return diary_(req);
+    case 'diaryPut': return diaryPut_(req);
   }
   throw new Error('unknown action');
 }
@@ -271,3 +273,62 @@ function trainParse_(html) {
 
 // エディタで実行して確認する用
 function testTraininfo() { Logger.log(PropertiesService.getScriptProperties().getProperty('TRAIN_DEBUG')); }
+
+/* ===== ふりかえり日記（スケジュールアプリの日記欄） =====
+ * - 自分で書いた分: HomeApp フォルダの diary.json（id = 日付 yyyy-MM-dd → {d, text, u}）
+ * - Claude（Claude Duet）が毎晩書く分: マイドライブの「ふりかえり日記_Claude.json」（Claude が作って更新する。こちらは読むだけ）
+ *   形式: {"v":1,"days":{"2026-12-15":{"summary":"…","did":["…"],"withClaude":["…"],"next":["…"],"at":"…"}}}
+ */
+const DIARY_CLAUDE_NAME = 'ふりかえり日記_Claude.json';
+function ymd_(v, fb) {
+  const m = String(v || '').trim().replace(/\//g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : fb;
+}
+function diaryClaudeFile_() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty('DIARY_CLAUDE_ID');
+  if (id) {
+    try { const f = DriveApp.getFileById(id); if (!f.isTrashed() && f.getName() === DIARY_CLAUDE_NAME) return f; } catch (e) { }
+  }
+  let best = null;
+  const it = DriveApp.getFilesByName(DIARY_CLAUDE_NAME);
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed()) continue;
+    if (!best || f.getLastUpdated() > best.getLastUpdated()) best = f;
+  }
+  if (best) p.setProperty('DIARY_CLAUDE_ID', best.getId());
+  return best;
+}
+function diaryClaude_() {
+  const f = diaryClaudeFile_();
+  if (!f) return { found: false, days: {} };
+  try {
+    const o = JSON.parse(f.getBlob().getDataAsString('UTF-8').replace(/^\uFEFF/, '')) || {};
+    return { found: true, days: o.days || {}, at: f.getLastUpdated().getTime() };
+  } catch (e) {
+    return { found: true, days: {}, error: 'Claudeの日記ファイルを読めませんでした' };
+  }
+}
+/** from〜to（yyyy-MM-dd）の日記。{days:{日付:{claude, mine}}, claudeFile, claudeError} */
+function diary_(req) {
+  const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const from = ymd_(req.from, today), to = ymd_(req.to, from);
+  const mine = read_('diary'), cl = diaryClaude_(), days = {};
+  const inR = d => d >= from && d <= to;
+  Object.keys(cl.days).forEach(d => { if (inR(d)) (days[d] = days[d] || {}).claude = cl.days[d]; });
+  Object.keys(mine).forEach(d => { const r = mine[d]; if (inR(d) && r && !r.del && r.text) (days[d] = days[d] || {}).mine = r; });
+  return { from, to, days, claudeFile: cl.found, claudeError: cl.error || '' };
+}
+/** 自分の一言を保存（空なら消す） */
+function diaryPut_(req) {
+  const d = ymd_(req.date, '');
+  if (!d) throw new Error('bad date');
+  const text = String(req.text || '').slice(0, 4000);
+  const rec = { d, text, u: Date.now() };
+  if (!text.trim()) rec.del = 1;
+  put_('diary', { [d]: rec });
+  return rec;
+}
+function testDiary() { Logger.log(JSON.stringify(diary_({ from: '2026-12-01', to: '2026-12-31' }))); }
+
