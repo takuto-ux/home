@@ -533,6 +533,27 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .gyi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.gyi label{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--sub)}
 .gyi input{width:68px;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
 .gyw{font-size:12px;margin-top:4px}
+/* 円グラフ・献立の栄養・週のまとめ */
+.piec{display:flex;align-items:center;gap:14px;padding:14px}.pie{width:132px;height:132px;flex:none}
+.pie .pt1{font-size:9px;fill:var(--sub)}.pie .pt2{font-size:12px;font-weight:700;fill:var(--ink)}
+.pil{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.pil div{display:flex;align-items:center;gap:6px;font-size:13px}
+.pil i{width:10px;height:10px;border-radius:3px;flex:none}.pil span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pil small{width:34px;text-align:right;color:var(--sub)}
+@media (max-width:360px){.piec{flex-direction:column;align-items:stretch}.pie{align-self:center}}
+.catr{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}.catr:last-child{border-bottom:none}
+.catr input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}.catr .muted{font-size:12px;width:40px;text-align:right}
+.dnut{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 6px;font-size:12.5px}.dnut .num{font-weight:700}.dnut .muted{font-size:11.5px}
+.pt{font-style:normal;display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:8px;background:var(--soft);color:var(--sub);font-size:11.5px}
+.pt.rep{background:rgba(232,163,58,.18);color:#a46a10}.pt b{font-size:10px}
+.dnut .warn,.pt.warn{color:#c0395c}.pt.warn{background:rgba(224,90,122,.15)}
+.nwsw{display:flex;gap:10px;align-items:flex-start;margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.nwsw input{width:auto;margin-top:3px}.nwsw>span{display:flex;flex-direction:column;gap:2px}.nwsw .muted{font-size:12px;line-height:1.5}
+.rvs{position:relative;z-index:2;display:flex;align-items:center;gap:10px;max-width:1148px;width:calc(100% - 32px);margin:10px auto 0;padding:11px 14px;border-radius:14px;background:linear-gradient(135deg,#00402c,#0b6a48);color:#fff}
+.rvs>svg{width:18px;height:18px;color:var(--lime);flex:none}.rvs>span{flex:1;display:flex;flex-direction:column}.rvs .muted{color:rgba(255,255,255,.75);font-size:12px}
+.rvg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 16px 0}
+.rvb{padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.rvb .l{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)}.rvb .l svg{width:15px;height:15px}
+.rvb .v{font-size:24px;font-weight:800;margin:4px 0 2px}.rvb .v small{font-size:13px;font-weight:600;color:var(--sub);margin-left:2px}.rvb .muted{font-size:11.5px;line-height:1.5}
+.rvb:last-child{grid-column:1/-1}
 /* 家計簿の入力 */
 #expForm label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 #expForm input,#expForm select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
@@ -555,10 +576,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216e"></script>
-<script src="words.js?v=20261216e"></script>
-<script src="toeic.js?v=20261216e"></script>
-<script src="code.js?v=20261216e"></script>
-<script src="app.js?v=20261216e"></script>
+<script src="data.js?v=20261216f"></script>
+<script src="words.js?v=20261216f"></script>
+<script src="toeic.js?v=20261216f"></script>
+<script src="code.js?v=20261216f"></script>
+<script src="app.js?v=20261216f"></script>
 </body>
 </html>

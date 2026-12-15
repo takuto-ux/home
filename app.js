@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -443,6 +443,7 @@ VIEWS.home = () => {
     ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
   <a class="hsrch" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>
   ${annivHtml()}
+  ${pd(today()).getDay() === 0 ? `<a class="rvs" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : ''}
   <div id="bkWarn">${bkWarnHtml()}</div>
   ${wremHtml()}
   <div class="dlbox" id="dlBox">${dlHtml()}</div>
@@ -602,6 +603,42 @@ const diaInner = () => { const t = today(); return `<div class="dlh"><b>${IC.boo
 const KAKEIBO_URL = 'https://takuto-ux.github.io/kakeibo/';
 const SPEAKER_URL = 'https://takuto-ux.github.io/speaker-memo/';
 const EXP_CATS = ['食費', '日用品', '交通費', '趣味', '服・美容', '交際費', '本・学習', 'ガジェット', 'その他'];
+/* 支出の分類は追加・名前の変更・並べ替えができる（買い物のデータに 'cfg:expcats' として保存）。「その他」は必ず残す */
+const expCats = () => { const r = get('shop', 'cfg:expcats'), xs = r && Array.isArray(r.cats) && r.cats.length ? r.cats.filter(Boolean) : EXP_CATS.slice(0, -1); return [...new Set([...xs.filter(c => c !== 'その他'), 'その他'])]; };
+const PIE_COL = ['#0b7a52', '#e8a33a', '#2b6cd4', '#e05a7a', '#8a5cd6', '#1aa7b8', '#c5a000', '#e86a1a', '#6b8e23', '#b0558f', '#4f6d7a', '#9aa5a0'];
+function pieSvg(rows, total) {
+  if (!total) return '';
+  let a = -Math.PI / 2; const R = 54, r = 32, cx = 64, cy = 64;
+  const pt = (ang, rad) => `${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`;
+  const segs = rows.map(([, v], i) => {
+    const f = v / total, b = a + f * Math.PI * 2, big = f > .5 ? 1 : 0, col = PIE_COL[i % PIE_COL.length];
+    const d = f >= .9999 ? `M ${pt(-Math.PI / 2, R)} A ${R} ${R} 0 1 1 ${pt(Math.PI * 1.5 - .0001, R)} L ${pt(Math.PI * 1.5 - .0001, r)} A ${r} ${r} 0 1 0 ${pt(-Math.PI / 2, r)} Z`
+      : `M ${pt(a, R)} A ${R} ${R} 0 ${big} 1 ${pt(b, R)} L ${pt(b, r)} A ${r} ${r} 0 ${big} 0 ${pt(a, r)} Z`;
+    a = b; return `<path d="${d}" fill="${col}" stroke="var(--card)" stroke-width="1.5"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 128 128" class="pie" role="img" aria-label="カテゴリ別の割合">${segs}<text x="64" y="61" text-anchor="middle" class="pt1">合計</text><text x="64" y="76" text-anchor="middle" class="pt2">${yen(total)}</text></svg>`;
+}
+function pieCard(byCat, total) {
+  if (!byCat.length) return '';
+  return `<div class="sec"><h3>カテゴリ別</h3><button class="lnk" data-act="catEdit">カテゴリを編集</button></div>
+  <div class="card piec">${pieSvg(byCat, total)}<div class="pil">${byCat.map(([c, v], i) => `<div><i style="background:${PIE_COL[i % PIE_COL.length]}"></i><span>${esc(c)}</span><b class="num">${yen(v)}</b><small class="num">${Math.round(v / total * 100)}%</small></div>`).join('')}</div></div>`;
+}
+function catSheet() {
+  const cs = expCats(), used = c => exps().filter(e => e.cat === c).length;
+  openSheet(`<h2>支出のカテゴリ<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="card" style="margin:0">${cs.map((c, i) => `<div class="catr"><input data-cat-old="${esc(c)}" value="${esc(c)}" ${c === 'その他' ? 'disabled' : ''} aria-label="カテゴリ名"><span class="muted num">${used(c)}件</span>
+    ${c === 'その他' ? '' : `<button class="icb" data-act="catMove" data-i="${i}" data-v="-1" aria-label="上へ"${i ? '' : ' disabled style="opacity:.3"'}>↑</button><button class="icb" data-act="catDel" data-v="${esc(c)}" aria-label="削除">${IC.trash}</button>`}</div>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><input id="catNew" placeholder="新しいカテゴリ（例 買い物）" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px"><button class="btn pri" data-act="catAdd">${IC.plus}追加</button></div>
+  <p class="muted" style="margin-top:10px;font-size:12px;line-height:1.6">名前を変えると、そのカテゴリの今までの支出もいっしょに変わります。削除したカテゴリの支出は「その他」になります。</p>`);
+}
+function setCats(cats) { put('shop', { id: 'cfg:expcats', cats: [...new Set(cats.map(c => String(c).trim().slice(0, 20)).filter(c => c && c !== 'その他'))] }); }
+function renameCat(a, b) {
+  b = String(b || '').trim().slice(0, 20);
+  if (!b || a === b || a === 'その他') return;
+  const cs = expCats(); if (cs.includes(b)) { toast('同じ名前のカテゴリがあります'); return; }
+  setCats(cs.map(c => c === a ? b : c));
+  exps().filter(e => e.cat === a).forEach(e => put('shop', { ...e, cat: b }));
+}
 const yen = n => n == null || isNaN(n) ? '—' : '¥' + Math.round(n).toLocaleString();
 const parseYen = v => { const s = String(v ?? '').replace(/[，,\s]/g, ''); let m = s.match(/([\d.]+)万/); if (m) return Math.round(parseFloat(m[1]) * 10000); m = s.match(/\d+/); return m ? +m[0] : null; };
 const exps = () => recs('shop').filter(r => r.t === 'exp');
@@ -614,7 +651,7 @@ function syncBuyExp() {
   shopItems().filter(i => i.bought).forEach(i => {
     const id = buyExpId(i.id); if (DB.shop[id]) return;
     const m = get('shop', 'm:' + i.id) || {};
-    put('shop', { id, t: 'exp', d: m.u ? ymd(new Date(m.u)) : today(), name: i.name + (i.brand ? `（${i.brand}）` : ''), amt: parseYen(i.price), cat: EXP_CATS.includes(i.cat) ? i.cat : 'その他', from: 'shop', ref: i.id, est: /約|〜|~/.test(i.price || '') ? 1 : 0 });
+    put('shop', { id, t: 'exp', d: m.u ? ymd(new Date(m.u)) : today(), name: i.name + (i.brand ? `（${i.brand}）` : ''), amt: parseYen(i.price), cat: expCats().includes(i.cat) ? i.cat : 'その他', from: 'shop', ref: i.id, est: /約|〜|~/.test(i.price || '') ? 1 : 0 });
     n++;
   });
   return n;
@@ -627,7 +664,7 @@ function expSheet(id) {
     <label for="expD">日付</label><input id="expD" name="d" type="date" value="${esc(e ? e.d : today())}">
     <label for="expN">内容</label><input id="expN" name="name" required value="${esc(e ? e.name : '')}" placeholder="例：昼ごはん">
     <label for="expA">金額（円）</label><input id="expA" name="amt" inputmode="numeric" value="${e && e.amt != null ? e.amt : ''}" placeholder="例：850">
-    <label for="expC">分類</label><select id="expC" name="cat">${EXP_CATS.map(c => `<option ${c === (e ? e.cat : '食費') ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <label for="expC">分類</label><select id="expC" name="cat">${[...expCats(), ...(e && e.cat && !expCats().includes(e.cat) ? [e.cat] : [])].map(c => `<option ${c === (e ? e.cat : expCats()[0]) ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <label for="expM">メモ</label><input id="expM" name="memo" value="${esc(e ? e.memo || '' : '')}">
     ${e && e.from === 'shop' ? `<p class="muted" style="margin-top:8px">買い物ランキングで「買った」にした物から入りました${e.est ? '（金額はランキングの目安なので、実際の金額に直せます）' : ''}。</p>` : ''}
     <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">保存</button>${e ? `<button class="btn" type="button" data-act="expDel" data-id="${esc(id)}">削除</button>` : ''}</div>
@@ -639,13 +676,14 @@ VIEWS.kakei = () => {
   const prev = ymd(new Date(pd(m + '-01').getFullYear(), pd(m + '-01').getMonth() - 1, 1)).slice(0, 7);
   const next = ymd(new Date(pd(m + '-01').getFullYear(), pd(m + '-01').getMonth() + 1, 1)).slice(0, 7);
   const xs = exps().filter(e => ym(e.d || '') === m).sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.u || 0) - (a.u || 0));
-  const tot = monthTotal(m), byCat = EXP_CATS.map(c => [c, xs.filter(e => e.cat === c).reduce((a, e) => a + (+e.amt || 0), 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const tot = monthTotal(m), byCat = [...new Set([...expCats(), ...xs.map(e => e.cat || 'その他')])].map(c => [c, xs.filter(e => (e.cat || 'その他') === c).reduce((a, e) => a + (+e.amt || 0), 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const months = [...new Set(exps().map(e => ym(e.d || '')).filter(Boolean))].sort().reverse().slice(0, 12);
   const [y, mo] = m.split('-').map(Number);
   return hd('家計簿', `<button class="icb" data-act="expAdd" aria-label="支出を追加">${IC.plus}</button>`) + `<div class="page">
   <div class="card hnav"><button class="icb" data-act="km" data-v="${prev}" aria-label="前の月">‹</button><div class="hd8"><b>${y}年${mo}月</b><span class="muted">${m === cur ? '今月' : ''}</span></div><button class="icb" data-act="km" data-v="${next}" aria-label="次の月"${m >= cur ? ' disabled style="opacity:.3"' : ''}>›</button></div>
   <div class="hero2"><div class="l">TOTAL · ${y}/${mo}</div><h2 class="num">${yen(tot.sum)}</h2><div class="row"><span class="tag">${tot.n}件</span>${tot.noAmt ? `<span class="tag">金額なし ${tot.noAmt}件</span>` : ''}${byCat.slice(0, 3).map(([c, v]) => `<span class="tag">${c} ${yen(v)}</span>`).join('')}</div></div>
   <div class="row" style="margin:12px 16px 0;gap:8px"><button class="btn pri" data-act="expAdd">${IC.plus}支出を追加</button><a class="btn" href="${KAKEIBO_URL}" target="_blank" rel="noopener">${IC.ext}家計簿アプリ</a></div>
+  ${pieCard(byCat, byCat.reduce((a, [, v]) => a + v, 0))}
   <div class="sec"><h3>この月の支出</h3><span class="muted">タップで直す</span></div>
   <div class="card">${xs.length ? xs.map(e => `<button class="hrow" data-act="expEdit" data-id="${esc(e.id)}"><b class="num">${md(e.d)}</b><span>${esc(e.name)}${e.from === 'shop' ? ' <span class="tag">買った</span>' : ''} <span class="muted">${esc(e.cat || '')}</span></span><i class="num" style="font-style:normal;font-weight:700">${e.amt == null ? '金額なし' : (e.est ? '約' : '') + yen(e.amt)}</i></button>`).join('') : '<div class="empty">この月の支出はまだありません</div>'}</div>
   ${months.length > 1 ? `<div class="sec"><h3>月ごとの合計</h3></div><div class="card">${months.map(k => `<button class="hrow${k === m ? ' on' : ''}" data-act="km" data-v="${k}"><b class="num">${k.replace('-', '/')}</b><span>${monthTotal(k).n}件</span><i class="num" style="font-style:normal;font-weight:700">${yen(monthTotal(k).sum)}</i></button>`).join('')}</div>` : ''}
@@ -1264,6 +1302,24 @@ function weekShop(ws, plan, adds) {
 /* チェックした時の量（q）と今の量が違えば、増えた分を買っていないのでチェックを外して見せる */
 const buyOn = it => { const r = get('food', it.id) || {}; return !!r.on && (!r.q || r.q === it.text); };
 const buyChanged = it => { const r = get('food', it.id) || {}; return !!r.on && r.q && r.q !== it.text ? r.q : ''; };
+/* 献立の日ごとの栄養（推定）と、主菜の続き。警告は 'cfg:nutwarn' がオンのときだけ（初めはオフ） */
+const PROT = [['鶏', /鶏|ささみ|手羽/], ['豚', /豚/], ['牛', /牛/], ['ひき肉', /ひき肉|合いびき/], ['魚', /鮭|さけ|さば|サバ|鯖|ぶり|ブリ|たら|白身魚|魚|ツナ|えび|エビ/], ['卵', /^卵|たまご|玉子/], ['豆腐', /豆腐/]];
+const protOf = m => {
+  const r = MEAL_RECIPES[(m.rs || [])[0]], names = r ? r.ing.map(x => x[0]) : [];
+  for (const n of [...names, m.dish[0]]) { const h = PROT.find(([, re]) => re.test(n)); if (h) return h[0]; }
+  return '';
+};
+const nutWarn = () => !!(get('food', 'cfg:nutwarn') || {}).on;
+function dayNutInfo(plan) {
+  const D = [0, 1, 2, 3, 4, 5, 6].map(d => {
+    const ms = plan.meals.map((m, i) => ({ m, i })).filter(x => x.m.d === d), ns = ms.map(x => mealNut(x.m)).filter(Boolean);
+    return { d, n: ms.length, kcal: ns.reduce((a, x) => a + x.kcal, 0), p: ns.reduce((a, x) => a + x.p, 0), prot: [...new Set(ms.map(x => protOf(x.m)).filter(Boolean))], ms };
+  });
+  D.forEach((x, k) => { const pv = D[k - 1]; x.rep = pv ? x.prot.filter(c => pv.prot.includes(c)) : []; });
+  const seq = plan.meals.map((m, i) => ({ m, i })).sort((a, b) => a.m.d - b.m.d || (a.m.t === '昼' ? -1 : 1));
+  const same = new Set(); seq.forEach((x, k) => { const pv = seq[k - 1]; if (pv && (x.m.rs || [])[0] && (x.m.rs || [])[0] === (pv.m.rs || [])[0]) same.add(x.i); });
+  return { D, same };
+}
 function weekView() {
   const now = !S.foodWk, ws = viewWs(), plan = planOf(ws), td = now ? pd(today()).getDay() : -1;
   const adds = planAdds(ws);
@@ -1274,7 +1330,7 @@ function weekView() {
   const meal = (m, i) => {
     const done = mealDone(ws, i), rc = recipe(m);
     return `<div class="ml ${done ? 'done' : ''}"><span class="mt ${m.t === '昼' ? 'lu' : 'di'}">${m.t}</span><div class="m">
-      ${m.dish.map(d => `<div class="dn">${esc(d)}</div>`).join('')}${m.note ? `<div class="muted">※ ${esc(m.note)}</div>` : ''}
+      ${m.dish.map((d, k) => `<div class="dn">${esc(d)}${!k && NI.same.has(i) ? ' <i class="pt rep">前の食事と同じ料理</i>' : ''}</div>`).join('')}${m.note ? `<div class="muted">※ ${esc(m.note)}</div>` : ''}
       <div class="row" style="margin-top:6px;gap:6px">${m.rs ? `<button class="btn sm pri" data-act="openMeal" data-i="${i}">${IC.chef}作り方${mealSo(m) ? '<span class="so">それうま</span>' : ''}${museFor(m).length ? `<span class="so">インスタ${museFor(m).length}</span>` : ''}</button>` : rc ? `<button class="btn sm" data-act="openRecipe" data-id="${rc.id}">${IC.chef}作り方</button>` : ''}
       <a class="btn sm" href="https://www.kurashiru.com/search?query=${encodeURIComponent(m.q || m.dish[0])}" target="_blank" rel="noopener">${IC.search}レシピを探す</a>
       ${now ? `<label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-meal="${i}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label>` : ''}</div></div></div>`;
@@ -1284,9 +1340,12 @@ function weekView() {
       <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm pri" data-act="stockOpen" data-id="${esc(r.id)}">${IC.chef}作り方</button>
       ${now ? `<label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-padd="${esc(a.id)}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label>` : ''}
       <button class="btn sm" data-act="stockDel" data-id="${esc(a.id)}">外す</button></div></div></div>`; };
+  const NI = dayNutInfo(plan), warn = nutWarn();
   const days = [0, 1, 2, 3, 4, 5, 6].map(d => {
-    const ms = plan.meals.map((m, i) => [m, i]).filter(([m]) => m.d === d);
+    const ms = plan.meals.map((m, i) => [m, i]).filter(([m]) => m.d === d), x = NI.D[d];
+    const low = warn && x.n && x.p / x.n < 20, rep = x.rep.length;
     return `<div class="dy ${d === td ? 'today' : ''}" id="day-${d}"><div class="dh"><b>${WD[d]}</b><span>${md(addD(ws, d))}</span>${d === td ? '<em>今日</em>' : ''}${d === 0 ? '<em class="buy">買い出し</em>' : ''}</div>
+      ${x.n ? `<div class="dnut"><span class="num">約${(Math.round(x.kcal / 10) * 10).toLocaleString()}kcal</span><span class="num ${low ? 'warn' : ''}">たんぱく質 約${Math.round(x.p)}g</span><span class="muted">${x.n === 1 ? '夜' : '昼・夜'}の${x.n}食</span>${x.prot.map(c => `<i class="pt ${x.rep.includes(c) ? 'rep' : ''} ${warn && x.rep.includes(c) ? 'warn' : ''}">${c}${x.rep.includes(c) ? '<b>続</b>' : ''}</i>`).join('')}</div>` : ''}
       ${ms.map(([m, i]) => meal(m, i)).join('')}${adds.filter(a => a.d === d).sort((a, b) => a.tm.localeCompare(b.tm)).map(addMeal).join('')}</div>`;
   }).join('');
   const wkSeg = `<div class="seg" style="margin-top:12px">${[[0, '今週'], [1, '来週']].map(([k, l]) => `<button data-act="foodWk" data-v="${k}" class="${(S.foodWk || 0) === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -1302,8 +1361,10 @@ function weekView() {
   }).join('')}`).join('')}${SH.seas.length ? `<div class="bg2">調味料など（家にあるか確認）</div><div class="bseas">${SH.seas.map(esc).join('・')}</div>` : ''}</div>
   <p class="muted" style="margin:8px 16px 0">今週の献立と、ストックから入れたレシピの材料をまとめています。同じ材料は数量を合計し、個・本などは切り上げて表示します。</p>
   ${plan.tip ? `<p class="muted" style="margin:8px 16px 0">冷凍のメモ：${esc(plan.tip)}</p>` : ''}
-  <div class="sec"><h3>献立</h3><span class="muted">「作った」で消し込み</span></div>
+  <div class="sec"><h3>献立</h3><a class="lnk" href="#review">週のまとめ ›</a></div>
+  <p class="muted" style="margin:0 16px 8px;font-size:12px;line-height:1.6">日ごとの kcal・たんぱく質は献立の分だけの推定です（朝ごはん・間食は入りません。主食のない食事はごはん150gを足しています）。「続」は前の日と同じ主な食材、「前の食事と同じ料理」は続けて同じ料理の印です。</p>
   <div class="card">${days}</div>
+  <label class="nwsw"><input type="checkbox" data-nutwarn ${warn ? 'checked' : ''}><span><b>栄養の警告を表示する</b><span class="muted">今はオフ。オンにすると、たんぱく質が1食20g未満の日と、続いている食材を色で知らせます（一人暮らしを始めたら）。</span></span></label>
   ${stockHtml(ws)}`;
 }
 /* 献立の料理ごとの、はじめてでも作れる作り方（MEAL_RECIPES は data.js）＋ muse が受け取ったレシピ */
@@ -2106,7 +2167,7 @@ let gymBusy = false, gymAt = 0;
 async function loadGym() {
   if (!pass || gymBusy || Date.now() - gymAt < 5 * 60e3) return;
   gymBusy = true; gymAt = Date.now();
-  try { const d = await api('get', { key: 'gym' }); if (d && typeof d === 'object') { localStorage.setItem('hm_gym', JSON.stringify(d)); const b = $('#gymBox'); if (b) b.innerHTML = gymInner(); } }
+  try { const d = await api('get', { key: 'gym' }); if (d && typeof d === 'object') { localStorage.setItem('hm_gym', JSON.stringify(d)); const b = $('#gymBox'); if (b) b.innerHTML = gymInner(); if (route() === 'review') render(); } }
   catch (e) { } finally { gymBusy = false; }
 }
 function gymInfo() {
@@ -2265,6 +2326,46 @@ function diaDaySheet(d) {
   <a class="btn" href="${SCHEDULE_URL}" target="_blank" rel="noopener" style="margin-top:12px">${IC.ext}スケジュールで開く</a>`);
 }
 
+/* ===== 週次レビュー（日〜土の1週間。日曜は終わったばかりの週を出す） ===== */
+const revDefault = () => pd(today()).getDay() === 0 ? addD(weekStart(), -7) : weekStart();
+const REV = { dia: {}, err: '', busy: 0 };
+async function loadRevDia(ws) {
+  if (!pass || REV.dia[ws] || REV.busy) return;
+  REV.busy++;
+  try { const d = await api('diary', { from: ws, to: addD(ws, 6) }); REV.dia[ws] = (d && d.days) || {}; REV.err = ''; }
+  catch (e) { REV.err = /unknown action/.test(e.message) ? 'ホームの Apps Script の更新待ちです' : e.message; }
+  finally { REV.busy--; if (route() === 'review') render(); }
+}
+function weekReview(ws) {
+  const we = addD(ws, 6), t = today(), inW = d => d >= ws && d <= we, past = Math.min(7, Math.max(0, Math.round((pd(t) - pd(ws)) / 864e5) + 1));
+  const dia = REV.dia[ws], diaDays = dia ? Object.keys(dia).filter(inW).filter(d => { const v = dia[d] || {}; return (v.mine && v.mine.text) || v.claude; }).length : null;
+  const sw = sleepWeek(we);
+  const G = gymInfo(), gw = G.wos.filter(w => inW(w.date)), gDays = new Set(gw.map(w => w.date)).size, gParts = [...new Set(gw.flatMap(w => w.items.map(G.partOf)))];
+  const xs = exps().filter(e => inW(e.d || '')), spend = xs.reduce((a, e) => a + (+e.amt || 0), 0);
+  const byCat = [...new Set(xs.map(e => e.cat || 'その他'))].map(c => [c, xs.filter(e => (e.cat || 'その他') === c).reduce((a, e) => a + (+e.amt || 0), 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const plan = planOf(ws), adds = planAdds(ws), mTot = plan.meals.length + adds.length, mDone = plan.meals.filter((m, i) => mealDone(ws, i)).length + adds.filter(a => a.on).length;
+  const due = ws <= weekStart() ? (ws === weekStart() ? plan.meals.filter(m => addD(ws, m.d) <= t).length + adds.filter(a => addD(ws, a.d) <= t).length : mTot) : 0;
+  return { ws, we, past, diaDays, sw, gDays, gN: gw.length, gParts, spend, nExp: xs.length, byCat, mTot, mDone, due };
+}
+VIEWS.review = () => {
+  const ws = S.revWs || revDefault(), R = weekReview(ws), cur = ws === weekStart();
+  loadRevDia(ws); loadGym();
+  const box = (ic, l, v, sub) => `<div class="rvb"><div class="l">${ic}${l}</div><div class="v num">${v}</div><div class="muted">${sub}</div></div>`;
+  const rate = R.mTot ? Math.round(R.mDone / R.mTot * 100) : null;
+  return hd('週のまとめ') + `<div class="page">
+  <div class="card hnav"><button class="icb" data-act="revWk" data-v="${addD(ws, -7)}" aria-label="前の週">‹</button><div class="hd8"><b>${md(ws)}〜${md(R.we)}</b><span class="muted">${cur ? '今週（途中）' : ws === addD(weekStart(), -7) ? '先週' : ''}</span></div><button class="icb" data-act="revWk" data-v="${addD(ws, 7)}" aria-label="次の週"${ws >= weekStart() ? ' disabled style="opacity:.3"' : ''}>›</button></div>
+  <div class="rvg">
+    ${box(IC.book, 'ふりかえり', R.diaDays == null ? '-' : `${R.diaDays}<small>/${R.past}日</small>`, R.diaDays == null ? esc(REV.err || (pass ? '読み込み中…' : 'ログインすると出ます')) : '日記を書いた日')}
+    ${box(IC.moon, '睡眠の平均', R.sw.avg == null ? '-' : `${hLen(R.sw.avg)}`, R.sw.n ? `${R.sw.n}日分${R.sw.bed != null ? ` · 就寝 ${m2hm(R.sw.bed)}` : ''}${R.sw.wake != null ? ` · 起床 ${m2hm(R.sw.wake)}` : ''}` : '記録なし')}
+    ${box(IC.fire, '筋トレ', `${R.gDays}<small>回</small>`, R.gDays ? esc(R.gParts.join('・')) : '筋トレアプリの記録なし')}
+    ${box(IC.wallet, '支出の合計', yen(R.spend), R.nExp ? esc(R.byCat.slice(0, 3).map(([c, v]) => `${c} ${yen(v)}`).join(' · ')) : '記録なし')}
+    ${box(IC.chef, '献立の実施率', rate == null ? '-' : `${rate}<small>%</small>`, `${R.mDone}/${R.mTot}食 作った${cur && R.due < R.mTot ? `（今日までの予定 ${R.due}食）` : ''}`)}
+  </div>
+  <div class="row" style="margin:14px 16px 0;gap:8px"><button class="btn pri" data-act="revNext">${IC.chef}来週の献立と買い出し</button><button class="btn" data-act="revFood">今週の献立</button></div>
+  <p class="muted" style="margin:12px 16px 0;font-size:12px;line-height:1.7">日曜〜土曜の1週間です。日曜は終わったばかりの週を出します。支出はこのホームの家計簿に入れた分、筋トレは筋トレアプリの記録、睡眠は健康タブの記録から数えています。</p>
+  </div>`;
+};
+
 const ACT = {
   clang: el => { S.cl = el.dataset.v; localStorage.setItem('hm_cl', S.cl); S.cshow = null; S.cfq = null; render(); },
   ctab: el => { S.ctab = el.dataset.v; S.cshow = null; S.cfq = null; render(); },
@@ -2288,7 +2389,7 @@ const ACT = {
   bought: el => {
     const id = 'm:' + el.dataset.id, m = get('shop', id) || { id }, on = !m.bought, eid = buyExpId(el.dataset.id);
     put('shop', { ...m, id, bought: on });
-    if (on && !get('shop', eid)) { const it = shopItems().find(i => i.id === el.dataset.id) || {}; put('shop', { id: eid, t: 'exp', d: today(), name: (it.name || '') + (it.brand ? `（${it.brand}）` : ''), amt: parseYen(it.price), cat: EXP_CATS.includes(it.cat) ? it.cat : 'その他', from: 'shop', ref: el.dataset.id, est: /約|〜|~/.test(it.price || '') ? 1 : 0 }); toast('家計簿に支出として入れました'); }
+    if (on && !get('shop', eid)) { const it = shopItems().find(i => i.id === el.dataset.id) || {}; put('shop', { id: eid, t: 'exp', d: today(), name: (it.name || '') + (it.brand ? `（${it.brand}）` : ''), amt: parseYen(it.price), cat: expCats().includes(it.cat) ? it.cat : 'その他', from: 'shop', ref: el.dataset.id, est: /約|〜|~/.test(it.price || '') ? 1 : 0 }); toast('家計簿に支出として入れました'); }
     if (!on && get('shop', eid)) { del('shop', eid); toast('家計簿から外しました'); }
     render();
   },
@@ -2397,6 +2498,13 @@ Object.assign(ACT, {
   srRcp: el => { const r = RECIPES.find(x => x.id === el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>${esc(r.name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet"><div class="row" style="gap:6px;margin-bottom:8px"><span class="tag">${esc(r.cat || '')}</span><span class="tag">約${r.min}分</span></div><div class="mh">材料</div><div class="pre">${esc(r.ing)}</div><div class="mh">作り方</div><ol class="ms">${(r.steps || []).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol></div>`); go('food'); },
   srDia: el => diaDaySheet(el.dataset.id),
   srAll: el => { S.srAll = el.dataset.v; updSrch(); },
+  catEdit: () => catSheet(),
+  revWk: el => { S.revWs = el.dataset.v > weekStart() ? weekStart() : el.dataset.v; render(); },
+  revNext: () => { S.foodTab = 'week'; S.foodWk = pd(today()).getDay() === 0 ? 0 : 1; go('food'); },
+  revFood: () => { S.foodTab = 'week'; S.foodWk = 0; go('food'); },
+  catAdd: () => { const v = ($('#catNew').value || '').trim(); if (!v) return; if (expCats().includes(v)) { toast('同じ名前のカテゴリがあります'); return; } setCats([...expCats(), v]); catSheet(); if (route() === 'kakei') render(); },
+  catDel: el => { const c = el.dataset.v, n = exps().filter(e => e.cat === c).length; if (!confirm(`「${c}」を消しますか？${n ? `（${n}件の支出は「その他」になります）` : ''}`)) return; setCats(expCats().filter(x => x !== c)); exps().filter(e => e.cat === c).forEach(e => put('shop', { ...e, cat: 'その他' })); catSheet(); if (route() === 'kakei') render(); },
+  catMove: el => { const cs = expCats(), i = +el.dataset.i, j = i + +el.dataset.v; if (j < 0 || j >= cs.length - 1) return; [cs[i], cs[j]] = [cs[j], cs[i]]; setCats(cs); catSheet(); },
 });
 let inT;
 document.addEventListener('input', e => {
@@ -2415,6 +2523,8 @@ document.addEventListener('change', e => {
   if (e.target.name === 'cat' && e.target.form && e.target.form.id === 'placeForm') { const g = $('#placeGenre'); if (g) g.innerHTML = genreOpts(e.target.value, ''); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
   if (e.target.dataset.actDate === 'hDay') { const d = e.target.value; S.hday = d && d < today() ? d : null; render(); return; }
+  if (e.target.dataset.catOld != null) { renameCat(e.target.dataset.catOld, e.target.value); catSheet(); if (route() === 'kakei') render(); return; }
+  if (e.target.dataset.nutwarn != null) { put('food', { id: 'cfg:nutwarn', on: e.target.checked }); render(); return; }
   if (e.target.dataset.gym) { gymSet(e.target.dataset.gym, e.target.dataset.f, e.target.value); return; }
   if (e.target.dataset.sl) { setSleep(hDay(), e.target.dataset.sl, e.target.value); render(); return; }
   const k = e.target.dataset.h;
@@ -2431,7 +2541,7 @@ document.addEventListener('submit', async e => {
     const o = Object.fromEntries(new FormData(f)), ex = f.dataset.id ? get('shop', f.dataset.id) : null;
     if (!o.name.trim()) return toast('内容を入れてください');
     const amt = parseYen(o.amt);
-    put('shop', { ...(ex || {}), id: ex ? ex.id : uid('exp'), t: 'exp', d: /^\d{4}-\d{2}-\d{2}$/.test(o.d) ? o.d : today(), name: o.name.trim().slice(0, 200), amt, cat: EXP_CATS.includes(o.cat) ? o.cat : 'その他', memo: o.memo.trim().slice(0, 300), est: ex && ex.amt !== amt ? 0 : (ex ? ex.est : 0), from: ex ? ex.from || 'hand' : 'hand' });
+    put('shop', { ...(ex || {}), id: ex ? ex.id : uid('exp'), t: 'exp', d: /^\d{4}-\d{2}-\d{2}$/.test(o.d) ? o.d : today(), name: o.name.trim().slice(0, 200), amt, cat: o.cat && (expCats().includes(o.cat) || (ex && ex.cat === o.cat)) ? o.cat : 'その他', memo: o.memo.trim().slice(0, 300), est: ex && ex.amt !== amt ? 0 : (ex ? ex.est : 0), from: ex ? ex.from || 'hand' : 'hand' });
     S.km = ym(/^\d{4}-\d{2}/.test(o.d) ? o.d : today()); closeSheet(); render(); toast('保存しました');
   } else if (f.id === 'itemForm') {
     const o = clean(Object.fromEntries(new FormData(f)));
