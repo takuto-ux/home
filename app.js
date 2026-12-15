@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -696,6 +696,40 @@ function settingsSheet() {
 /* ===== 買い物 ===== */
 const isLab = it => /大人男子ラボ|otona\.?danshi/i.test(it.src || '');
 const amzUrl = it => safeUrl(it.amz) && /amazon\.|amzn\./i.test(it.amz) ? it.amz : 'https://www.amazon.co.jp/s?k=' + encodeURIComponent(it.q || [it.brand, it.name].filter(Boolean).join(' '));
+/* ===== 買い物ランキングの価格の見張り（'pr:'+商品id に { t:'price', base, h:[{d,p}] }。基準は登録時の価格） ===== */
+const priceRec = it => get('shop', 'pr:' + it.id);
+const priceBase = it => { const r = priceRec(it); return r && r.base != null ? r.base : parseYen(it.price); };
+const priceHist = it => ((priceRec(it) || {}).h || []).slice().sort((a, b) => a.d.localeCompare(b.d) || (a.at || 0) - (b.at || 0));
+const priceNow = it => { const h = priceHist(it); return h.length ? h[h.length - 1].p : null; };
+const priceDrop = it => { const b = priceBase(it), n = priceNow(it); return b != null && n != null && n < b ? Math.round((b - n) / b * 100) : 0; };
+const prodUrl = it => safeUrl(it.amz) || safeUrl(it.url) || amzUrl(it);
+function priceLine(it) {
+  const b = priceBase(it), n = priceNow(it), dr = priceDrop(it);
+  if (n == null) return '';
+  return `<div class="prl ${dr ? 'down' : n > b ? 'up' : ''}">今 <b class="num">${yen(n)}</b>${b != null ? `（基準 ${yen(b)}${dr ? ` から ${dr}%安い` : n > b ? ` より ${yen(n - b)}高い` : ' と同じ'}）` : ''}<span class="muted"> ${md(priceHist(it).slice(-1)[0].d)}時点</span></div>`;
+}
+function priceSheet(id) {
+  const it = shopItems().find(x => x.id === id); if (!it) return;
+  const h = priceHist(it), b = priceBase(it);
+  openSheet(`<h2>価格の見張り<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="pad"><b>${esc(it.name)}</b>${it.brand ? `<div class="muted">${esc(it.brand)}</div>` : ''}
+    <div class="row" style="margin-top:10px"><a class="btn sm amz" href="${esc(prodUrl(it))}" target="_blank" rel="noopener">${IC.cart}${safeUrl(it.amz) || safeUrl(it.url) ? '商品ページで値段を見る' : 'Amazonで値段を見る'}</a></div>
+    <div class="muted" style="margin-top:10px">基準（登録したときの価格）：<b>${b != null ? yen(b) : 'なし'}</b>${it.price ? `（${esc(it.price)}）` : ''}</div>
+    <form id="priceForm" data-id="${esc(id)}" class="box" autocomplete="off" style="margin-top:10px">
+      <div class="row"><input name="p" inputmode="numeric" placeholder="今の価格（例 11800）" aria-label="今の価格" required style="flex:1"><input name="d" type="date" value="${today()}" aria-label="日付" style="max-width:150px"><button class="btn pri" type="submit">記録</button></div>
+      ${b == null ? '<div class="muted" style="margin-top:6px">基準がないので、最初に記録した価格を基準にします。</div>' : ''}
+    </form>
+    <div class="sec" style="padding:14px 0 6px"><h3>これまでの価格</h3></div>
+    ${h.length ? h.slice().reverse().map((x, i) => `<div class="prh"><span class="num">${md(x.d)}</span><b class="num">${yen(x.p)}</b>${b != null && x.p < b ? `<span class="tag down">−${Math.round((b - x.p) / b * 100)}%</span>` : ''}<button class="lnk" data-act="priceDel" data-id="${esc(id)}" data-i="${h.length - 1 - i}">消す</button></div>`).join('') : '<div class="muted">まだ記録はありません</div>'}
+  </div>`);
+}
+function savePrice(id, p, d) {
+  const it = shopItems().find(x => x.id === id); if (!it) return false;
+  const r = priceRec(it) || { id: 'pr:' + id, t: 'price', base: parseYen(it.price), h: [] };
+  if (r.base == null) r.base = p;
+  put('shop', { ...r, h: [...(r.h || []), { d, p, at: Date.now() }].slice(-60) });
+  return true;
+}
 function shopItems() {
   const base = GIFTS.map(g => ({ ...g, kind: 'base', src: '定番' }));
   const mine = recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, kind: 'mine' }));
@@ -709,28 +743,30 @@ VIEWS.shop = () => {
   const all = shopItems();
   const cats = [...new Set(all.map(i => i.cat).filter(Boolean))];
   const q = norm(S.shopQ);
-  const list = all.filter(i => (S.shopF === 'all' || (S.shopF === 'base' && i.kind === 'base') || (S.shopF === 'lab' && isLab(i)) || (S.shopF === 'mine' && i.kind === 'mine'))
+  const list = all.filter(i => (S.shopF === 'all' || (S.shopF === 'drop' && priceDrop(i)) || (S.shopF === 'base' && i.kind === 'base') || (S.shopF === 'lab' && isLab(i)) || (S.shopF === 'mine' && i.kind === 'mine'))
     && (!S.shopCat || i.cat === S.shopCat) && (!q || norm([i.name, i.brand, i.memo, i.why, i.cat].join(' ')).includes(q)));
   const row = (i, n) => `<div class="rk n${n} ${i.bought ? 'bought' : ''}"><div class="no num">${n}</div><div class="m">
-    <div class="row" style="gap:6px">${isLab(i) ? '<span class="src">大人男子ラボ</span>' : i.kind === 'mine' ? `<span class="tag">${esc(i.src || '追加')}</span>` : ''}${i.cat ? `<span class="tag">${esc(i.cat)}</span>` : ''}${i.bought ? '<span class="tag">購入済み</span>' : ''}</div>
+    <div class="row" style="gap:6px">${isLab(i) ? '<span class="src">大人男子ラボ</span>' : i.kind === 'mine' ? `<span class="tag">${esc(i.src || '追加')}</span>` : ''}${i.cat ? `<span class="tag">${esc(i.cat)}</span>` : ''}${i.bought ? '<span class="tag">購入済み</span>' : ''}${priceDrop(i) ? `<span class="tag down">値下がり −${priceDrop(i)}%</span>` : ''}</div>
     <div class="nm" style="margin-top:4px">${esc(i.name)}</div>
     <div class="br">${esc(i.brand || '')}${i.price ? ` · ${esc(i.price)}` : ''}</div>
+    ${priceLine(i)}
     ${i.why || i.memo ? `<div class="why">${esc(i.why || i.memo)}</div>` : ''}
     <div class="act"><a class="btn sm amz" href="${esc(amzUrl(i))}" target="_blank" rel="noopener">${IC.cart}Amazonで見る</a>
       ${safeUrl(i.post) ? `<a class="btn sm" href="${esc(i.post)}" target="_blank" rel="noopener">${IC.ig}投稿</a>` : ''}
       <span class="stars" aria-label="評価">${[1, 2, 3, 4, 5].map(s => `<button data-act="rate" data-id="${esc(i.id)}" data-v="${s}" class="${s <= i.rate ? 'on' : ''}" aria-label="★${s}">${IC.star}</button>`).join('')}</span>
+      <button class="btn sm" data-act="priceOpen" data-id="${esc(i.id)}">${IC.yen || ''}価格</button>
       <button class="btn sm" data-act="bought" data-id="${esc(i.id)}">${i.bought ? '戻す' : '買った'}</button>
       ${i.kind === 'mine' ? `<button class="btn sm" data-act="editItem" data-id="${esc(i.id)}" aria-label="編集">${IC.edit}</button>` : ''}
     </div></div></div>`;
   return hd('買い物', `<button class="icb" data-act="editItem" aria-label="追加">${IC.plus}</button>`) + `<div class="page">
   <div class="hero2"><div class="l">RANKING · FOR 25 Y/O MEN</div><h2>25歳男性へのおすすめ・プレゼント</h2>
-    <div class="row"><span class="tag">定番 ${GIFTS.length}品</span><span class="tag">大人男子ラボ ${all.filter(isLab).length}品</span><a class="btn sm lime" href="#muse">${IC.inbox}muse 受け取り</a></div></div>
+    <div class="row"><span class="tag">定番 ${GIFTS.length}品</span><span class="tag">大人男子ラボ ${all.filter(isLab).length}品</span><a class="btn sm lime" href="#muse">${IC.inbox}muse 受け取り</a>${(() => { const n = all.filter(priceDrop).length; return n ? `<button class="btn sm" data-act="shopF" data-v="drop">値下がり ${n}品</button>` : ''; })()}</div></div>
   <div class="seg">${[['all', 'すべて'], ['base', '定番'], ['lab', '大人男子ラボ'], ['mine', '追加した物']].map(([k, l]) => `<button data-act="shopF" data-v="${k}" class="${S.shopF === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="search">${IC.search}<input data-on="shopQ" value="${esc(S.shopQ)}" placeholder="商品名・ブランドで探す" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!S.shopCat ? 'on' : ''}" data-act="shopCat" data-v="">全カテゴリ</button>${cats.map(c => `<button class="chip ${S.shopCat === c ? 'on' : ''}" data-act="shopCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
   <div class="sec"><h3>ランキング（${list.length}）</h3><span class="muted">★をつけると順位が上がります</span></div>
   <div class="card" id="shopList">${list.length ? list.map((i, n) => row(i, n + 1)).join('') : `<div class="empty">${S.shopF === 'lab' ? 'まだありません。museの受け取り画面か、右上の＋から追加できます。' : '見つかりません'}</div>`}</div>
-  <p class="muted" style="margin:14px 18px;line-height:1.7">Amazonのボタンは商品名で Amazon を検索します（Amazonの商品URLを登録した物はその商品ページを開きます）。価格は目安です。</p>
+  <p class="muted" style="margin:14px 18px;line-height:1.7">Amazonのボタンは商品名で Amazon を検索します（Amazonの商品URLを登録した物はその商品ページを開きます）。価格は目安です。「価格」から今の値段を記録すると、登録したときの価格より安いときに「値下がり」が付きます。</p>
   </div>`;
 };
 function itemSheet(id) {
@@ -1358,6 +1394,44 @@ const HK_SC_DEF = 'ホームに健康を送る';
 const hkSc = () => localStorage.getItem('hm_hk_sc') || HK_SC_DEF;
 const hkRun = () => `shortcuts://run-shortcut?name=${encodeURIComponent(hkSc())}`;
 const hSum = h => { const v = hv(h), k = h.hk || {}; return [v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', k.kcal != null ? `${k.kcal.toLocaleString()}kcal` : '', v.sl ? `睡眠${v.sl}h` : '', v.w ? `${v.w}kg` : '', h.wa ? `水${h.wa}杯` : '', h.md ? MOODS[h.md - 1] : ''].filter(Boolean); };
+/* ===== 睡眠：「就寝」「起床」ボタンで時刻を記録（起きた日の記録に bed・wake・sl を入れる。寝ている間は 'cfg:sleep' に就寝時刻） ===== */
+const hm2m = s => { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const m2hm = m => `${Math.floor(m / 60) % 24}:${pad(m % 60)}`;
+const slHours = (bed, wake) => { const b = hm2m(bed), w = hm2m(wake); if (b == null || w == null) return null; let d = w - b; if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
+const hmNow = () => { const d = new Date(); return `${d.getHours()}:${pad(d.getMinutes())}`; };
+const sleepPend = () => { const r = get('health', 'cfg:sleep'); return r && r.bedAt && Date.now() - r.bedAt < 20 * 3600e3 ? r.bedAt : null; };
+const hLen = h => h == null ? '-' : h < 1 ? `${Math.round(h * 60)}分` : `${Math.floor(h)}時間${Math.round((h % 1) * 60) ? Math.round((h % 1) * 60) + '分' : ''}`;
+/* 就寝・起床の平均は、0時をまたぐので正午を区切りにして平均する */
+const avgClock = ms => { if (!ms.length) return null; const v = ms.map(m => m < 720 ? m + 1440 : m); return Math.round(v.reduce((a, b) => a + b, 0) / v.length) % 1440; };
+function sleepWeek(end) {
+  const days = Array.from({ length: 7 }, (_, i) => addD(end, i - 6)).map(d => { const r = get('health', d) || {}; return { d, sl: hv(r).sl != null ? +hv(r).sl : null, bed: r.bed, wake: r.wake }; });
+  const got = days.filter(x => x.sl);
+  return { days, n: got.length, avg: got.length ? Math.round(got.reduce((a, x) => a + x.sl, 0) / got.length * 10) / 10 : null,
+    bed: avgClock(days.map(x => hm2m(x.bed)).filter(x => x != null)), wake: avgClock(days.map(x => hm2m(x.wake)).filter(x => x != null)) };
+}
+function sleepCard(t, isT) {
+  const r = get('health', t) || {}, pend = isT ? sleepPend() : null, W = sleepWeek(t);
+  const btns = isT ? (pend
+    ? `<div class="slnow"><div><b>${IC.moon}就寝中</b><span class="muted">${hhmm(pend)}から ・ ${hLen(Math.round((Date.now() - pend) / 360e3) / 10)}</span></div><button class="btn pri" data-act="slWake">${WXI.sun}起床</button></div><button class="lnk" data-act="slUndo" style="margin-top:6px">就寝の記録を取り消す</button>`
+    : `<div class="slnow"><div>${r.wake ? `<b>${WXI.sun}${esc(r.wake)} に起床</b><span class="muted">${r.bed ? `${esc(r.bed)} 就寝 ・ ` : ''}睡眠 ${hLen(hv(r).sl)}</span>` : '<b>寝るときに押してください</b><span class="muted">押した時刻を就寝時刻にします</span>'}</div><button class="btn pri" data-act="slBed">${IC.moon}就寝</button>${r.wake ? '' : `<button class="btn" data-act="slWake">${WXI.sun}起床</button>`}</div>`) : '';
+  const H = 120, bw = 40, w0 = 30, mx = 12, yb = H - 20, sc = h => Math.min(mx, h) / mx * (yb - 10);
+  const bars = W.days.map((x, i) => { const cx = w0 + i * bw + bw / 2, h = x.sl ? sc(x.sl) : 0;
+    return `${x.sl ? `<rect x="${cx - 12}" y="${yb - h}" width="24" height="${h}" rx="4" fill="${x.sl < 6 ? 'rgba(224,90,122,.75)' : 'rgba(43,108,212,.7)'}"/><text x="${cx}" y="${yb - h - 3}" text-anchor="middle" font-size="9" fill="var(--sub)">${x.sl}</text>` : ''}<text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="9" fill="${x.d === t ? 'var(--acc)' : 'var(--sub)'}">${pd(x.d).getDate()}(${WD[pd(x.d).getDay()]})</text>`; }).join('');
+  const avgL = W.avg ? `<line x1="${w0}" x2="${w0 + 7 * bw}" y1="${yb - sc(W.avg)}" y2="${yb - sc(W.avg)}" stroke="#c59a00" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${w0 - 3}" y="${yb - sc(W.avg) + 3}" text-anchor="end" font-size="9" fill="#c59a00">平均</text>` : '';
+  return `<div class="sec"><h3>睡眠</h3><span class="muted">直近1週間</span></div>
+  <div class="card"><div class="pad">${btns}
+    <div class="slst"><div><span class="muted">平均の睡眠</span><b class="num">${W.avg != null ? hLen(W.avg) : '-'}</b><small class="muted">${W.n}日分</small></div><div><span class="muted">平均の就寝</span><b class="num">${W.bed != null ? m2hm(W.bed) : '-'}</b></div><div><span class="muted">平均の起床</span><b class="num">${W.wake != null ? m2hm(W.wake) : '-'}</b></div></div>
+    <svg class="slch" viewBox="0 0 ${w0 + 7 * bw + 4} ${H}">${avgL}${bars}<line x1="${w0}" x2="${w0 + 7 * bw}" y1="${yb}" y2="${yb}" stroke="var(--line)"/></svg>
+    <div class="sled"><span class="muted">${isT ? '今日' : md(t)}の記録を直す</span><label>就寝<input type="time" data-sl="bed" value="${esc(r.bed ? (r.bed.length === 4 ? '0' + r.bed : r.bed) : '')}"></label><label>起床<input type="time" data-sl="wake" value="${esc(r.wake ? (r.wake.length === 4 ? '0' + r.wake : r.wake) : '')}"></label></div>
+    <div class="muted" style="font-size:11px;margin-top:4px">睡眠は起きた日の記録に入ります。就寝と起床の両方があると睡眠時間を自動で計算します（上の「睡眠」に時間を直接入れることもできます）。</div>
+  </div></div>`;
+}
+function setSleep(d, k, v) {
+  const h = { ...(get('health', d) || {}), id: d };
+  if (v) h[k] = v.replace(/^0(\d):/, '$1:'); else delete h[k];
+  const s = slHours(h.bed, h.wake); if (s != null) h.sl = s;
+  put('health', h);
+}
 VIEWS.health = () => {
   const t = hDay(), isT = t === today(), h = get('health', t) || {}, v = hv(h);
   const wa = h.wa || 0;
@@ -1395,6 +1469,7 @@ VIEWS.health = () => {
   </div>
   <div class="card" style="margin-top:10px"><div class="pad"><div class="muted" style="font-weight:700;margin-bottom:6px">${isT ? '今日' : 'この日'}の気分</div>
     <div class="row" style="justify-content:space-between">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i + 1}" style="font-size:28px;padding:4px 8px;border-radius:12px;${h.md === i + 1 ? 'background:var(--soft);outline:2px solid var(--g2)' : 'opacity:.6'}" aria-label="気分${i + 1}">${m}</button>`).join('')}</div></div></div>
+  ${sleepCard(t, isT)}
   ${bmiCard(t)}
   ${nutCard()}
   <div class="sec"><h3>この2週間</h3><span class="muted">棒＝睡眠　線＝体重</span></div>
@@ -1631,7 +1706,9 @@ VIEWS.travel = () => {
     ${safeUrl(p.url) ? `<a class="icb" style="color:var(--acc)" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="公式サイト">${IC.ext}</a>` : ''}
     <a class="icb" style="color:var(--acc)" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a></div>`; };
   let body = '';
-  if (T.view === 'map') { after = drawMap; body = '<div id="map"></div>'; }
+  if (T.view === 'map') { after = drawMap; const np = ps.filter(p => p.lat == null).length;
+    body = `<div class="mapn muted">${ps.length - np}か所をピンで表示${np ? `（位置が未登録の${np}か所は下の一覧だけ）` : ''}。ピンをタップすると名前と種類が出ます。</div><div id="map"></div>`
+      + (ps.length ? `<div class="sec"><h3>${T.near ? '近い順' : '一覧'}（${ps.length}）</h3>${T.near ? '' : '<button class="lnk" data-act="near">近い順に並べる</button>'}</div><div class="card">${ps.map(line).join('')}</div>` : ''); }
   else if (T.view === 'jp') { after = drawJapan; body = `<div class="card jp"><div id="jpMap" class="empty">地図を読み込み中…</div><div class="lg"><span><i style="background:#0b7a52"></i>行きつけあり</span><span><i style="background:#c5d800"></i>行きたいだけ</span><span><i style="background:var(--line)"></i>まだなし</span><span>濃いほど件数が多い</span></div></div>`; }
   if (T.view !== 'map') body += ps.length ? (T.view === 'card' ? `<div class="pgrid">${ps.map(card).join('')}</div>` : `<div class="card" style="margin-top:14px">${ps.map(line).join('')}</div>`)
     : `<div class="card" style="margin-top:14px"><div class="empty">${all.length ? '条件に合う場所がありません' : '右下の＋から、行きたい場所や行きつけのお店を追加しましょう'}</div></div>`;
@@ -1642,7 +1719,7 @@ VIEWS.travel = () => {
   ${genreTiles(all)}
   ${tags.length ? `<div class="chips sm" style="padding-top:6px">${tags.map(t => `<button class="chip ${T.tag === t ? 'on' : ''}" data-act="tvTag" data-v="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
   <div class="seg">${[['card', 'カード', 'grid'], ['list', 'リスト', 'list'], ['map', '地図', 'map'], ['jp', '日本地図', 'jp']].map(([k, l, i]) => `<button data-act="tvView" data-v="${k}" class="${T.view === k ? 'on' : ''}">${IC[i]}${l}</button>`).join('')}</div>
-  <div class="row" style="margin:12px 16px 0"><button class="btn sm ${T.near ? 'pri' : ''}" data-act="near">${IC.nav}${T.near ? '現在地の周辺（近い順）' : '現在地の周辺'}</button>
+  <div class="row" style="margin:12px 16px 0"><button class="btn sm" data-act="tvWantMap">${IC.map}行きたい場所を全部地図で</button><button class="btn sm ${T.near ? 'pri' : ''}" data-act="near">${IC.nav}${T.near ? '現在地の周辺（近い順）' : '現在地の周辺'}</button>
     ${T.pref ? `<button class="btn sm" data-act="tvPref" data-v="">${PREF_NAMES[T.pref]} ✕</button>` : ''}${T.near ? '<button class="btn sm" data-act="nearOff">解除</button>' : ''}</div>
   ${body}</div><button class="fab" data-act="editPlace" aria-label="場所を追加">${IC.plus}</button>`;
 };
@@ -1664,9 +1741,10 @@ async function drawMap() {
   ps.forEach(p => {
     const c = tcat(p.cat);
     L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 2, fillColor: c.c, fillOpacity: .95 }).addTo(LMAP)
-      .bindPopup(`<b>${esc(p.name)}</b><br>${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
+      .bindPopup(`<b>${esc(p.name)}</b><br>${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><button class="mpd" data-pid="${esc(p.id)}">詳細を見る</button> ・ <a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
     pts.push([p.lat, p.lng]);
   });
+  LMAP.on('popupopen', ev => { const b = ev.popup.getElement() && ev.popup.getElement().querySelector('.mpd'); if (b) b.onclick = () => placeSheet(b.dataset.pid); });
   if (S.tv.near) { L.circleMarker([S.tv.near.lat, S.tv.near.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#2b6cd4', fillOpacity: 1 }).addTo(LMAP).bindPopup('現在地'); pts.push([S.tv.near.lat, S.tv.near.lng]); }
   if (pts.length > 1) LMAP.fitBounds(pts, { padding: [30, 30], maxZoom: 14 }); else if (pts.length) LMAP.setView(pts[0], 13);
   if (!ps.length) toast('位置が登録された場所がまだありません');
@@ -2013,6 +2091,15 @@ const ACT = {
   openRecipe: el => { const r = RECIPES.find(x => x.id === el.dataset.id); S.foodTab = 'recipe'; S.foodQ = r ? r.name : ''; S.foodCat = ''; S.foodFav = false; render(); const d = $('#recipeList details.rc'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   foodCat: el => { S.foodCat = el.dataset.v; S.foodFav = false; render(); },
   foodFav: () => { S.foodFav = !S.foodFav; S.foodCat = ''; render(); },
+  slBed: () => { put('health', { id: 'cfg:sleep', bedAt: Date.now() }); toast(`${hmNow()} を就寝時刻にしました。おやすみなさい`); render(); },
+  slWake: () => { const pend = sleepPend(), d = today(), now = Date.now();
+    const h = { ...(get('health', d) || {}), id: d, wake: hmNow() };
+    if (pend) { h.bed = hhmm(pend).replace(/^0(\d)/, '$1'); h.sl = Math.round((now - pend) / 360e3) / 10; put('health', { id: 'cfg:sleep', bedAt: null }); }
+    else { const s2 = slHours(h.bed, h.wake); if (s2 != null) h.sl = s2; }
+    put('health', h); toast(pend ? `おはようございます。睡眠 ${hLen(h.sl)}` : '起床時刻を記録しました。就寝時刻は下で入れられます'); render(); },
+  slUndo: () => { put('health', { id: 'cfg:sleep', bedAt: null }); toast('就寝の記録を取り消しました'); render(); },
+  priceOpen: el => priceSheet(el.dataset.id),
+  priceDel: el => { const it = shopItems().find(x => x.id === el.dataset.id); const r = it && priceRec(it); if (!r || !confirm('この価格の記録を消しますか？')) return; const h = priceHist(it); h.splice(+el.dataset.i, 1); put('shop', { ...r, h }); priceSheet(it.id); render(); },
   htSave: () => { const v = parseFloat(($('#htIn') || {}).value); if (!(v >= 100 && v <= 230)) { toast('身長は cm で入れてください（例 174.1）'); return; } put('health', { ...(get('health', 'cfg:body') || {}), id: 'cfg:body', h: Math.round(v * 10) / 10 }); toast('身長を保存しました'); render(); },
   water: el => { const h = get('health', hDay()) || {}; setHealth('wa', Math.max(0, (h.wa || 0) + +el.dataset.v)); render(); },
   mood: el => { setHealth('md', +el.dataset.v); render(); },
@@ -2036,6 +2123,7 @@ const ACT = {
   tvGenre: el => { S.tv.genre = S.tv.genre === el.dataset.v ? '' : el.dataset.v; render(); },
   tvTag: el => { S.tv.tag = S.tv.tag === el.dataset.v ? '' : el.dataset.v; render(); },
   tvView: el => { S.tv.view = el.dataset.v; render(); },
+  tvWantMap: () => { Object.assign(S.tv, { list: 'want', cat: '', genre: '', tag: '', pref: '', q: '', view: 'map' }); render(); },
   tvPref: el => { S.tv.pref = S.tv.pref === el.dataset.v ? '' : el.dataset.v; if (S.tv.pref && S.tv.view === 'map') S.tv.view = 'list'; render(); },
   near: () => {
     if (!navigator.geolocation) return toast('位置情報が使えません');
@@ -2086,11 +2174,17 @@ document.addEventListener('change', e => {
   if (e.target.name === 'cat' && e.target.form && e.target.form.id === 'placeForm') { const g = $('#placeGenre'); if (g) g.innerHTML = genreOpts(e.target.value, ''); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
   if (e.target.dataset.actDate === 'hDay') { const d = e.target.value; S.hday = d && d < today() ? d : null; render(); return; }
+  if (e.target.dataset.sl) { setSleep(hDay(), e.target.dataset.sl, e.target.value); render(); return; }
   const k = e.target.dataset.h;
   if (k) { const v = e.target.value === '' ? '' : Number(e.target.value); setHealth(k, v); render(); }
 });
 document.addEventListener('submit', async e => {
   const f = e.target; e.preventDefault();
+  if (f.id === 'priceForm') {
+    const p = parseYen(f.elements.p.value), d = /^\d{4}-\d{2}-\d{2}$/.test(f.elements.d.value) ? f.elements.d.value : today();
+    if (!(p > 0)) return toast('価格を数字で入れてください');
+    savePrice(f.dataset.id, p, d); priceSheet(f.dataset.id); render(); toast('価格を記録しました'); return;
+  }
   if (f.id === 'expForm') {
     const o = Object.fromEntries(new FormData(f)), ex = f.dataset.id ? get('shop', f.dataset.id) : null;
     if (!o.name.trim()) return toast('内容を入れてください');
