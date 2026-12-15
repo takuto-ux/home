@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261215p';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -37,6 +37,9 @@ const IC = {
   plane: P('<path d="M10.5 13.5L3 11l1.5-1.5 8 .5 4-4a2 2 0 013 3l-4 4 .5 8L14.5 22 12 14.5"/>'),
   book: P('<path d="M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2z"/><path d="M4 20a2 2 0 002 2h13v-4M9 8h6"/>'),
   code: P('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>'),
+  flag: P('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  train: P('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 17l-2 4M15 17l2 4M8.5 14h.01M15.5 14h.01"/>'),
+  wallet: P('<path d="M4 7a2 2 0 012-2h11v4"/><rect x="4" y="7" width="17" height="13" rx="2"/><path d="M16 13.5h2"/>'),
   inbox: P('<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/>'),
   gear: P('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.7 1.1V21a2 2 0 01-4 0v-.1A1.6 1.6 0 009 19.4a1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.6 1.6 0 003 14.2H3a2 2 0 010-4h.1A1.6 1.6 0 004.6 9a1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1A1.6 1.6 0 009 4.6h.1A1.6 1.6 0 0010 3.1V3a2 2 0 014 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8V9a1.6 1.6 0 001.5 1H21a2 2 0 010 4h-.1a1.6 1.6 0 00-1.5 1z"/>'),
   plus: P('<path d="M12 5v14M5 12h14"/>'),
@@ -203,8 +206,8 @@ function applyGeoFix() {
   return n;
 }
 const pendingCount = () => KEYS.reduce((n, k) => n + Object.keys(PEND[k]).length, 0);
-let syncState = 'idle', pushT, syncing = null;
-function setSync(s) { syncState = s; $$('.sync').forEach(e => { e.className = 'sync ' + s; e.title = syncLabel(); }); }
+let syncState = 'idle', pushT, syncing = null, syncedOnce = false;
+function setSync(s) { syncState = s; if (s === 'ok') localStorage.setItem('hm_synced', Date.now()); $$('.sync').forEach(e => { e.className = 'sync ' + s; e.title = syncLabel(); }); $$('.sbt').forEach(e => { e.textContent = syncShort(); }); }
 const syncLabel = () => localOnly || !pass ? 'この端末だけに保存中' : syncState === 'ok' ? '同期済み' : syncState === 'wait' ? '同期待ち' : syncState === 'off' ? '同期できません（あとで再送）' : '同期中';
 function schedulePush() { if (!pass) return; setSync('wait'); clearTimeout(pushT); pushT = setTimeout(sync, 1200); }
 async function sync() {
@@ -220,6 +223,8 @@ async function sync() {
       KEYS.forEach(k => { changed = merge(k, all[k]) || changed; });
       if (fixLinks()) changed = true;
       if (applyGeoFix()) { changed = true; for (const k of ['travel']) if (Object.keys(PEND[k]).length) merge(k, await api('put', { key: k, recs: PEND[k] })); }
+      syncedOnce = true;
+      if (syncBuyExp()) changed = true;
       setSync(pendingCount() ? 'wait' : 'ok');
       if (changed) softRender();
       return true;
@@ -407,7 +412,7 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 VIEWS.home = () => {
-  loadWx(); loadNews('top');
+  loadWx(); loadNews('top'); loadDl(); loadTi(); loadDia(); syncBuyExp();
   const wt = wordStats(), tv = recs('travel');
   const top = shopItems()[0];
   const rcp = todayRecipe();
@@ -418,6 +423,7 @@ VIEWS.home = () => {
     tile({ r: 'sched', href: SCHEDULE_URL, i: IC.cal, e: 'SCHEDULE', n: '予定・メモ・タスク', b: 'スケジュールアプリを開いて、予定やタスクを確認', f: '別のアプリで開く', tc: 'rgba(43,108,212,.25)' }),
     tile({ r: 'shop', i: IC.bag, e: 'SHOPPING', n: '買い物', b: top ? `1位 ${esc(top.name)}` : 'おすすめランキング', f: `${shopItems().length}品 · ラボ ${lab}`, tc: 'rgba(255,190,60,.3)' }),
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
+    (() => { const t = monthTotal(ym(today())); return tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `${pd(today()).getMonth() + 1}月の支出 <b class="num">${yen(t.sum)}</b>`, f: `${t.n}件 · 買った物は自動で記録`, tc: 'rgba(0,112,79,.25)' }); })(),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
   ];
   const R = [
@@ -429,12 +435,16 @@ VIEWS.home = () => {
   after = () => { tick(); updWx(); };
   return `<section id="home"><div class="hbg"></div>
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
-    <span class="sync" aria-hidden="true"></span>${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+    ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+  ${wremHtml()}
+  <div class="dlbox" id="dlBox">${dlHtml()}</div>
+  <div class="dlbox" id="diaBox">${diaInner()}</div>
   <div class="dash">
     <div class="col">${L.join('')}</div>
     <div class="core"><div class="orbwrap">
       <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
       <div id="wxBox">${wxHtml()}</div>
+      ${trHtml()}
       <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt"></span></div>
       <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
     </div></div>
@@ -447,6 +457,223 @@ VIEWS.home = () => {
   </section>`;
 };
 
+/* ===== 直近の締切（スケジュールアプリの Apps Script から、やることの期限と「締切・期限・提出」の予定を読む） ===== */
+const SCH_API = 'https://script.google.com/macros/s/AKfycbyGuSNbMsxw1zoEoODkCMI7ML_lWTB3yb60f4FX5W83Kl5wMeU__QJs53daxe7KorNa/exec';
+const DL_RE = /締切|締め切り|〆切|しめきり|期限|提出/;
+let DL = null; try { DL = JSON.parse(localStorage.getItem('hm_dl') || 'null'); } catch (e) { }
+let dlBusy = false, dlErr = '', dlAuth = false;
+/* スケジュールのパスワード：ここで入れたもの → 同じブラウザのスケジュールアプリのもの → ホームのもの の順に試す */
+const schPw = () => localStorage.getItem('hm_sch_pw') || localStorage.getItem('sch_pw') || pass;
+const hhmm = t => new Date(t).toTimeString().slice(0, 5);
+async function loadDl(force) {
+  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
+  const pw = schPw();
+  if (!pw) { dlErr = 'ログインすると表示します'; return; }
+  dlBusy = true;
+  try {
+    const t = today();
+    let r;
+    try { r = await fetch(SCH_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'range', payload: { from: t, to: addD(t, 120), holTo: addD(t, 120) }, password: pw }) }); }
+    catch (e) { throw new Error('通信できませんでした'); }
+    let j; try { j = await r.json(); } catch (e) { throw new Error('スケジュールの Apps Script から返事がありません'); }
+    if (!j.ok) { if (j.error === 'auth') { dlAuth = true; throw new Error('スケジュールのパスワードが違います'); } throw new Error(j.error); }
+    const d = j.data || {}, open = (d.todos || []).filter(x => x && !x.done && x.due);
+    const up = open.filter(x => x.due >= t).map(x => ({ d: x.due.slice(0, 10), t: x.title || '(無題)', k: 'todo', p: x.priority || 'mid' }));
+    (d.events || []).filter(e => e && DL_RE.test(e.title || '') && String(e.start).slice(0, 10) >= t)
+      .forEach(e => up.push({ d: String(e.start).slice(0, 10), t: e.title, k: 'ev', tm: e.allDay ? '' : String(e.start).slice(11, 16) }));
+    const seen = new Set();
+    const list = up.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'ev' ? -1 : 1)).filter(x => { const k = x.d + '|' + norm(x.t); if (seen.has(k)) return false; seen.add(k); return true; });
+    DL = { at: Date.now(), day: t, up: list.slice(0, 12), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length };
+    localStorage.setItem('hm_dl', JSON.stringify(DL)); dlErr = ''; dlAuth = false;
+  } catch (e) { dlErr = e.message; }
+  finally { dlBusy = false; const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); }
+}
+function dlHtml() {
+  const t = today();
+  const head = st => `<div class="dlh"><b>${IC.flag}直近の締切</b><span class="muted">${st}</span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">スケジュール ›</a></div>`;
+  if (dlAuth) return head('') + `<div class="dlpw"><div class="muted">締切はスケジュールアプリから読みます。スケジュールアプリのパスワードを一度入れてください（この端末に保存します）。</div>
+    <div class="row"><input type="password" id="schPwIn" placeholder="スケジュールのパスワード" autocomplete="current-password"><button class="btn sm pri" data-act="schPw">保存</button></div></div>`;
+  if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? ` <button class="lnk" data-act="dlRef">もう一度</button>` : ''}</div>`;
+  const old = DL.day !== t, st = dlErr ? `前回 ${hhmm(DL.at)}・読み込めませんでした` : `${hhmm(DL.at)} 時点`;
+  const items = DL.up.filter(x => x.d >= t).slice(0, 3);
+  const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5);
+    return `<a class="dlr" href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a>`; };
+  return head(st) + (items.length ? items.map(row).join('') : `<div class="empty" style="padding:10px">これからの締切はありません（期限つきのやること ${DL.todos}件を確認済み）</div>`)
+    + (DL.over && !old ? `<a class="dlo" href="${SCHEDULE_URL}" target="_blank" rel="noopener">期限切れのやることが ${DL.over}件あります ›</a>` : '')
+    + (dlErr ? `<div class="muted" style="padding:2px 14px 10px">${esc(dlErr)} <button class="lnk" data-act="dlRef">もう一度</button></div>` : '');
+}
+
+/* ===== 運行情報（小山⇔御茶ノ水）。iPhone のショートカット「運行情報を送る」が届けた分を Apps Script から読む ===== */
+const NORIKAE_URL = 'https://takuto-ux.github.io/norikae/';
+const TI_SC = 'shortcuts://run-shortcut?name=' + encodeURIComponent('運行情報を送る');
+const TR_KEYS = [['utsunomiya', '宇都宮線'], ['uenotokyo', '上野東京ライン'], ['shonan', '湘南新宿ライン'], ['chuo', '中央線快速'], ['yamanote', '山手線'], ['keihin', '京浜東北線'], ['sobu', '総武各停']];
+let TI = null; try { TI = JSON.parse(localStorage.getItem('hm_ti') || 'null'); } catch (e) { }
+let tiBusy = false, tiWait = 0;
+async function loadTi(force) {
+  if (!pass || tiBusy || (!force && TI && Date.now() - TI.got < 3 * 60e3)) return;
+  tiBusy = true;
+  try { TI = { got: Date.now(), data: await api('traininfo') }; }
+  catch (e) { TI = { ...(TI || {}), got: Date.now(), err: e.message }; }
+  finally { tiBusy = false; localStorage.setItem('hm_ti', JSON.stringify(TI)); const b = $('#trl'); if (b) b.outerHTML = trHtml(); }
+}
+function trHtml() {
+  if (!pass) return '<div id="trl" class="hidden"></div>';
+  const d = TI && TI.data, upd = `<a class="trb" href="${TI_SC}" data-act="tiRun">更新</a>`;
+  let tx, cls = '', tm = '';
+  if (!d) tx = TI && TI.err ? '運行情報を読めませんでした' : '運行情報を読み込み中…';
+  else if (!d.ok || !d.lines || !Object.keys(d.lines).length) tx = '運行情報はまだ届いていません';
+  else {
+    const bad = TR_KEYS.filter(([k]) => d.lines[k] && !d.lines[k].normal).map(([k, n]) => `${n} ${d.lines[k].word || d.lines[k].status}`);
+    const old = d.at && Date.now() - d.at > 60 * 60e3;
+    tx = bad.length ? bad.join('・') : '小山⇔御茶ノ水 平常運転';
+    tm = (old ? '前回 ' : '') + (d.asOf && !/^\d{4}-\d\d-\d\dT/.test(d.asOf) ? d.asOf : d.at ? hhmm(d.at) : '');
+    cls = old ? 'old' : bad.length ? 'bad' : 'ok';
+  }
+  return `<div id="trl" class="trl ${cls}"><a class="trm" href="${NORIKAE_URL}" target="_blank" rel="noopener">${IC.train}<span>${esc(tx)}</span>${tm ? `<small class="num">${esc(tm)}</small>` : ''}</a>${upd}</div>`;
+}
+
+/* ===== 体重の記録リマインド（19時を過ぎて今日の体重がないとき、ホームの上に出す） ===== */
+const WREM_H = 19;
+const needWeight = () => new Date().getHours() >= WREM_H && hv(get('health', today()) || {}).w == null && localStorage.getItem('hm_wrem') !== today();
+function wremHtml() {
+  if (!needWeight()) return '';
+  return `<div class="wrem" id="wrem"><div class="wr1">${IC.scale}<b>今日の体重がまだです</b><button class="lnk" data-act="wremSkip">今日はなし</button></div>
+    <div class="row"><input type="number" id="wremIn" step="0.1" min="20" max="200" inputmode="decimal" placeholder="例 65.0" aria-label="今日の体重(kg)"><span class="muted">kg</span><button class="btn sm pri" data-act="wremSave">記録</button></div>
+    <div class="row wr2"><a class="btn sm" href="${hkRun()}" data-act="hkRun">iPhoneから送る</a><a class="btn sm" href="#muse?type=weight">museで記録</a><a class="lnk" href="#health">健康を開く ›</a></div></div>`;
+}
+function saveWeight(date, w, src) {
+  const n = Number(String(w).replace(/[^\d.]/g, ''));
+  if (!(n >= 20 && n <= 200)) return false;
+  const h = { ...(get('health', date) || {}), id: date, w: Math.round(n * 10) / 10 };
+  if (src) h.wsrc = String(src).slice(0, 100);
+  put('health', h);
+  return true;
+}
+
+/* ===== 同期の表示（ホーム上部のバッジ） ===== */
+const lastSyncAt = () => +localStorage.getItem('hm_synced') || 0;
+function syncShort() {
+  const n = pendingCount();
+  if (localOnly || !pass) return 'この端末だけ';
+  if (syncState === 'off') return n ? `未送信 ${n}件・つながりません` : 'つながりません';
+  if (n) return `未送信 ${n}件`;
+  if (syncState === 'ok') return `同期済み ${lastSyncAt() ? hhmm(lastSyncAt()) : ''}`.trim();
+  return '同期中…';
+}
+const syncBadge = () => `<button class="sbadge" data-act="syncBadge" aria-label="同期の状態"><span class="sync" aria-hidden="true"></span><span class="sbt">${esc(syncShort())}</span></button>`;
+
+/* ===== ふりかえりを見返す（スケジュールアプリで書いた日記。ホームの Apps Script の action 'diary' で読む） ===== */
+const DIARY_START = '2026-12-15';   // 書き始めた日
+const monthAgo = t => { const d = pd(t), m = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(); m.setDate(Math.min(d.getDate(), last)); return ymd(m); };
+let DIA = null; try { DIA = JSON.parse(localStorage.getItem('hm_dia') || 'null'); } catch (e) { }
+let diaBusy = false, diaErr = '';
+async function loadDia(force) {
+  const t = today();
+  if (!pass || diaBusy || (!force && DIA && DIA.day === t && Date.now() - DIA.at < 60 * 60e3)) return;
+  const w = addD(t, -7), m = monthAgo(t);
+  if (w < DIARY_START) { DIA = { day: t, at: Date.now(), days: {} }; return; }
+  diaBusy = true;
+  try { const r = await api('diary', { from: m < DIARY_START ? DIARY_START : m, to: w }); DIA = { day: t, at: Date.now(), days: r.days || {} }; diaErr = ''; localStorage.setItem('hm_dia', JSON.stringify(DIA)); }
+  catch (e) { diaErr = /unknown action/.test(e.message) ? 'ホームの Apps Script の更新待ちです' : e.message; }
+  finally { diaBusy = false; const b = $('#diaBox'); if (b) b.innerHTML = diaInner(); }
+}
+function diaOne(label, d) {
+  const x = DIA && DIA.day === today() ? (DIA.days || {})[d] : null, c = x && x.claude, mi = x && x.mine;
+  const list = v => (Array.isArray(v) ? v : String(v || '').split('\n')).map(s => String(s).trim()).filter(Boolean);
+  let body;
+  if (d < DIARY_START) body = `<div class="muted">${md(label === '1週間前' ? addD(DIARY_START, 7) : (() => { const x = pd(DIARY_START); return ymd(new Date(x.getFullYear(), x.getMonth() + 1, x.getDate())); })())}から出ます（${md(DIARY_START)}に書き始めたため）</div>`;
+  else if (!DIA || DIA.day !== today()) body = `<div class="muted">${esc(diaErr || '読み込み中…')}</div>`;
+  else if (!c && !mi) body = '<div class="muted">この日のふりかえりはありません</div>';
+  else body = `${c && c.summary ? `<div class="dsm">${esc(c.summary)}</div>` : ''}${c && list(c.did).length ? `<div class="muted">やったこと：${esc(list(c.did).slice(0, 3).join('／'))}</div>` : ''}${mi ? `<div class="dmi">${esc(String(mi.text).slice(0, 160))}</div>` : ''}`;
+  return `<div class="dia1"><div class="dl"><b>${label}</b><span class="num">${md(d)}</span></div>${body}</div>`;
+}
+const diaInner = () => { const t = today(); return `<div class="dlh"><b>${IC.book}ふりかえりを見返す</b><span></span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">日記を書く ›</a></div>
+  <div class="dia2">${diaOne('1週間前', addD(t, -7))}${diaOne('1か月前', monthAgo(t))}</div>`; };
+
+/* ===== 家計簿（買い物ランキングで「買った」にした物＋手入力の支出。データは shop の中に t:'exp' で保存） ===== */
+const KAKEIBO_URL = 'https://takuto-ux.github.io/kakeibo/';
+const EXP_CATS = ['食費', '日用品', '交通費', '趣味', '服・美容', '交際費', '本・学習', 'ガジェット', 'その他'];
+const yen = n => n == null || isNaN(n) ? '—' : '¥' + Math.round(n).toLocaleString();
+const parseYen = v => { const s = String(v ?? '').replace(/[，,\s]/g, ''); let m = s.match(/([\d.]+)万/); if (m) return Math.round(parseFloat(m[1]) * 10000); m = s.match(/\d+/); return m ? +m[0] : null; };
+const exps = () => recs('shop').filter(r => r.t === 'exp');
+const ym = d => d.slice(0, 7);
+/* 「買った」にした物を支出に入れる（もう入っている／消した物は入れ直さない）。「戻す」で消す */
+function buyExpId(id) { return 'exp:buy:' + id; }
+function syncBuyExp() {
+  if (pass && !syncedOnce) return 0;   // 同期の前は作らない（別の端末で直した金額を古い値で上書きしないため）
+  let n = 0;
+  shopItems().filter(i => i.bought).forEach(i => {
+    const id = buyExpId(i.id); if (DB.shop[id]) return;
+    const m = get('shop', 'm:' + i.id) || {};
+    put('shop', { id, t: 'exp', d: m.u ? ymd(new Date(m.u)) : today(), name: i.name + (i.brand ? `（${i.brand}）` : ''), amt: parseYen(i.price), cat: EXP_CATS.includes(i.cat) ? i.cat : 'その他', from: 'shop', ref: i.id, est: /約|〜|~/.test(i.price || '') ? 1 : 0 });
+    n++;
+  });
+  return n;
+}
+function monthTotal(m) { const xs = exps().filter(e => ym(e.d || '') === m); return { sum: xs.reduce((a, e) => a + (+e.amt || 0), 0), n: xs.length, noAmt: xs.filter(e => e.amt == null).length }; }
+function expSheet(id) {
+  const e = id ? get('shop', id) : null;
+  openSheet(`<h2>${e ? '支出を直す' : '支出を追加'}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <form id="expForm" data-id="${esc(id || '')}" class="box" autocomplete="off">
+    <label for="expD">日付</label><input id="expD" name="d" type="date" value="${esc(e ? e.d : today())}">
+    <label for="expN">内容</label><input id="expN" name="name" required value="${esc(e ? e.name : '')}" placeholder="例：昼ごはん">
+    <label for="expA">金額（円）</label><input id="expA" name="amt" inputmode="numeric" value="${e && e.amt != null ? e.amt : ''}" placeholder="例：850">
+    <label for="expC">分類</label><select id="expC" name="cat">${EXP_CATS.map(c => `<option ${c === (e ? e.cat : '食費') ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <label for="expM">メモ</label><input id="expM" name="memo" value="${esc(e ? e.memo || '' : '')}">
+    ${e && e.from === 'shop' ? `<p class="muted" style="margin-top:8px">買い物ランキングで「買った」にした物から入りました${e.est ? '（金額はランキングの目安なので、実際の金額に直せます）' : ''}。</p>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">保存</button>${e ? `<button class="btn" type="button" data-act="expDel" data-id="${esc(id)}">削除</button>` : ''}</div>
+  </form>`);
+}
+VIEWS.kakei = () => {
+  syncBuyExp();
+  const cur = ym(today()), m = S.km || cur;
+  const prev = ymd(new Date(pd(m + '-01').getFullYear(), pd(m + '-01').getMonth() - 1, 1)).slice(0, 7);
+  const next = ymd(new Date(pd(m + '-01').getFullYear(), pd(m + '-01').getMonth() + 1, 1)).slice(0, 7);
+  const xs = exps().filter(e => ym(e.d || '') === m).sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.u || 0) - (a.u || 0));
+  const tot = monthTotal(m), byCat = EXP_CATS.map(c => [c, xs.filter(e => e.cat === c).reduce((a, e) => a + (+e.amt || 0), 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const months = [...new Set(exps().map(e => ym(e.d || '')).filter(Boolean))].sort().reverse().slice(0, 12);
+  const [y, mo] = m.split('-').map(Number);
+  return hd('家計簿', `<button class="icb" data-act="expAdd" aria-label="支出を追加">${IC.plus}</button>`) + `<div class="page">
+  <div class="card hnav"><button class="icb" data-act="km" data-v="${prev}" aria-label="前の月">‹</button><div class="hd8"><b>${y}年${mo}月</b><span class="muted">${m === cur ? '今月' : ''}</span></div><button class="icb" data-act="km" data-v="${next}" aria-label="次の月"${m >= cur ? ' disabled style="opacity:.3"' : ''}>›</button></div>
+  <div class="hero2"><div class="l">TOTAL · ${y}/${mo}</div><h2 class="num">${yen(tot.sum)}</h2><div class="row"><span class="tag">${tot.n}件</span>${tot.noAmt ? `<span class="tag">金額なし ${tot.noAmt}件</span>` : ''}${byCat.slice(0, 3).map(([c, v]) => `<span class="tag">${c} ${yen(v)}</span>`).join('')}</div></div>
+  <div class="row" style="margin:12px 16px 0;gap:8px"><button class="btn pri" data-act="expAdd">${IC.plus}支出を追加</button><a class="btn" href="${KAKEIBO_URL}" target="_blank" rel="noopener">${IC.ext}家計簿アプリ</a></div>
+  <div class="sec"><h3>この月の支出</h3><span class="muted">タップで直す</span></div>
+  <div class="card">${xs.length ? xs.map(e => `<button class="hrow" data-act="expEdit" data-id="${esc(e.id)}"><b class="num">${md(e.d)}</b><span>${esc(e.name)}${e.from === 'shop' ? ' <span class="tag">買った</span>' : ''} <span class="muted">${esc(e.cat || '')}</span></span><i class="num" style="font-style:normal;font-weight:700">${e.amt == null ? '金額なし' : (e.est ? '約' : '') + yen(e.amt)}</i></button>`).join('') : '<div class="empty">この月の支出はまだありません</div>'}</div>
+  ${months.length > 1 ? `<div class="sec"><h3>月ごとの合計</h3></div><div class="card">${months.map(k => `<button class="hrow${k === m ? ' on' : ''}" data-act="km" data-v="${k}"><b class="num">${k.replace('-', '/')}</b><span>${monthTotal(k).n}件</span><i class="num" style="font-style:normal;font-weight:700">${yen(monthTotal(k).sum)}</i></button>`).join('')}</div>` : ''}
+  <p class="muted" style="margin:12px 16px 0;line-height:1.7">買い物ランキングで「買った」にした物は自動でここに入ります（「戻す」で消えます）。ランキングの値段は目安なので、実際の金額に直せます。ここの記録は家計簿アプリには送っていません。</p></div>`;
+};
+
+/* ===== 献立の栄養（1人分の推定値。食品成分表の一般的な値から、材料と分量でざっくり出したもの） ===== */
+/* [kcal, たんぱく質g, 主食入り(1)] */
+const NUT = {
+  oyako: [810, 42, 1], shoga: [490, 28], miso: [75, 6], sake: [200, 19], ohitashi: [25, 3], hamburg: [840, 44], yasai: [380, 21], tamago: [95, 7], mabo: [450, 26], curry: [450, 22], udon: [450, 16, 1], pasta: [690, 21, 1],
+  chahan: [540, 14, 1], teriyaki: [390, 26], sabamiso: [300, 21], tonjiru: [125, 6], tamagoyaki: [200, 12], hoikoro: [410, 21], nikujaga: [370, 13], yakisoba: [600, 21, 1], kamatama: [310, 12, 1], stew: [400, 17],
+  gyudon: [680, 23, 1], saute: [530, 42], mille: [590, 24], buri: [320, 18], chinjao: [410, 21], butadaikon: [540, 16], meatsauce: [765, 31, 1], doria: [880, 31, 1], tebamoto: [365, 28],
+  omurice: [770, 23, 1], karaage: [655, 42], muniere: [250, 19], butakimchi: [455, 19], takikomi: [360, 11, 1], sukini: [515, 27], gyoza: [520, 26], napolitan: [720, 22, 1], okonomi: [630, 19, 1],
+};
+const RICE = [234, 4];   // ごはん150g（主食のない食事に足す）
+function mealNut(m) {
+  const ks = (m.rs || []).filter(k => NUT[k]); if (!ks.length) return null;
+  const v = ks.reduce((a, k) => [a[0] + NUT[k][0], a[1] + NUT[k][1]], [0, 0]), rice = !ks.some(k => NUT[k][2]);
+  return { kcal: v[0] + (rice ? RICE[0] : 0), p: v[1] + (rice ? RICE[1] : 0), rice };
+}
+function weekNut(ws) {
+  const plan = planOf(ws), rows = plan.meals.map((m, i) => ({ m, i, n: mealNut(m), done: mealDone(ws, i) })).filter(r => r.n);
+  const sum = xs => xs.reduce((a, r) => [a[0] + r.n.kcal, a[1] + r.n.p], [0, 0]);
+  return { rows, all: sum(rows), done: sum(rows.filter(r => r.done)), nDone: rows.filter(r => r.done).length, extra: planAdds(ws).length };
+}
+function nutCard() {
+  const ws = weekStart(), w = weekNut(ws), n = w.rows.length, wt = (() => { const r = recs('health').filter(h => hv(h).w != null).sort((a, b) => b.id.localeCompare(a.id))[0]; return r ? hv(r).w : null; })();
+  return `<div class="sec"><h3>今週の献立の栄養</h3><span class="tag est">推定</span></div>
+  <div class="card"><div class="pad">
+    <div class="hk"><div><b class="num">${n ? '約' + (Math.round(w.all[0] / 100) * 100).toLocaleString() : '-'}</b><span>kcal（${n}食）</span></div>
+      <div><b class="num">約${Math.round(w.all[1] / 5) * 5}</b><span>たんぱく質 g</span></div>
+      <div><b class="num">約${Math.round(w.all[1] / n || 0)}</b><span>g / 1食</span></div></div>
+    <div class="muted" style="margin-top:8px;line-height:1.7">作った ${w.nDone}食：約${Math.round(w.done[0] / 10) * 10}kcal・たんぱく質 約${Math.round(w.done[1])}g。${wt ? `体重 ${wt}kg なら、たんぱく質の目安は1日 ${Math.round(wt)}〜${Math.round(wt * 1.6)}g（体重×1.0〜1.6g）。` : ''}</div>
+    <details class="nd"><summary>食事ごとの推定値</summary>${w.rows.map(r => `<div class="ndr ${r.done ? 'on' : ''}"><span>${WD[r.m.d]}${r.m.t === '昼' ? '昼' : '夜'}</span><span>${esc(r.m.dish[0])}${r.n.rice ? '＋ごはん150g' : ''}</span><span class="num">${r.n.kcal}kcal · ${r.n.p}g</span></div>`).join('')}</details>
+    <p class="muted" style="margin-top:8px;font-size:12px;line-height:1.6">推定値です。献立の1人分の材料と分量から、食品成分表の一般的な値でざっくり出しています（調味料・油の量や部位で±2〜3割ずれます）。主食のない食事にはごはん150gを足しています。献立にない朝ごはん・間食・外食は入っていません${w.extra ? `。ストックから入れた料理（${w.extra}品）は栄養が分からないので入っていません` : ''}。</p>
+  </div></div>`;
+}
 /* ===== 設定シート ===== */
 function settingsSheet() {
   const n = pendingCount();
@@ -530,8 +757,8 @@ const clean = o => { const r = {}; ['name', 'brand', 'price', 'cat', 'src', 'pos
 
 /* ===== muse 受け取り（機械が操作しやすい、ラベルのはっきりした画面） =====
    種類: shop（買い物ランキングへ）/ travel（旅行の「行きたい」へ）/ food（飲食店として旅行の「行きたい」へ） */
-const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）'], ['recipe', '料理（レシピ・それうま等）']];
-const museType = () => { const m = location.hash.match(/type=(shop|travel|food|recipe)/); return m ? m[1] : S.museType || 'shop'; };
+const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）'], ['recipe', '料理（レシピ・それうま等）'], ['weight', '体重（健康）']];
+const museType = () => { const m = location.hash.match(/type=(shop|travel|food|recipe|weight)/); return m ? m[1] : S.museType || 'shop'; };
 VIEWS.muse = () => {
   after = renderMuseRecent;
   const ty = S.museType = museType();
@@ -584,7 +811,7 @@ VIEWS.muse = () => {
     <button type="submit" id="muse-place-bulk-save">まとめて保存する</button>
   </form>`;
   const SO_SRC = 'Instagram @sore_uma（それでも、美味いもん。）';
-  const recipe = `<p class="note">保存すると <a href="#food" style="color:var(--acc);font-weight:700">料理</a> の献立で、同じ料理の「作り方」の中に出ます（どの料理か選ぶか、料理名から自動で見分けます）。献立にない料理は「料理」→「レシピ」の「インスタから受け取ったレシピ」に入ります。同じ投稿のURLは上書き更新されます。</p>
+  const recipe = `<p class="note">保存すると <a href="#food" style="color:var(--acc);font-weight:700">料理</a> の献立の下の「レシピのストック」にたまり、「＋献立」で好きな日に入れられます（材料は買い物リストへ）。献立にある料理と同じものは、その料理の「作り方」の中にも出ます（どの料理か選ぶか、料理名から自動で見分けます）。高たんぱく・時短は材料・時間・タグから自動で付きます。同じ投稿のURLは上書き更新されます。</p>
   <h2 id="muse-recipe-title">1件ずつ登録する（料理レシピ）</h2>
   <form id="muse-recipe-form" class="box" aria-labelledby="muse-recipe-title" autocomplete="off" data-type="recipe">
     <label for="muse-recipe-name">料理名（必須）</label><input id="muse-recipe-name" name="name" required placeholder="例：塩親子丼">
@@ -592,6 +819,7 @@ VIEWS.muse = () => {
     <label for="muse-recipe-post-url">投稿のURL（Instagram）</label><input id="muse-recipe-post-url" name="post" type="url" placeholder="https://www.instagram.com/p/...">
     <label for="muse-recipe-video-url">動画のURL（YouTube・任意）</label><input id="muse-recipe-video-url" name="video" type="url" placeholder="https://www.youtube.com/shorts/...">
     <label for="muse-recipe-page-url">レシピのページのURL（任意）</label><input id="muse-recipe-page-url" name="page" type="url">
+    <label for="muse-recipe-tags">タグ（任意・例：高たんぱく、時短）</label><input id="muse-recipe-tags" name="tags" placeholder="例：高たんぱく、時短、レンジ">
     <label for="muse-recipe-time">かかる時間（任意）</label><input id="muse-recipe-time" name="min" placeholder="例：15分">
     <label for="muse-recipe-ingredients">材料（1行に1つ・任意）</label><textarea id="muse-recipe-ingredients" name="ing" placeholder="例：鶏もも肉 150g&#10;卵 2個"></textarea>
     <label for="muse-recipe-steps">作り方（1行に1手順・任意）</label><textarea id="muse-recipe-steps" name="steps" placeholder="例：1. 鶏肉を一口大に切る&#10;2. ..."></textarea>
@@ -602,14 +830,29 @@ VIEWS.muse = () => {
   <h2 id="muse-recipe-bulk-title">まとめて貼り付けて登録する（料理レシピ）</h2>
   <form id="muse-recipe-bulk-form" class="box" aria-labelledby="muse-recipe-bulk-title" data-type="recipe">
     <label for="muse-recipe-bulk">まとめて貼る欄（1行に1件）</label>
-    <p class="note" id="muse-recipe-bulk-help">区切りは「 | 」かタブ。順番は <code>料理名 | かかる時間 | メモ</code>。URLはどの位置でも自動で見分けます（Instagram等＝投稿、YouTube＝動画、その他＝レシピのページ）。材料や作り方も入れるときはJSON（<code>[{"name":"","meal":"","post_url":"","video_url":"","page_url":"","time":"","ingredients":"","steps":"","note":""}]</code>）で貼れます。meal は ${Object.keys(MEAL_RECIPES).map(k => `<code>${k}</code>`).join(' ')} のどれか（空なら自動）。</p>
+    <p class="note" id="muse-recipe-bulk-help">区切りは「 | 」かタブ。順番は <code>料理名 | かかる時間 | メモ</code>。URLはどの位置でも自動で見分けます（Instagram等＝投稿、YouTube＝動画、その他＝レシピのページ）。材料や作り方も入れるときはJSON（<code>[{"name":"","meal":"","post_url":"","video_url":"","page_url":"","time":"","tags":"高たんぱく、時短","ingredients":"","steps":"","note":""}]</code>）で貼れます。材料を入れておくと、献立に入れたときに買い物リストに入ります。meal は ${Object.keys(MEAL_RECIPES).map(k => `<code>${k}</code>`).join(' ')} のどれか（空なら自動）。</p>
     <textarea id="muse-recipe-bulk" name="bulk" aria-describedby="muse-recipe-bulk-help" placeholder="塩親子丼 | 15分 | https://www.instagram.com/p/xxxx | しょうゆなしでさっぱり"></textarea>
     <label for="muse-recipe-bulk-source">出典（まとめて登録する分）</label><input id="muse-recipe-bulk-source" name="src" value="${esc(SO_SRC)}">
     <button type="submit" id="muse-recipe-bulk-save">まとめて保存する</button>
   </form>`;
+  const weight = `<p class="note">保存すると <a href="#health" style="color:var(--acc);font-weight:700">健康</a> のその日の体重に入ります（手入力と同じ扱い。グラフにも出ます）。同じ日にもう一度送ると上書きします。</p>
+  <h2 id="muse-weight-title">体重を記録する</h2>
+  <form id="muse-weight-form" class="box" aria-labelledby="muse-weight-title" autocomplete="off" data-type="weight">
+    <label for="muse-weight-date">日付</label><input id="muse-weight-date" name="date" type="date" value="${today()}" max="${today()}">
+    <label for="muse-weight-kg">体重（kg・必須）</label><input id="muse-weight-kg" name="weight" required inputmode="decimal" placeholder="例：65.2">
+    <label for="muse-weight-source">出典（任意）</label><input id="muse-weight-source" name="src" placeholder="例：体重計の写真から">
+    <button type="submit" id="muse-weight-save">保存する</button>
+  </form>
+  <h2 id="muse-weight-bulk-title">まとめて貼り付けて登録する（体重）</h2>
+  <form id="muse-weight-bulk-form" class="box" aria-labelledby="muse-weight-bulk-title" data-type="weight">
+    <label for="muse-weight-bulk">まとめて貼る欄（1行に1件）</label>
+    <p class="note" id="muse-weight-bulk-help">順番は <code>日付 | 体重</code>（日付は 2026-12-15 か 12/15）。JSON（<code>[{"date":"2026-12-15","weight":65.2}]</code>）も貼れます。</p>
+    <textarea id="muse-weight-bulk" name="bulk" aria-describedby="muse-weight-bulk-help" placeholder="2026-12-15 | 65.2&#10;12/16 | 65.0"></textarea>
+    <button type="submit" id="muse-weight-bulk-save">まとめて保存する</button>
+  </form>`;
   return hd('muse 受け取り') + `<main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
-  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
-  ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : place}
+  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）や体重をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
+  ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : ty === 'weight' ? weight : place}
   <div id="muse-result" role="status" aria-live="polite"></div>
   <h2>最近受け取ったもの</h2>
   <ol id="muse-recent" class="box" aria-label="最近受け取ったもの"></ol>
@@ -618,7 +861,7 @@ VIEWS.muse = () => {
 const cleanRecipe = o => {
   const g = (...ks) => { for (const k of ks) if (o[k] != null && String(o[k]).trim()) return Array.isArray(o[k]) ? o[k].join('\n') : String(o[k]); return ''; };
   const r = { name: g('name', 'title', '料理名'), meal: g('meal', '献立'), post: g('post', 'post_url', 'postUrl', 'instagram', '投稿のURL'), video: g('video', 'video_url', 'youtube', '動画のURL'),
-    page: g('page', 'page_url', 'recipe_url', 'url', 'レシピのURL'), min: g('min', 'time', '時間'), ing: g('ing', 'ingredients', '材料'), steps: g('steps', 'how', '作り方'), memo: g('memo', 'note', 'comment', 'メモ'), src: g('src', 'source', '出典') };
+    page: g('page', 'page_url', 'recipe_url', 'url', 'レシピのURL'), tags: g('tags', 'タグ'), min: g('min', 'time', '時間'), ing: g('ing', 'ingredients', '材料'), steps: g('steps', 'how', '作り方'), memo: g('memo', 'note', 'comment', 'メモ'), src: g('src', 'source', '出典') };
   Object.keys(r).forEach(k => { r[k] = r[k].trim().slice(0, k === 'ing' || k === 'steps' ? 3000 : 500); });
   ['post', 'video', 'page'].forEach(k => { r[k] = okUrl(r[k]); });
   if (!MEAL_RECIPES[r.meal]) r.meal = '';
@@ -644,13 +887,21 @@ function parseRecipeBulk(text) {
     return o;
   });
 }
+/* 体重のまとめ貼り：「2026-12-15 | 65.2」「12/15 65.2」や JSON */
+function parseWeightBulk(text) {
+  text = text.trim(); if (!text) return [];
+  const toD = v => { v = String(v || '').trim(); let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+    m = v.match(/^(\d{1,2})[/月](\d{1,2})/); if (m) { const y = new Date().getFullYear(), d = `${y}-${pad(+m[1])}-${pad(+m[2])}`; return d > today() ? `${y - 1}-${pad(+m[1])}-${pad(+m[2])}` : d; } return v ? '' : today(); };
+  if (/^[\[{]/.test(text)) { let j = JSON.parse(text); if (!Array.isArray(j)) j = j.items || [j]; return j.map(o => ({ d: toD(o.date || o.日付), w: o.weight ?? o.kg ?? o.体重, src: o.src || o.source || '' })); }
+  return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const p = l.split(/\s*[|｜\t,，]\s*|\s+/).filter(Boolean); return p.length > 1 ? { d: toD(p[0]), w: p[1] } : { d: today(), w: p[0] }; });
+}
 function renderMuseRecent() {
   const el = $('#muse-recent'); if (!el) return;
   const tm = r => new Date(r.at || r.u).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const items = [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' })), ...recs('food').filter(r => r.t === 'recipe').map(r => ({ ...r, _t: 'recipe' }))]
+  const items = [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' })), ...recs('food').filter(r => r.t === 'recipe').map(r => ({ ...r, _t: 'recipe' })), ...recs('health').filter(r => r.w != null && /^\d{4}-/.test(r.id)).map(r => ({ ...r, name: `${md(r.id)} ${r.w}kg`, _t: 'weight' }))]
     .sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 15);
-  const lab = { shop: '買い物', travel: '旅行', food: '飲食', recipe: '料理' };
-  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'recipe' ? (museKey(r) ? ` / ${esc(MEAL_RECIPES[museKey(r)].name)}に付けた` : ' / 献立にない料理') : r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
+  const lab = { shop: '買い物', travel: '旅行', food: '飲食', recipe: '料理', weight: '体重' };
+  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'weight' ? '' : r._t === 'recipe' ? (museKey(r) ? ` / ${esc(MEAL_RECIPES[museKey(r)].name)}に付けた` : ' / 献立にない料理') : r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
     : '<li class="muted">まだありません</li>';
 }
 function parseBulk(text) {
@@ -863,10 +1114,111 @@ const planOf = ws => WEEK_PLANS[planNo(ws)];
 const viewWs = () => addD(weekStart(), (S.foodWk || 0) * 7);   // 今週／来週の切り替え
 const todayMeals = () => planOf(weekStart()).meals.filter(m => m.d === pd(today()).getDay());
 const mealDone = (ws, i) => !!(get('food', `meal:${ws}:${i}`) || {}).on;
+/* ===== インスタ（muse）で受け取ったレシピのストック → 献立に入れる ===== */
+const HP_RE = /鶏むね|むね肉|胸肉|ささみ|ササミ|卵|たまご|玉子|豆腐|納豆|ツナ|鮭|サーモン|さば|サバ|鯖|高たんぱく|高タンパク|たんぱく質|タンパク質|プロテイン|オートミール|ヨーグルト|ヒレ|赤身|えび|エビ|海老|いか|イカ|たこ|タコ|厚揚げ|油揚げ|大豆|チーズ|ブロッコリー/;
+const QK_RE = /時短|レンジ|爆速|簡単|ズボラ|洗い物|1分|3分|5分|10分|ワンパン|フライパン1つ/;
+const rcpMin = r => { const m = String(r.min || '').match(/\d+/); return m ? +m[0] : null; };
+const rcpTags = r => {
+  const own = toTags(r.tags || ''), s = [r.name, r.ing, r.memo, r.tags].join(' '), t = [];
+  if (own.some(x => /たんぱく|タンパク|プロテイン/.test(x)) || HP_RE.test(s)) t.push('高たんぱく');
+  const mn = rcpMin(r); if (own.some(x => /時短|簡単/.test(x)) || (mn != null && mn <= 15) || QK_RE.test(s)) t.push('時短');
+  return t;
+};
+const planAdds = ws => recs('food').filter(r => r.t === 'plan' && r.ws === ws && get('food', r.rid));
+const ingLines = r => String(r.ing || '').split(/\r?\n|、|,/).map(s => s.replace(/^[\s・\-*●○◯]+/, '').trim()).filter(Boolean).slice(0, 20);
+function stockHtml(ws) {
+  const all = museRecipes(), f = S.stF || '';
+  const inWk = new Set(planAdds(ws).map(a => a.rid));
+  const list = all.filter(r => !f || rcpTags(r).includes(f));
+  const chip = (v, l) => `<button class="chip ${f === v ? 'on' : ''}" data-act="stF" data-v="${v}">${l}</button>`;
+  return `<div class="sec"><h3>レシピのストック（${all.length}）</h3><a class="lnk" href="#muse?type=recipe">museで追加 ›</a></div>
+  ${all.length ? `<div class="chips sm" style="margin-top:0">${chip('', 'すべて')}${chip('高たんぱく', '高たんぱく')}${chip('時短', '時短')}</div>
+  <div class="card">${list.length ? list.slice(0, 30).map(r => `<button class="stk" data-act="stockOpen" data-id="${esc(r.id)}"><span class="m"><b>${esc(r.name)}</b><span class="muted">${[r.min ? '約' + esc(r.min) : '', ...rcpTags(r), museKey(r) ? `「${esc(MEAL_RECIPES[museKey(r)].name)}」の作り方にも` : ''].filter(Boolean).join(' · ')}</span></span>${inWk.has(r.id) ? '<span class="tag">この週に入れた</span>' : '<span class="tag pl">＋献立</span>'}</button>`).join('') : '<div class="empty">この条件のレシピはまだありません</div>'}</div>`
+  : `<div class="card"><div class="empty" style="line-height:1.7">インスタで見つけたレシピ（それうま など）を muse で「料理（レシピ）」として送ると、ここにたまります。<br>「＋献立」でこの週の好きな日に入れられ、材料は買い物リストに入ります。</div></div>`}`;
+}
+function stockSheet(id) {
+  const r = get('food', id); if (!r) return;
+  const ws = viewWs(), adds = planAdds(ws).filter(a => a.rid === id);
+  const tg = rcpTags(r);
+  openSheet(`<h2>${esc(r.name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  ${tg.length ? `<div class="row" style="gap:6px;margin-bottom:6px">${tg.map(t => `<span class="tag">${t}</span>`).join('')}</div>` : ''}
+  <div class="card" style="margin:0 0 12px"><div class="pad"><div style="font-weight:700;margin-bottom:6px">${S.foodWk ? '来週' : '今週'}の献立に入れる（${md(ws)}〜）</div>
+    ${adds.length ? `<div class="muted" style="margin-bottom:6px">入れた日：${adds.map(a => `${WD[a.d]}曜${a.tm === '昼' ? '昼' : '夜'}`).join('・')}</div>` : ''}
+    <div class="row"><select id="stDay" aria-label="曜日">${[0, 1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${d === (S.foodWk ? 0 : pd(today()).getDay()) ? 'selected' : ''}>${WD[d]}曜 ${md(addD(ws, d))}</option>`).join('')}</select>
+    <select id="stTm" aria-label="昼か夜"><option value="夜" selected>夜</option><option value="昼">昼</option></select>
+    <button class="btn sm pri" data-act="stockAdd" data-id="${esc(id)}">入れる</button></div>
+    ${ingLines(r).length ? '<div class="muted" style="margin-top:6px">材料はこの週の買い物リストに入ります。</div>' : '<div class="muted" style="margin-top:6px">材料が登録されていないので、買い物リストには入りません。</div>'}</div></div>
+  ${museRecipeHtml(r)}`);
+}
+/* ===== 日曜の買い出しリスト：献立の材料＋ストックのレシピの材料をまとめ、同じ材料は数量を合計する ===== */
+const SEAS_RE = /^(しょうゆ|醤油|うすくちしょうゆ|みりん|砂糖|塩|こしょう|胡椒|塩こしょう|塩コショウ|酒|料理酒|サラダ油|油|ごま油|オリーブオイル|オリーブ油|味噌|みそ|片栗粉|小麦粉|薄力粉|だし|顆粒だし|和風だし|ほんだし|鶏がら.*|コンソメ.*|めんつゆ.*|白だし|水|お湯|湯|ケチャップ|ソース|中濃ソース|ウスターソース|マヨネーズ|酢|ポン酢|豆板醤|甜麺醤|オイスターソース|はちみつ|レモン汁|おろし生姜|おろししょうが|生姜チューブ|おろしにんにく|にんにくチューブ|チューブ.*|白ごま|いりごま|ごま|かつお節|粉チーズ|カレー粉|一味|七味|ラー油|ごはん|ご飯|米|白米)$/;
+const ING_ALIAS = { '鶏もも肉': '鶏もも', 'とりもも': '鶏もも', 'とりもも肉': '鶏もも', '鶏むね肉': '鶏むね', '鶏胸肉': '鶏むね', 'むね肉': '鶏むね', '鶏むね': '鶏むね', '豚こま肉': '豚こま', '豚こま切れ肉': '豚こま', '豚こま切れ': '豚こま', '豚小間': '豚こま',
+  'ひき肉': '合いびき肉', '合挽き肉': '合いびき肉', '合びき肉': '合いびき肉', '合い挽き肉': '合いびき肉', '生鮭': '鮭', '生さけ': '鮭', 'さけ': '鮭', 'サーモン': '鮭',
+  'たまねぎ': '玉ねぎ', 'タマネギ': '玉ねぎ', '玉葱': '玉ねぎ', '人参': 'にんじん', 'ニンジン': 'にんじん', 'ねぎ': '長ねぎ', '長葱': '長ねぎ', 'ネギ': '長ねぎ', 'たまご': '卵', '玉子': '卵', '溶き卵': '卵',
+  '豆腐': '絹豆腐', '絹ごし豆腐': '絹豆腐', 'ジャガイモ': 'じゃがいも', 'じゃが芋': 'じゃがいも', '馬鈴薯': 'じゃがいも', 'きゃべつ': 'キャベツ', 'しめじ': 'しめじ', 'ぶなしめじ': 'しめじ', 'ほうれんそう': 'ほうれん草',
+  'トマト水煮缶': 'トマト缶', 'カットトマト缶': 'トマト缶', 'ホールトマト缶': 'トマト缶', '冷凍うどん': '冷凍うどん', 'うどん': '冷凍うどん', 'スパゲッティ': 'パスタ', 'スパゲティ': 'パスタ', '生姜': 'しょうが', 'ショウガ': 'しょうが' };
+const kHira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const ingName = s => { const n = String(s || '').replace(/[（(][^）)]*[）)]/g, '').replace(/[\s　]+/g, '').replace(/^(お好みで|あれば|好みの)/, '').trim(); return ING_ALIAS[n] || n; };
+const ingKey = s => kHira(ingName(s));
+const U_NORM = { 'グラム': 'g', 'kg': 'kg', 'cc': 'ml', 'mL': 'ml', '切': '切れ', '個分': '個', '玉分': '玉' };
+const COUNT_U = /^(個|本|枚|束|パック|玉|丁|切れ|袋|缶|片|株|尾|房|かけ|)$/;
+const ING_Q = /^(.*?)[\s　]*(?:約)?(\d+(?:\.\d+)?(?:\/\d+)?|半)\s*(g|グラム|kg|ml|mL|cc|個分|個|本|枚|束|パック|玉分|玉|丁|切れ|切|袋|缶|片|株|尾|房|かけ)?$/;
+const numOf = s => s === '半' ? .5 : s.includes('/') ? s.split('/').reduce((a, b) => +a / +b) : +s;
+/* 「鶏むね肉1枚」「玉ねぎ 1/2個」「豚こま200g（約）」→ { name, n, u }。量がなければ n=null */
+function ingParse(line) {
+  let s = String(line || '').replace(/[（(][^）)]*[）)]\s*$/, '').trim();
+  if (/大さじ|小さじ|少々|適量|適宜|ひとつまみ|お好み/.test(s)) return { name: s.replace(/[\s　]*各?[\s　]*(大さじ|小さじ|少々|適量|適宜|ひとつまみ|お好みで?).*$/, ''), seas: true };
+  const m = s.match(ING_Q);
+  if (!m || !m[1].trim()) return { name: s, n: null, u: '' };
+  let u = U_NORM[m[3]] || m[3] || '', n = numOf(m[2]);
+  if (u === 'kg') { u = 'g'; n *= 1000; }
+  return { name: m[1].replace(/[\s　]*各$/, '').trim(), n, u };
+}
+const fracStr = x => { const w = Math.floor(x + 1e-9), f = x - w; if (f < 1e-6) return String(w);
+  for (const d of [2, 3, 4]) { const k = Math.round(f * d); if (Math.abs(f - k / d) < 0.02) return (w ? w + 'と' : '') + `${k}/${d}`; } return (Math.round(x * 10) / 10).toString(); };
+const ING_CAT = [['肉・魚', /肉|鶏|豚|牛|ひき|鮭|さけ|さば|サバ|鯖|ツナ|えび|エビ|海老|ベーコン|ハム|ソーセージ|ウインナー|魚|たら|タラ|いか|イカ|たこ|タコ|あさり|しらす|ちくわ/],
+  ['野菜', /キャベツ|玉ねぎ|にんじん|じゃがいも|もやし|ほうれん草|小松菜|しめじ|えのき|まいたけ|しいたけ|エリンギ|きのこ|ねぎ|トマト$|ミニトマト|ブロッコリー|ピーマン|なす|ナス|大根|白菜|レタス|きゅうり|かぼちゃ|さつまいも|ごぼう|れんこん|ニラ|にら|水菜|アボカド|しょうが|にんにく|大葉|豆苗|オクラ|パプリカ|ズッキーニ|レモン/]];
+const ingCat = n => (ING_CAT.find(([, re]) => re.test(n)) || ['その他'])[0];
+/* 週の買い物リストを作る：献立の買い物リスト（すでに1週間分をまとめた量）を土台に、ストックから入れたレシピの材料を足す */
+function weekShop(ws, plan, adds) {
+  const map = new Map(), order = [], seas = new Map();
+  plan.shop.forEach(([g, xs], gi) => xs.forEach((x, i) => {
+    const p = ingParse(x), k = ingKey(p.name);
+    const it = { k, g, name: p.name, base: x, id: `buy:${ws}:${gi}-${i}`, q: {}, nq: p.n == null, from: [] };
+    if (p.n != null) it.q[p.u] = p.n;
+    map.set(k, it); order.push(it);
+  }));
+  adds.forEach(a => { const r = get('food', a.rid); if (!r) return;
+    const who = `${WD[a.d]}${a.tm === '昼' ? '昼' : '夜'}：${r.name}`;
+    ingLines(r).forEach(line => {
+      const p = ingParse(line);
+      if (p.seas || SEAS_RE.test(ingName(p.name))) { p.name.split('・').map(ingName).filter(Boolean).forEach(n => seas.set(kHira(n), n)); return; }
+      const k = ingKey(p.name); if (!k) return;
+      let it = map.get(k);
+      if (!it) { it = { k, g: ingCat(ingName(p.name)), name: ingName(p.name), base: '', id: `buy:${ws}:n:${k}`, q: {}, nq: false, from: [], add: true }; map.set(k, it); order.push(it); }
+      if (p.n != null) it.q[p.u] = (it.q[p.u] || 0) + p.n; else if (!it.base) it.nq = true;
+      it.from.push(who + (p.n != null ? ` ${fracStr(p.n)}${p.u}` : ''));
+    });
+  });
+  order.forEach(it => {
+    if (!it.from.length) { it.text = it.base; it.note = ''; return; }
+    const parts = Object.entries(it.q).map(([u, n]) => COUNT_U.test(u) && n % 1 > 1e-6 ? `${Math.ceil(n - 1e-9)}${u}` : `${fracStr(n)}${u}`);
+    const exact = Object.entries(it.q).filter(([u, n]) => COUNT_U.test(u) && n % 1 > 1e-6).map(([u, n]) => `使うのは${fracStr(n)}${u}`);
+    it.text = it.nq && it.base ? `${it.base}${parts.length ? '＋' + parts.join('＋') : ''}` : `${it.name} ${parts.join('＋')}`.trim();
+    it.note = [it.base ? `献立の分（${it.base.replace(it.name, '').trim() || '量の指定なし'}）` : '', ...it.from].filter(Boolean).join('＋') + (exact.length ? `。${exact.join('・')}` : '');
+  });
+  const groups = [];
+  ['肉・魚', '野菜', 'その他'].concat([...new Set(order.map(it => it.g))]).forEach(g => { if (groups.some(x => x.g === g)) return; const xs = order.filter(it => it.g === g); if (xs.length) groups.push({ g, xs }); });
+  return { groups, items: order, seas: [...seas.values()].filter(n => n && !order.some(it => it.k === ingKey(n))) };
+}
+/* チェックした時の量（q）と今の量が違えば、増えた分を買っていないのでチェックを外して見せる */
+const buyOn = it => { const r = get('food', it.id) || {}; return !!r.on && (!r.q || r.q === it.text); };
+const buyChanged = it => { const r = get('food', it.id) || {}; return !!r.on && r.q && r.q !== it.text ? r.q : ''; };
 function weekView() {
   const now = !S.foodWk, ws = viewWs(), plan = planOf(ws), td = now ? pd(today()).getDay() : -1;
-  const items = plan.shop.flatMap(([g, xs], gi) => xs.map((x, i) => ({ g, x, id: `buy:${ws}:${gi}-${i}` })));
-  const got = items.filter(it => (get('food', it.id) || {}).on).length;
+  const adds = planAdds(ws);
+  const SH = weekShop(ws, plan, adds), items = SH.items;
+  const got = items.filter(buyOn).length;
   const tm = todayMeals();
   const recipe = m => m.r ? RECIPES.find(r => r.id === m.r) : null;
   const meal = (m, i) => {
@@ -877,10 +1229,15 @@ function weekView() {
       <a class="btn sm" href="https://www.kurashiru.com/search?query=${encodeURIComponent(m.q || m.dish[0])}" target="_blank" rel="noopener">${IC.search}レシピを探す</a>
       ${now ? `<label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-meal="${i}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label>` : ''}</div></div></div>`;
   };
+  const addMeal = a => { const r = get('food', a.rid), done = !!a.on;
+    return `<div class="ml ${done ? 'done' : ''}"><span class="mt ${a.tm === '昼' ? 'lu' : 'di'}">${a.tm === '昼' ? '昼' : '夜'}</span><div class="m"><div class="dn">${esc(r.name)} <span class="tag">ストック</span></div>
+      <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm pri" data-act="stockOpen" data-id="${esc(r.id)}">${IC.chef}作り方</button>
+      ${now ? `<label class="btn sm ${done ? 'pri' : ''}" style="cursor:pointer"><input type="checkbox" data-padd="${esc(a.id)}" ${done ? 'checked' : ''} style="width:auto;margin:0">作った</label>` : ''}
+      <button class="btn sm" data-act="stockDel" data-id="${esc(a.id)}">外す</button></div></div></div>`; };
   const days = [0, 1, 2, 3, 4, 5, 6].map(d => {
     const ms = plan.meals.map((m, i) => [m, i]).filter(([m]) => m.d === d);
     return `<div class="dy ${d === td ? 'today' : ''}" id="day-${d}"><div class="dh"><b>${WD[d]}</b><span>${md(addD(ws, d))}</span>${d === td ? '<em>今日</em>' : ''}${d === 0 ? '<em class="buy">買い出し</em>' : ''}</div>
-      ${ms.map(([m, i]) => meal(m, i)).join('')}</div>`;
+      ${ms.map(([m, i]) => meal(m, i)).join('')}${adds.filter(a => a.d === d).sort((a, b) => a.tm.localeCompare(b.tm)).map(addMeal).join('')}</div>`;
   }).join('');
   const wkSeg = `<div class="seg" style="margin-top:12px">${[[0, '今週'], [1, '来週']].map(([k, l]) => `<button data-act="foodWk" data-v="${k}" class="${(S.foodWk || 0) === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   return wkSeg + `<div class="hero2"><div class="l">${now ? 'THIS WEEK' : 'NEXT WEEK'} · ${md(ws)}〜${md(addD(ws, 6))} · 第${planNo(ws) + 1}週の献立</div>
@@ -889,13 +1246,15 @@ function weekView() {
   <p class="muted" style="margin:8px 16px 0">献立は4週間で入れ替わります（同じ料理は4週に1回）。作り方とリンクは、それでも、美味いもん。・クラシル・デリッシュキッチンから。</p>
   <div class="sec"><h3>買い物リスト ${got}/${items.length}</h3>${got ? '<button class="lnk" data-act="buyReset">チェックを外す</button>' : ''}</div>
   <div class="prog" style="margin-top:0;margin-bottom:10px"><i style="width:${got / items.length * 100}%"></i></div>
-  <div class="card" id="buyList">${plan.shop.map(([g, xs], gi) => `<div class="bg2">${esc(g)}</div>${xs.map((x, i) => {
-    const id = `buy:${ws}:${gi}-${i}`, on = !!(get('food', id) || {}).on;
-    return `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" data-buy="${id}" ${on ? 'checked' : ''}><span>${esc(x)}</span></label>`;
-  }).join('')}`).join('')}</div>
+  <div class="card" id="buyList">${SH.groups.map(({ g, xs }) => `<div class="bg2">${esc(g)}</div>${xs.map(it => {
+    const on = buyOn(it), ch = buyChanged(it);
+    return `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" data-buy="${esc(it.id)}" data-q="${esc(it.text)}" ${on ? 'checked' : ''}><span>${esc(it.text)}${it.add ? ' <i class="tag pl">ストック</i>' : ''}${it.note ? `<small class="bn">${esc(it.note)}</small>` : ''}${ch ? `<small class="bn ch">チェックの後に量が変わりました（前：${esc(ch)}）</small>` : ''}</span></label>`;
+  }).join('')}`).join('')}${SH.seas.length ? `<div class="bg2">調味料など（家にあるか確認）</div><div class="bseas">${SH.seas.map(esc).join('・')}</div>` : ''}</div>
+  <p class="muted" style="margin:8px 16px 0">今週の献立と、ストックから入れたレシピの材料をまとめています。同じ材料は数量を合計し、個・本などは切り上げて表示します。</p>
   ${plan.tip ? `<p class="muted" style="margin:8px 16px 0">冷凍のメモ：${esc(plan.tip)}</p>` : ''}
   <div class="sec"><h3>献立</h3><span class="muted">「作った」で消し込み</span></div>
-  <div class="card">${days}</div>`;
+  <div class="card">${days}</div>
+  ${stockHtml(ws)}`;
 }
 /* 献立の料理ごとの、はじめてでも作れる作り方（MEAL_RECIPES は data.js）＋ muse が受け取ったレシピ */
 const okUrl = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
@@ -1021,6 +1380,7 @@ VIEWS.health = () => {
   </div>
   <div class="card" style="margin-top:10px"><div class="pad"><div class="muted" style="font-weight:700;margin-bottom:6px">${isT ? '今日' : 'この日'}の気分</div>
     <div class="row" style="justify-content:space-between">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i + 1}" style="font-size:28px;padding:4px 8px;border-radius:12px;${h.md === i + 1 ? 'background:var(--soft);outline:2px solid var(--g2)' : 'opacity:.6'}" aria-label="気分${i + 1}">${m}</button>`).join('')}</div></div></div>
+  ${nutCard()}
   <div class="sec"><h3>この2週間</h3><span class="muted">棒＝睡眠　線＝体重</span></div>
   <div class="card"><div class="chart" id="hChart"></div></div>
   <div class="sec"><h3>歩数・消費カロリー</h3><span class="muted">棒＝歩数　線＝kcal</span></div>
@@ -1612,7 +1972,17 @@ const ACT = {
   shopF: el => { S.shopF = el.dataset.v; render(); },
   shopCat: el => { S.shopCat = el.dataset.v; render(); },
   rate: el => { const id = 'm:' + el.dataset.id, m = get('shop', id) || { id }; const v = +el.dataset.v; put('shop', { ...m, id, rate: m.rate === v ? 0 : v }); render(); },
-  bought: el => { const id = 'm:' + el.dataset.id, m = get('shop', id) || { id }; put('shop', { ...m, id, bought: !m.bought }); render(); },
+  bought: el => {
+    const id = 'm:' + el.dataset.id, m = get('shop', id) || { id }, on = !m.bought, eid = buyExpId(el.dataset.id);
+    put('shop', { ...m, id, bought: on });
+    if (on && !get('shop', eid)) { const it = shopItems().find(i => i.id === el.dataset.id) || {}; put('shop', { id: eid, t: 'exp', d: today(), name: (it.name || '') + (it.brand ? `（${it.brand}）` : ''), amt: parseYen(it.price), cat: EXP_CATS.includes(it.cat) ? it.cat : 'その他', from: 'shop', ref: el.dataset.id, est: /約|〜|~/.test(it.price || '') ? 1 : 0 }); toast('家計簿に支出として入れました'); }
+    if (!on && get('shop', eid)) { del('shop', eid); toast('家計簿から外しました'); }
+    render();
+  },
+  km: el => { S.km = el.dataset.v; render(); },
+  expAdd: () => expSheet(),
+  expEdit: el => expSheet(el.dataset.id),
+  expDel: el => { if (!confirm('この支出を消しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('消しました'); },
   editItem: el => itemSheet(el.dataset.id),
   delItem: el => { if (!confirm('削除しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('削除しました'); },
   fav: (el, ev) => { ev.preventDefault(); const id = 'fav:' + el.dataset.id, f = get('food', id); put('food', { id, on: !(f && f.on) }); render(); },
@@ -1631,6 +2001,16 @@ const ACT = {
   mood: el => { setHealth('md', +el.dataset.v); render(); },
   hDay: el => { const d = el.dataset.d || (el.dataset.v === '0' ? null : addD(hDay(), +el.dataset.v)); S.hday = d && d < today() ? d : null; render(); if (el.dataset.d) window.scrollTo({ top: 0, behavior: 'smooth' }); },
   hkRun: () => { hkWait = Date.now(); },
+  tiRun: () => { tiWait = Date.now(); },
+  dlRef: () => { dlAuth = false; loadDl(true); },
+  schPw: () => { const v = ($('#schPwIn') || {}).value; if (!v || !v.trim()) return; localStorage.setItem('hm_sch_pw', v.trim()); dlAuth = false; dlErr = ''; const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); loadDl(true); },
+  syncBadge: async () => { if (!pass) { localOnly ? showLogin() : showLogin(); return; } toast((await sync()) ? '同期しました' : '同期できませんでした（あとで自動で送り直します）'); loadDl(true); },
+  wremSave: () => { const v = ($('#wremIn') || {}).value; if (!saveWeight(today(), v)) return toast('体重を数字で入れてください（例 65.0）'); toast('今日の体重を記録しました'); render(); },
+  wremSkip: () => { localStorage.setItem('hm_wrem', today()); render(); },
+  stF: el => { S.stF = el.dataset.v; render(); },
+  stockOpen: el => stockSheet(el.dataset.id),
+  stockAdd: el => { const ws = viewWs(), d = +$('#stDay').value, tm = $('#stTm').value; put('food', { id: uid('add'), t: 'plan', ws, d, tm, rid: el.dataset.id }); closeSheet(); render(); toast(`${WD[d]}曜の${tm}に入れました`); },
+  stockDel: el => { if (!confirm('この料理を献立から外しますか？（レシピはストックに残ります）')) return; del('food', el.dataset.id); render(); },
   hkName: () => { const n = prompt('iPhoneで付けたショートカットの名前（このボタンはこの名前のショートカットを動かします）', hkSc()); if (n == null) return; const v = n.trim(); if (!v || v === HK_SC_DEF) localStorage.removeItem('hm_hk_sc'); else localStorage.setItem('hm_hk_sc', v); render(); toast('名前を変えました'); },
   newsCat: el => { S.newsCat = el.dataset.v; render(); },
   newsRef: () => { loadNews(S.newsCat, true); toast('更新しています'); },
@@ -1683,7 +2063,8 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('change', e => {
-  if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked }); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyList')?.previousElementSibling?.previousElementSibling?.querySelector('h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyList')?.previousElementSibling?.querySelector('i'); if (pb) pb.style.width = g / n * 100 + '%'; return; }
+  if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked, q: e.target.dataset.q || '' }); const sm = e.target.closest('.ck')?.querySelector('.bn.ch'); if (sm) sm.remove(); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyList')?.previousElementSibling?.previousElementSibling?.querySelector('h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyList')?.previousElementSibling?.querySelector('i'); if (pb) pb.style.width = g / n * 100 + '%'; return; }
+  if (e.target.dataset.padd) { const a = get('food', e.target.dataset.padd); if (a) put('food', { ...a, on: e.target.checked }); render(); return; }
   if (e.target.dataset.meal != null) { put('food', { id: `meal:${weekStart()}:${e.target.dataset.meal}`, on: e.target.checked }); render(); return; }
   if (e.target.name === 'cat' && e.target.form && e.target.form.id === 'placeForm') { const g = $('#placeGenre'); if (g) g.innerHTML = genreOpts(e.target.value, ''); return; }
   if (e.target.name === 'muse-type') { S.museType = e.target.value; location.hash = 'muse?type=' + e.target.value; return; }
@@ -1693,7 +2074,13 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('submit', async e => {
   const f = e.target; e.preventDefault();
-  if (f.id === 'itemForm') {
+  if (f.id === 'expForm') {
+    const o = Object.fromEntries(new FormData(f)), ex = f.dataset.id ? get('shop', f.dataset.id) : null;
+    if (!o.name.trim()) return toast('内容を入れてください');
+    const amt = parseYen(o.amt);
+    put('shop', { ...(ex || {}), id: ex ? ex.id : uid('exp'), t: 'exp', d: /^\d{4}-\d{2}-\d{2}$/.test(o.d) ? o.d : today(), name: o.name.trim().slice(0, 200), amt, cat: EXP_CATS.includes(o.cat) ? o.cat : 'その他', memo: o.memo.trim().slice(0, 300), est: ex && ex.amt !== amt ? 0 : (ex ? ex.est : 0), from: ex ? ex.from || 'hand' : 'hand' });
+    S.km = ym(/^\d{4}-\d{2}/.test(o.d) ? o.d : today()); closeSheet(); render(); toast('保存しました');
+  } else if (f.id === 'itemForm') {
     const o = clean(Object.fromEntries(new FormData(f)));
     if (!o.name) return toast('商品名を入れてください');
     saveItem(o, f.dataset.id); closeSheet(); render(); toast('保存しました');
@@ -1727,6 +2114,17 @@ document.addEventListener('submit', async e => {
     let upd = 0; const ids = items.map(o => { const x = savePlace(o); if (x.upd) upd++; return x.rec.id; });
     f.bulk.value = '';
     museSaved(items.length, upd, ids);
+  } else if (f.id === 'muse-weight-form') {
+    const o = Object.fromEntries(new FormData(f)), r = $('#muse-result');
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date <= today() ? o.date : today();
+    if (!saveWeight(d, o.weight, o.src)) { r.dataset.status = 'error'; r.textContent = 'エラー：体重を数字で入れてください（20〜200kg）'; return; }
+    f.weight.value = ''; museSaved(1, 0);
+  } else if (f.id === 'muse-weight-bulk-form') {
+    const r = $('#muse-result'); let rows;
+    try { rows = parseWeightBulk(f.bulk.value); } catch (err) { r.dataset.status = 'error'; r.textContent = 'エラー：JSONとして読めませんでした（' + err.message + '）'; return; }
+    const ok = rows.filter(o => o.d && o.d <= today() && saveWeight(o.d, o.w, o.src));
+    if (!ok.length) { r.dataset.status = 'error'; r.textContent = 'エラー：登録できる行がありません（1行に「日付 | 体重」）'; return; }
+    f.bulk.value = ''; museSaved(ok.length, 0);
   } else if (f.id === 'muse-recipe-form') {
     const o = cleanRecipe(Object.fromEntries(new FormData(f)));
     if (!o.name) { const r = $('#muse-result'); r.dataset.status = 'error'; r.textContent = 'エラー：料理名が空です'; return; }
@@ -1796,7 +2194,8 @@ function start() {
   $('#app').classList.remove('hidden');
   if (started) { render(); return; }
   started = true; render();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); if (route() === 'home') render();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); loadDl(); loadTi(Date.now() - tiWait < 10 * 60e3); loadDia(); if (route() === 'home') render();
+    if (Date.now() - tiWait < 10 * 60e3) { tiWait = 0; [3e3, 8e3].forEach(ms => setTimeout(() => loadTi(true), ms)); }
     if (Date.now() - hkWait < 10 * 60e3) { hkWait = 0; [3e3, 8e3, 15e3].forEach(ms => setTimeout(() => sync(), ms)); } } });
   setInterval(() => sync(), 5 * 60e3);
 }

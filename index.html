@@ -438,7 +438,57 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .mstrip .ms-t b{font-size:14px}.mstrip .ms-t span{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mstrip .ms-c{font-size:12px;color:var(--sub);white-space:nowrap}
 .mstrip>svg{color:var(--sub);flex:none}
-@media (max-width:520px){.mstrip .ms-c{display:none}}</style>
+@media (max-width:520px){.mstrip .ms-c{display:none}}
+/* ホーム上部：同期バッジ・直近の締切・ふりかえり・体重リマインド・運行情報 */
+.lnk{font-size:13px;color:var(--acc);font-weight:600;background:none}
+.sbadge{display:inline-flex;align-items:center;gap:2px;flex:none;padding:5px 10px 5px 4px;border-radius:999px;background:var(--card);box-shadow:var(--sh);font-size:11px;font-weight:600;color:var(--sub);white-space:nowrap;max-width:46vw}
+.sbadge .sbt{overflow:hidden;text-overflow:ellipsis}
+.dlbox{position:relative;z-index:2;max-width:1148px;width:calc(100% - 32px);margin:10px auto 0;border-radius:18px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--sh);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden}
+.dlh{display:flex;align-items:center;gap:10px;padding:10px 14px 6px}
+.dlh b{display:flex;align-items:center;gap:6px;font-size:14px}.dlh b svg{width:17px;height:17px;color:var(--acc)}
+.dlh>span{flex:1;font-size:11px;text-align:right}
+.dlr{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);font-size:14px}
+.dlr .dd{flex:none;width:86px;font-size:12px;color:var(--sub);font-weight:600}
+.dlr .dt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.dlr .dn{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--acc)}
+.dlr .dn.o{background:rgba(255,179,71,.2);color:var(--warn)}.dlr .dn.r{background:rgba(214,59,59,.13);color:var(--red)}
+.dlo{display:block;padding:8px 14px;border-top:1px solid var(--line);font-size:12px;font-weight:700;color:var(--red)}
+.dlpw{padding:4px 14px 12px}.dlpw .muted{font-size:12px;margin-bottom:8px;line-height:1.6}
+.dlpw input,.wrem input{flex:1;min-width:120px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
+.dia2{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--line)}
+.dia1{padding:9px 14px 11px;font-size:13px;line-height:1.6;min-width:0}.dia1+.dia1{border-left:1px solid var(--line)}
+.dia1 .dl{display:flex;gap:8px;align-items:baseline;margin-bottom:2px}.dia1 .dl span{font-size:11px;color:var(--sub)}
+.dia1 .muted{font-size:12px}.dia1 .dsm{font-weight:600}.dia1 .dmi{margin-top:3px;padding-left:8px;border-left:3px solid var(--lime);white-space:pre-line}
+@media (max-width:520px){.dia2{grid-template-columns:1fr}.dia1+.dia1{border-left:0;border-top:1px solid var(--line)}}
+.wrem{position:relative;z-index:2;max-width:1148px;width:calc(100% - 32px);margin:10px auto 0;padding:12px 14px;border-radius:18px;background:var(--card);border:2px solid rgba(224,90,122,.45);box-shadow:var(--sh)}
+.wrem .wr1{display:flex;align-items:center;gap:8px;margin-bottom:8px}.wrem .wr1 b{flex:1}.wrem .wr1 svg{color:#e05a7a}
+.wrem .wr2{margin-top:8px}
+.trl{position:relative;display:flex;align-items:center;gap:8px;margin-top:10px;padding:7px 8px 7px 12px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:12px}
+.trl .trm{flex:1;min-width:0;display:flex;align-items:center;gap:7px}
+.trl .trm svg{width:16px;height:16px;color:var(--lime)}
+.trl .trm span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.trl small{opacity:.7;font-size:11px}
+.trl.bad{background:rgba(255,122,112,.22);border-color:rgba(255,122,112,.55)}.trl.bad .trm svg{color:#ffb3ad}
+.trl.old .trm span{opacity:.7}
+.trl .trb{flex:none;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(197,216,0,.2);color:var(--lime)}
+/* 料理：レシピのストック */
+.stk{display:flex;align-items:center;gap:10px;width:100%;padding:10px 16px;border-top:1px solid var(--line);text-align:left}
+.stk:first-child{border-top:0}.stk .m{flex:1;min-width:0;display:flex;flex-direction:column}.stk .m .muted{font-size:12px}
+.tag.pl{background:var(--g);color:var(--lime)}
+.tag.est{background:rgba(255,179,71,.2);color:var(--warn)}
+/* 健康：献立の栄養 */
+.nd{margin-top:8px;font-size:13px}.nd summary{cursor:pointer;color:var(--acc);font-weight:600}
+.ndr{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:12px}.ndr span:nth-child(1){flex:none;width:44px;color:var(--sub)}.ndr span:nth-child(2){flex:1;min-width:0}.ndr span:nth-child(3){flex:none;color:var(--sub)}
+.ndr.on span:nth-child(2){color:var(--acc);font-weight:600}
+/* 買い出しリスト：まとめた内訳 */
+.ck .bn{display:block;margin-top:2px;font-size:11px;color:var(--sub);text-decoration:none;font-weight:400}
+.ck .bn.ch{color:var(--warn);font-weight:600}
+.ck i.tag{font-style:normal;font-size:10px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.bseas{padding:9px 16px 12px;font-size:13px;color:var(--sub);line-height:1.7}
+/* 家計簿の入力 */
+#expForm label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+#expForm input,#expForm select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
+</style>
 </head>
 <body>
 <div id="bar"></div>
@@ -457,10 +507,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261215p"></script>
-<script src="words.js?v=20261215p"></script>
-<script src="toeic.js?v=20261215p"></script>
-<script src="code.js?v=20261215p"></script>
-<script src="app.js?v=20261215p"></script>
+<script src="data.js?v=20261216a"></script>
+<script src="words.js?v=20261216a"></script>
+<script src="toeic.js?v=20261216a"></script>
+<script src="code.js?v=20261216a"></script>
+<script src="app.js?v=20261216a"></script>
 </body>
 </html>
