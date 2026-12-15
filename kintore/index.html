@@ -243,6 +243,57 @@ textarea.in{min-height:64px;resize:vertical}
 #guide .gp{height:5px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden;margin:10px 0 18px}
 #guide .gp i{display:block;height:100%;background:var(--lime)}
 
+/* 初心者向け */
+svg.body{width:auto;height:auto;display:block;margin:0 auto}
+svg.body .sil *{fill:var(--line);stroke:none}
+svg.body .mu{fill:var(--line);stroke:var(--card);stroke-width:1.5}
+svg.body .mu.on{fill:#e05a7a}
+[data-theme=dark] svg.body .mu.on{fill:var(--lime)}
+svg.body text{font-size:11px;fill:var(--sub);stroke:none}
+.gd h3{font-size:14px;margin:14px 0 6px}
+.gd ol{padding-left:0;list-style:none;counter-reset:g}
+.gd ol li{counter-increment:g;display:flex;gap:10px;padding:5px 0;font-size:14px}
+.gd ol li::before{content:counter(g);width:22px;height:22px;border-radius:7px;background:var(--lime);color:var(--gd);font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
+.gd .box{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.65}
+.gd .box b{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+.gd .box.ng{border-left:4px solid var(--red)}
+.gd .box.ok{border-left:4px solid var(--g2)}
+.gd .box.sf{border-left:4px solid var(--warn)}
+.gd ul{padding-left:18px}
+.mus{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.mus span{font-size:12px;padding:2px 9px;border-radius:9px;background:var(--soft);color:var(--acc)}
+.mc .mt{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 6px}
+.mc .mt h4{font-size:16px}
+.mc .mt .muted{font-size:12px}
+.mc .rows{padding:0 16px}
+.mc .rows div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.mc .rows div span:last-child{color:var(--sub);white-space:nowrap}
+.mc .tp{margin:8px 16px 0;font-size:12.5px;color:var(--sub);background:var(--card2);border-radius:10px;padding:8px 10px;line-height:1.6}
+.mc .act{display:flex;gap:8px;padding:12px 16px 16px}
+.begin{background:linear-gradient(135deg,var(--soft),var(--card));border:1px solid var(--line)}
+.begin .bt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.begin .bt button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px;font-size:12px;font-weight:600;color:var(--acc);display:flex;flex-direction:column;align-items:center;gap:4px}
+.prev{font-size:12px;color:var(--sub);background:var(--card2);border-radius:10px;padding:7px 10px;margin-top:8px;line-height:1.55}
+.prev.up{border-left:3px solid var(--lime);color:var(--tx)}
+.how{font-size:12px;font-weight:700;color:var(--acc);background:var(--soft);padding:4px 9px;border-radius:9px;flex:none}
+.tip1{margin:12px 16px 0;font-size:13px;line-height:1.65;background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:var(--sh)}
+.tip1 b{color:var(--acc)}
+.term{padding:10px 0;border-top:1px solid var(--line)}
+.term:first-child{border-top:none}
+.term b{display:block;font-size:14px}
+.term span{font-size:13px;color:var(--sub);line-height:1.6}
+#intro{position:fixed;inset:0;z-index:95;background:radial-gradient(120% 80% at 20% 0%,#127a57 0%,transparent 60%),linear-gradient(160deg,var(--g2),var(--gd));color:#fff;display:flex;flex-direction:column;padding:calc(30px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom))}
+[data-theme=dark] #intro{background:radial-gradient(120% 80% at 20% 0%,#0f4a36 0%,transparent 60%),linear-gradient(160deg,#0a2a1f,#030806)}
+#intro .ib{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:460px;margin:0 auto;width:100%}
+#intro .n{font-size:12px;letter-spacing:.2em;opacity:.7;font-weight:700}
+#intro h2{font-size:26px;margin:10px 0 12px}
+#intro p{font-size:15px;line-height:1.8;opacity:.92}
+#intro .dots{display:flex;gap:6px;justify-content:center;margin:20px 0}
+#intro .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3)}
+#intro .dots i.on{background:var(--lime);width:20px;border-radius:4px}
+#intro .ia{display:flex;gap:10px;max-width:460px;margin:0 auto;width:100%}
+#intro .ia button{flex:1;padding:14px;border-radius:14px;background:rgba(255,255,255,.14);font-weight:700}
+#intro .ia button.lime{background:var(--lime);color:var(--gd)}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#13251d;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -264,9 +315,11 @@ textarea.in{min-height:64px;resize:vertical}
 <button id="tpill" class="hidden" data-act="timer"></button>
 <div id="guide" class="hidden"></div>
 <div id="toast"></div>
+<div id="intro" class="hidden"></div>
+<script src="guide.js?v=k20261215b"></script>
 <script>
 'use strict';
-const APP_VER = 'k20261215a';   // version.txt と同じ値にする
+const APP_VER = 'k20261215b';   // version.txt と同じ値にする
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec'; // ホームと同じ Apps Script
 const KEY = 'gym';
 const $ = (s, r = document) => r.querySelector(s);
@@ -302,6 +355,8 @@ const IC = {
   check: '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
   target: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
   yt: '<svg viewBox="0 0 24 24"><path d="M10 9l5 3-5 3z" fill="currentColor"/><rect x="2" y="5" width="20" height="14" rx="4"/></svg>',
+  help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
 };
 
@@ -404,6 +459,9 @@ const exs = () => all('ex').sort((a, b) => (PARTS.indexOf(a.part) - PARTS.indexO
 const exOf = id => DB[id] && live(DB[id]) ? DB[id] : null;
 const exName = it => (exOf(it.ex) || {}).name || it.n || '（削除した種目）';
 const exPart = it => (exOf(it.ex) || {}).part || it.p || 'その他';
+const isSec = id => unitOf(id) === 'sec';
+const isBw = id => unitOf(id) === 'bw' || isSec(id);
+const setTxt = (id, s) => isSec(id) ? `${s.r || 0} 秒` : +s.w ? `${fmt(+s.w)} kg × ${s.r || 0} 回` : `${s.r || 0} 回${isBw(id) ? '（自重）' : ''}`;
 const wos = () => all('wo').sort((a, b) => b.date.localeCompare(a.date) || (b.c || 0) - (a.c || 0));
 const cfg = () => DB.cfg && live(DB.cfg) ? DB.cfg : { id: 'cfg', t: 'cfg', rest: 90 };
 
@@ -425,10 +483,12 @@ function prHistory(exId) { // 自己ベスト（重さ）が更新された日
   Object.keys(days).sort().forEach(d => { if (days[d].w > top) { top = days[d].w; out.push({ date: d, ...days[d] }); } });
   return out.reverse();
 }
-function dayStats(exId) { // 日ごとの最大重量と推定1RM
+function dayStats(exId) { // 日ごとの最大重量と推定1RM（自重は回数、プランクは秒）
   const days = {};
-  wos().forEach(w => (w.items || []).forEach(it => { if (it.ex !== exId) return; (it.sets || []).forEach(s => { const W = +s.w || 0, R = +s.r || 0; if (!R) return; const d = days[w.date] || (days[w.date] = { w: 0, rm: 0 }); d.w = Math.max(d.w, W); d.rm = Math.max(d.rm, rm(W, R)); }); }));
-  return Object.keys(days).sort().map(d => ({ date: d, ...days[d] }));
+  wos().forEach(w => (w.items || []).forEach(it => { if (it.ex !== exId) return; (it.sets || []).forEach(s => { const W = +s.w || 0, R = +s.r || 0; if (!R) return; const d = days[w.date] || (days[w.date] = { w: 0, rm: 0, r: 0 }); d.w = Math.max(d.w, W); d.r = Math.max(d.r, R); d.rm = Math.max(d.rm, rm(W, R)); }); }));
+  const pts = Object.keys(days).sort().map(d => ({ date: d, ...days[d] }));
+  if (isSec(exId) || pts.every(p => !p.w)) { pts.forEach(p => { p.w = p.r; p.rm = p.r; }); pts.unit = isSec(exId) ? '秒' : '回'; } else pts.unit = 'kg';
+  return pts;
 }
 const vol = w => (w.items || []).reduce((a, it) => a + (it.sets || []).reduce((b, s) => b + (+s.w || 0) * (+s.r || 0), 0), 0);
 
@@ -489,7 +549,7 @@ const TABS = [['home', 'ホーム', IC.home], ['log', '記録', IC.list], ['cal'
 let view = localStorage.getItem('km_view') || 'home';
 if (!TABS.some(t => t[0] === view)) view = 'home';
 let logPart = 'すべて', logQ = '', calYM = today().slice(0, 7), calSel = today(), statTab = 'b3', graphEx = 'e_bench', after = null;
-const hd = (title, extra = '') => `<header class="hd"><a class="icb" href="../" aria-label="ホームへ">${IC.back}</a><h1>${esc(title)}</h1>${extra}<span class="sync ${syncState}" aria-hidden="true"></span>${themeSeg()}</header>`;
+const hd = (title, extra = '') => `<header class="hd"><a class="icb" href="../" aria-label="ホームへ">${IC.back}</a><h1>${esc(title)}</h1>${extra}<button class="icb" data-act="help" aria-label="使い方と用語">${IC.help}</button><span class="sync ${syncState}" aria-hidden="true"></span>${themeSeg()}</header>`;
 function render() {
   after = null;
   $('#app').innerHTML = (VIEWS[view] || VIEWS.home)();
@@ -505,9 +565,9 @@ const woCard = (w, opt = {}) => {
     <span class="muted num" style="font-weight:600">${fmt(vol(w))}kg</span>
     <button class="icb" style="width:32px;height:32px" data-act="edit" data-id="${w.id}" aria-label="編集">${IC.edit}</button>
     <button class="icb" style="width:32px;height:32px" data-act="delWo" data-id="${w.id}" aria-label="削除">${IC.trash}</button></div>
-    ${items.map((it, i) => { const sets = (it.sets || []).filter(s => +s.r); const top = Math.max(0, ...sets.map(s => rm(+s.w, +s.r)));
+    ${items.map((it, i) => { const sets = (it.sets || []).filter(s => +s.r); const top = isSec(it.ex) ? 0 : Math.max(0, ...sets.map(s => rm(+s.w, +s.r)));
       return `<div class="ex"><div class="exn"><span class="no">${i + 1}</span><span>${esc(exName(it))}</span>${(exOf(it.ex) || {}).big3 ? '<span class="tag b3">BIG3</span>' : ''}<span class="rm num">${top ? `推定1RM ${fmt(top)}kg` : ''}</span></div>
-      <table>${(it.sets || []).map((s, j) => `<tr><td class="s num">${j + 1}</td><td class="num">${+s.w ? fmt(+s.w) + ' kg × ' : ''}${s.r || 0} ${+s.w ? 'reps' : '回'}</td><td class="r">${s.ok ? '✓' : ''}</td></tr>`).join('')}</table>
+      <table>${(it.sets || []).map((s, j) => `<tr><td class="s num">${j + 1}</td><td class="num">${setTxt(it.ex, s)}</td><td class="r">${s.ok ? '✓' : ''}</td></tr>`).join('')}</table>
       ${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ''}</div>`; }).join('') || '<div class="empty">種目なし</div>'}
     ${w.memo ? `<div class="ex memo">${esc(w.memo)}</div>` : ''}</div>`;
 };
@@ -526,6 +586,8 @@ VIEWS.home = () => {
     <div class="side"><div class="l">今月</div><div style="font-size:26px;font-weight:800" class="num">${monN}<small style="font-size:12px"> 日</small></div></div>
     <div class="b3g">${L.map((x, i) => `<div><span>${['ベンチプレス', 'スクワット', 'デッドリフト'][i]}</span><b class="num">${x && x.best ? fmt(x.best.w) : '−'}</b><small> kg</small></div>`).join('')}</div></div>
   ${syncState === 'old' ? '<div class="card" style="margin-top:12px"><div class="pad muted" style="line-height:1.7">記録はこの端末に保存しています。PCで Apps Script を更新すると、ほかの端末とも同期されます。</div></div>' : ''}
+  ${list.length < 5 ? `<div class="card begin" style="margin-top:12px"><div class="pad"><b>はじめての人へ</b><div class="muted" style="margin-top:2px">何をすればいいか迷ったら、おすすめメニューから始めましょう。</div>
+    <div class="bt"><button data-act="menus">${IC.list}おすすめメニュー</button><button data-act="intro">${IC.play}使い方</button><button data-act="help" data-h="terms">${IC.book}用語の説明</button></div></div></div>` : ''}
   <div class="cta"><button class="btn lime" data-act="new">${IC.plus}今日のトレーニングを記録</button>
     <button class="btn" data-act="timer">${IC.timer}タイマー（休憩）</button></div>
   <div class="sec"><h3>今日 · ${md(t)}</h3></div>
@@ -609,18 +671,27 @@ VIEWS.stats = () => {
   return hd('BIG3・グラフ') + `<div class="page">${seg}
   <div class="sec"><h3>種目別の重量推移</h3></div>
   <div class="chips">${used.map(e => `<button class="chip ${e.id === graphEx ? 'on' : ''}" data-gex="${e.id}">${esc(e.name)}</button>`).join('') || '<span class="muted">記録した種目がここに並びます</span>'}</div>
-  ${ex ? `<div class="card" style="margin-top:10px"><div class="pad"><div class="lift"><b>${esc(ex.name)}</b><span class="muted num">自己ベスト ${best ? fmt(best.w) + 'kg' : '−'}</span></div>
-    ${lineChart(pts, true)}<div class="lg"><span><i></i>最大重量</span><span><i style="background:var(--sub)"></i>推定1RM（点線）</span></div></div></div>
+  ${ex ? `<div class="card" style="margin-top:10px"><div class="pad"><div class="lift"><b>${esc(ex.name)}</b><span class="muted num">${pts.unit === 'kg' ? `自己ベスト ${best ? fmt(best.w) + 'kg' : '−'}` : `最高 ${pts.length ? Math.max(...pts.map(p => p.w)) : 0}${pts.unit}`}</span></div>
+    ${lineChart(pts, pts.unit === 'kg')}<div class="lg">${pts.unit === 'kg' ? '<span><i></i>最大重量（kg）</span><span><i style="background:var(--sub)"></i>推定1RM（点線）</span>' : `<span><i></i>いちばん多くできた${pts.unit === '秒' ? '秒数' : '回数'}</span>`}</div></div></div>
   <div class="sec"><h3>自己ベスト更新履歴</h3></div><div class="card"><div class="pad">${ph.map(p => `<div class="pr num"><span>${ymdj(p.date)}</span><span>${fmt(p.w)}kg × ${p.r}回</span></div>`).join('') || '<div class="muted">まだありません</div>'}</div></div>` : ''}
   <div class="sec"><h3>月ごとのトレーニング日数</h3></div><div class="card"><div class="pad">${monthBars()}</div></div></div>`;
 };
 
+const menuCard = m => `<div class="card mc" id="menu_${m.key}"><div class="mt"><div style="flex:1"><h4>${esc(m.title)}</h4><div class="muted">${esc(m.who)}<br>${esc(m.freq)} · ${esc(m.time)}</div></div></div>
+  <div class="rows">${m.items.map(([id, n, r]) => { const e = exOf(id); return e ? `<div><span><button class="lnk" data-act="exGuide" data-id="${id}">${esc(e.name)}</button></span><span class="num">${isSec(id) ? `${r}秒` : `${r}回`} × ${n}セット${id === 'e_bulg' ? '（左右）' : ''}</span></div>` : ''; }).join('')}</div>
+  <div class="tp">${esc(m.tip)}</div>
+  <div class="act"><button class="btn lime" style="flex:1" data-act="startMenu" data-m="${m.key}">${IC.plus}このメニューで今日を記録</button></div></div>`;
 VIEWS.menu = () => {
   const list = exs();
-  return hd('種目', `<button class="btn lime sm" data-act="exEdit">${IC.plus}種目</button>`) + `<div class="page">${PARTS.map(p => { const xs = list.filter(e => e.part === p); if (!xs.length) return '';
-    return `<div class="sec"><h3>${p}</h3></div><div class="card">${xs.map(e => { const b = bestOf(e.id), last = wos().find(w => (w.items || []).some(it => it.ex === e.id));
-      return `<div class="mi"><div class="n"><b>${esc(e.name)}</b> ${e.big3 ? '<span class="tag b3">BIG3</span>' : ''}<div class="num">${last ? `前回 ${md(last.date)} · 最大 ${fmt(b ? b.w : 0)}kg` : '記録なし'}</div></div>
-      <button class="icb" style="width:34px;height:34px" data-act="exEdit" data-id="${e.id}" aria-label="編集">${IC.edit}</button></div>`; }).join('')}</div>`; }).join('')}
+  return hd('種目とメニュー', `<button class="btn lime sm" data-act="exEdit">${IC.plus}種目</button>`) + `<div class="page">
+  <div class="sec" id="menusTop"><h3>おすすめメニュー（初心者向け）</h3></div>
+  <div class="tip1">重さは<b>「決めた回数の最後の2回がきつい」</b>くらいが目安です。全セットで回数ができたら、次の回に少し重くします。休憩は1〜2分。</div>
+  ${MENUS.map(menuCard).join('')}
+  <div class="sec"><h3>種目のやり方</h3><span class="muted">名前を押すと説明</span></div>
+  ${PARTS.map(p => { const xs = list.filter(e => e.part === p); if (!xs.length) return '';
+    return `<div class="sec" style="margin-top:14px"><h3 style="font-size:13px;color:var(--sub)">${p}</h3></div><div class="card">${xs.map(e => { const b = bestOf(e.id), last = wos().find(w => (w.items || []).some(it => it.ex === e.id)), g = GUIDE[e.id];
+      return `<div class="mi"><button class="n" style="text-align:left" data-act="exGuide" data-id="${e.id}"><b>${esc(e.name)}</b> ${e.big3 ? '<span class="tag b3">BIG3</span>' : ''}<span class="num" style="display:block;font-size:11px;color:var(--sub)">${g ? esc(g.m.map(k => MUSCLE[k]).join('・')) + ' · ' : ''}${last ? `前回 ${md(last.date)}${b && b.w ? ` · 最大 ${fmt(b.w)}kg` : ''}` : '記録なし'}</span></button>
+      ${g ? `<button class="how" data-act="exGuide" data-id="${e.id}">やり方</button>` : ''}<button class="icb" style="width:34px;height:34px" data-act="exEdit" data-id="${e.id}" aria-label="編集">${IC.edit}</button></div>`; }).join('')}</div>`; }).join('')}
   <div class="cta"><button class="btn" data-act="backup">バックアップ（書き出し／読み込み）</button></div></div>`;
 };
 
@@ -643,18 +714,29 @@ function openEditor(w) {
 }
 function lastSetsFor(exId, beforeId) { const w = wos().find(w => w.id !== beforeId && (w.items || []).some(it => it.ex === exId)); const it = w && w.items.find(it => it.ex === exId); return it ? it.sets.map(s => ({ w: s.w, r: s.r, ok: false })) : null; }
 function newItem(exId) { const e = exOf(exId); return { ex: exId, n: e ? e.name : '', p: e ? e.part : '', sets: lastSetsFor(exId, ED && ED.id) || [{ w: 0, r: 10, ok: false }], memo: '' }; }
+function prevLine(exId) { // 前回の記録と、次の重さの目安
+  const w = wos().find(o => o.id !== ED.id && o.date <= ED.date && (o.items || []).some(it => it.ex === exId)); if (!w) return '';
+  const it = w.items.find(x => x.ex === exId), sets = (it.sets || []).filter(s => +s.r); if (!sets.length) return '';
+  const sec = isSec(exId), wt = Math.max(...sets.map(s => +s.w || 0));
+  const txt = sec ? sets.map(s => s.r).join('・') + ' 秒' : (wt ? `${fmt(wt)}kg × ` : '') + sets.map(s => s.r).join('・') + ' 回';
+  const allOk = !sec && wt > 0 && sets.length >= 2 && sets.every(s => +s.w === wt && +s.r >= 10);
+  return `<div class="prev ${allOk ? 'up' : ''}">前回 ${md(w.date)}：${txt}${allOk ? `<br>全セット10回以上できています。今回は <b>${fmt(wt + 2.5)}kg</b> を試してもよさそうです` : ''}</div>`;
+}
 function renderEd() {
-  const w = ED, v = vol(w);
+  const w = ED, v = vol(w), first = !wos().length;
   $('#ed').innerHTML = `<div class="edhd"><button class="icb" data-act="edClose" aria-label="閉じる">${IC.x}</button><h2>${DB[w.id] ? '記録を編集' : 'トレーニングを記録'}</h2><span class="muted num">総挙上 ${fmt(v)}kg</span></div>
   <div class="edtop"><input type="date" id="edDate" value="${w.date}" aria-label="日付"></div>
+  ${first && w.items.length ? `<div class="tip1"><b>記録のしかた</b><br>① ＋−で重さと回数を合わせる（自重の種目は重さを空のままでOK）<br>② 1セット終わったら左の丸を押す → 休憩タイマーが始まります<br>③ 全部終わったら下の「保存」</div>` : ''}
+  ${!w.items.length ? `<div class="tip1">まだ種目がありません。下の「種目を追加」か、<button class="lnk" data-act="menuPick">おすすめメニューから選ぶ</button>。</div>` : ''}
   ${(w.items || []).map((it, i) => { const e = exOf(it.ex); return `<div class="exc" data-i="${i}"><div class="t"><span class="no">${i + 1}</span><b>${esc(exName(it))}</b>${e && e.big3 ? '<span class="tag b3">BIG3</span>' : ''}<span class="tag">${esc(exPart(it))}</span>
-    <button class="icb" style="width:32px;height:32px" data-act="itDel" data-i="${i}" aria-label="種目を外す">${IC.trash}</button></div>
-    <div class="hint"><span>セット ・ 重量 kg ・ 回数</span><span>推定1RM</span></div>
+    ${GUIDE[it.ex] ? `<button class="how" data-act="exGuide" data-id="${it.ex}">やり方</button>` : ''}<button class="icb" style="width:32px;height:32px" data-act="itDel" data-i="${i}" aria-label="種目を外す">${IC.trash}</button></div>
+    ${prevLine(it.ex)}
+    <div class="hint"><span>セット ・ ${isSec(it.ex) ? '重さ（なしでOK）' : isBw(it.ex) ? '重さ（自重なら空）' : '重さ kg'} ・ ${isSec(it.ex) ? '秒' : '回数'}</span><span>${isSec(it.ex) ? '' : '推定1RM'}</span></div>
     ${it.sets.map((s, j) => `<div class="st"><button class="ck ${s.ok ? 'on' : ''}" data-act="setOk" data-i="${i}" data-j="${j}" aria-label="${j + 1}セット目を完了">${s.ok ? IC.check : j + 1}</button>
-      <div class="stp"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="w" data-v="-2.5" aria-label="重さを減らす">−</button><input inputmode="decimal" data-i="${i}" data-j="${j}" data-f="w" value="${s.w || ''}" placeholder="0" aria-label="重さ"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="w" data-v="2.5" aria-label="重さを増やす">＋</button></div>
+      <div class="stp"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="w" data-v="-2.5" aria-label="重さを減らす">−</button><input inputmode="decimal" data-i="${i}" data-j="${j}" data-f="w" value="${s.w || ''}" placeholder="${isBw(it.ex) ? '自重' : '0'}" aria-label="重さ"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="w" data-v="2.5" aria-label="重さを増やす">＋</button></div>
       <span class="x">×</span>
-      <div class="stp"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="r" data-v="-1" aria-label="回数を減らす">−</button><input inputmode="numeric" data-i="${i}" data-j="${j}" data-f="r" value="${s.r || ''}" placeholder="0" aria-label="回数"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="r" data-v="1" aria-label="回数を増やす">＋</button></div>
-      <div class="rm num" id="rm_${i}_${j}"><b>${+s.w && +s.r ? fmt(rm(+s.w, +s.r)) : '−'}</b>kg</div></div>`).join('')}
+      <div class="stp"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="r" data-v="${isSec(it.ex) ? -5 : -1}" aria-label="${isSec(it.ex) ? '秒数' : '回数'}を減らす">−</button><input inputmode="numeric" data-i="${i}" data-j="${j}" data-f="r" value="${s.r || ''}" placeholder="0" aria-label="回数"><button data-act="adj" data-i="${i}" data-j="${j}" data-f="r" data-v="${isSec(it.ex) ? 5 : 1}" aria-label="${isSec(it.ex) ? '秒数' : '回数'}を増やす">＋</button></div>
+      <div class="rm num" id="rm_${i}_${j}">${isSec(it.ex) ? '<b>秒</b>' : `<b>${+s.w && +s.r ? fmt(rm(+s.w, +s.r)) : '−'}</b>kg`}</div></div>`).join('')}
     <div class="exa"><button class="btn sm" data-act="setAdd" data-i="${i}">${IC.plus}セット</button>${it.sets.length > 1 ? `<button class="btn sm" data-act="setDel" data-i="${i}">最後のセットを消す</button>` : ''}</div>
     <div class="exa"><input data-memo="${i}" value="${esc(it.memo || '')}" placeholder="メモ（フォーム・調子など）"></div></div>`; }).join('')}
   <div class="cta"><button class="btn line" data-act="itAdd">${IC.plus}種目を追加</button>
@@ -687,6 +769,7 @@ function pickExercise() {
   const list = exs();
   openSheet(`<h2>種目を選ぶ<button class="icb" data-act="closeSheet">${IC.x}</button></h2>
   <div class="chips" style="padding:0 0 4px">${['すべて', ...PARTS].map(p => `<button class="chip ${p === 'すべて' ? 'on' : ''}" data-pp="${p}">${p}</button>`).join('')}</div>
+  <button class="btn lime wide" style="margin-bottom:6px" data-act="menuPick">${IC.list}おすすめメニューからまとめて入れる</button>
   <div class="pick">${list.map(e => `<button data-pick="${e.id}" data-p="${e.part}"><b>${esc(e.name)}</b>${e.big3 ? '<span class="tag b3">BIG3</span>' : ''}<span>${e.part}</span></button>`).join('')}</div>
   <button class="btn line wide" style="margin-top:10px" data-act="exEdit" data-from="pick">${IC.plus}新しい種目を作る</button>`);
 }
@@ -714,6 +797,60 @@ function backupSheet() {
   <label>控えから読み込む（今の記録に足します）<input class="in" type="file" id="impF" accept="application/json,.json"></label></div>`);
 }
 
+function exGuide(id) {
+  const e = exOf(id), g = GUIDE[id]; if (!e) return;
+  sheetMode = 'guide';
+  openSheet(`<h2>${esc(e.name)}<button class="icb" data-act="closeSheet">${IC.x}</button></h2>
+  <div class="gd">${g ? `${bodyMap(g.m)}<div class="mus">${g.m.map(k => `<span>${MUSCLE[k]}</span>`).join('')}</div>
+    <h3>やり方</h3><ol>${g.how.map(x => `<li><span>${esc(x)}</span></li>`).join('')}</ol>
+    <div class="box ok"><b>コツ</b>${esc(g.pt)}</div>
+    <div class="box ng"><b>よくある間違い</b><ul>${g.ng.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="box"><b>はじめの目安</b>${esc(g.start)}</div>
+    ${g.safe ? `<div class="box sf"><b>安全のために</b>${esc(g.safe)}</div>` : ''}` : '<div class="muted">自分で追加した種目です。メモ欄にコツを書いておくと便利です。</div>'}
+    <div class="muted" style="margin-top:12px">痛みが出たらすぐにやめ、気になる痛みは専門家に相談してください。</div>
+    ${ED ? '' : `<button class="btn lime wide" style="margin-top:14px" data-act="new" data-ex="${id}">${IC.plus}この種目を記録する</button>`}</div>`);
+}
+let helpTab = 'how';
+function helpSheet(tab) {
+  helpTab = tab || helpTab; sheetMode = 'help';
+  const body = helpTab === 'terms' ? TERMS.map(([t, d]) => `<div class="term"><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('')
+    : helpTab === 'safe' ? `<div class="gd"><div class="box sf"><b>はじめる前に</b>持病や体調に不安があるときは、始める前に医師に相談してください。</div>
+      <div class="box"><b>ウォームアップ</b>本番の前に、軽い重さで10回ほど動かして体を温めます。</div>
+      <div class="box"><b>重さは少しずつ</b>フォームが崩れる重さは使わない。全セットで回数ができてから、次の回に少し上げます。</div>
+      <div class="box"><b>休むのも練習</b>同じ場所は1〜2日あける。眠れていない日や疲れが強い日は休みます。</div>
+      <div class="box ng"><b>やめるサイン</b>関節の痛み、しびれ、めまい、胸の痛みが出たらすぐにやめます。</div></div>`
+    : `<div class="gd">${INTRO.slice(1).map(([t, d]) => `<div class="box"><b>${esc(t)}</b>${esc(d)}</div>`).join('')}
+      <div class="box"><b>画面の見方</b>右上の点が緑なら同期済み、オレンジは送信待ち、赤は未同期（この端末には保存されています）。</div>
+      <button class="btn wide" style="margin-top:12px" data-act="intro">はじめの案内をもう一度見る</button></div>`;
+  openSheet(`<h2>使い方と用語<button class="icb" data-act="closeSheet">${IC.x}</button></h2>
+  <div class="seg" style="margin:0 0 12px"><button class="${helpTab === 'how' ? 'on' : ''}" data-act="help" data-h="how">使い方</button><button class="${helpTab === 'terms' ? 'on' : ''}" data-act="help" data-h="terms">用語</button><button class="${helpTab === 'safe' ? 'on' : ''}" data-act="help" data-h="safe">安全のこと</button></div>${body}`);
+}
+function menuPickSheet() {
+  sheetMode = 'menuPick';
+  openSheet(`<h2>おすすめメニュー<button class="icb" data-act="closeSheet">${IC.x}</button></h2>
+  <div class="pick">${MENUS.map(m => `<button data-act="startMenu" data-m="${m.key}"><b>${esc(m.title)}</b><span>${m.items.length}種目 · ${esc(m.time)}</span></button>`).join('')}</div>`);
+}
+function startMenu(key) {
+  const m = MENUS.find(x => x.key === key); if (!m) return;
+  if (!ED) openEditor({ id: uid('w_'), t: 'wo', date: today(), items: [], memo: '' });
+  m.items.forEach(([id, n, r]) => {
+    if (!exOf(id) || ED.items.some(it => it.ex === id)) return;
+    const last = lastSetsFor(id, ED.id), w = last ? Math.max(...last.map(s => +s.w || 0)) : 0;
+    ED.items.push({ ex: id, n: exOf(id).name, p: exOf(id).part, sets: Array.from({ length: n }, () => ({ w, r, ok: false })), memo: '' });
+  });
+  closeSheet(); renderEd(); toast(`「${m.title}」を入れました。重さを合わせて始めましょう`);
+}
+let introI = 0;
+function showIntro() {
+  introI = 0; $('#intro').classList.remove('hidden'); paintIntro();
+}
+function paintIntro() {
+  const [t, d] = INTRO[introI], last = introI === INTRO.length - 1;
+  $('#intro').innerHTML = `<div class="ib"><div class="n">${introI + 1} / ${INTRO.length}</div><h2>${esc(t)}</h2><p>${esc(d)}</p>
+  <div class="dots">${INTRO.map((_, i) => `<i class="${i === introI ? 'on' : ''}"></i>`).join('')}</div></div>
+  <div class="ia">${last ? '' : '<button data-act="introEnd">スキップ</button>'}<button class="lime" data-act="${last ? 'introEnd' : 'introNext'}">${last ? 'はじめる' : '次へ'}</button></div>`;
+}
+
 /* ===== 休憩タイマー ===== */
 let TM = { len: cfg().rest || 90, end: 0, left: cfg().rest || 90, run: false }, tmT = null, actx = null;
 function beep(n = 3) {
@@ -721,7 +858,7 @@ function beep(n = 3) {
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { } }
-const mmss = s => `${Math.floor(s / 60)}:${pad2(Math.max(0, Math.ceil(s) % 60))}`;
+const mmss = s => { const t = Math.ceil(Math.max(0, s)); return `${Math.floor(t / 60)}:${pad2(t % 60)}`; };
 function tmStart() { unlockAudio(); const s = TM.left > 0 ? TM.left : TM.len; TM.end = Date.now() + s * 1000; TM.run = true; tmLoop(); }
 function tmRestart(len) { TM.len = len || TM.len; TM.left = TM.len; TM.run = false; tmStart(); }
 function tmReset() { TM.run = false; TM.left = TM.len; clearInterval(tmT); tmT = null; tmPaint(); }
@@ -800,6 +937,14 @@ document.addEventListener('click', e => {
   const act = a.dataset.act, id = a.dataset.id;
   ({
     closeSheet: () => closeSheet(),
+    help: () => helpSheet(a.dataset.h),
+    exGuide: () => { if (ED) edRead(); exGuide(id); },
+    menus: () => { view = 'menu'; localStorage.setItem('km_view', view); render(); setTimeout(() => { const t = $('#menusTop'); t && t.scrollIntoView(); }, 30); },
+    menuPick: () => { edRead(); menuPickSheet(); },
+    startMenu: () => { if (ED) edRead(); startMenu(a.dataset.m); },
+    intro: () => { closeSheet(); showIntro(); },
+    introNext: () => { introI++; paintIntro(); },
+    introEnd: () => { $('#intro').classList.add('hidden'); $('#intro').innerHTML = ''; localStorage.setItem('km_intro', '1'); },
     new: () => { const w = { id: uid('w_'), t: 'wo', date: a.dataset.date || today(), items: [], memo: '' }; openEditor(w); if (a.dataset.ex) { ED.items.push(newItem(a.dataset.ex)); renderEd(); } else pickExercise(); },
     edit: () => openEditor(DB[id]),
     delWo: () => { if (confirm(`${ymdj(DB[id].date)} の記録を消しますか？`)) { del(id); render(); toast('消しました'); } },
@@ -861,7 +1006,7 @@ async function doLogin() {
   } catch (e) { $('#loginErr').textContent = e.message; }
 }
 let started = false;
-function start() { if (started) return; started = true; $('#tabs').classList.remove('hidden'); render(); }
+function start() { if (started) return; started = true; $('#tabs').classList.remove('hidden'); render(); if (!localStorage.getItem('km_intro')) showIntro(); }
 if (pass) { start(); sync(); } else showLogin();
 
 /* 表に戻ったら同期・新しい版の確認 */
