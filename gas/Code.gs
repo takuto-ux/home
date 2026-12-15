@@ -218,44 +218,55 @@ function trainIn_(req) {
   if (out.ok) p.setProperty('TRAIN_LAST', JSON.stringify(out));
   p.setProperty('TRAIN_DEBUG', JSON.stringify({ at: out.at, len: src.length, ok: out.ok, head: src.replace(/\s+/g, ' ').slice(0, 1500) }));
   try { CacheService.getScriptCache().remove('traininfo'); } catch (e) {}
-  return { ok: out.ok, n: Object.keys(out.lines).length, asOf: out.asOf, error: out.error };
+  return { ok: out.ok, n: Object.keys(out.lines).length, asOf: out.asOf, error: out.error, sample: out.sample };
 }
 function traininfo_() {
   const raw = PropertiesService.getScriptProperties().getProperty('TRAIN_LAST');
   if (!raw) return { ok: false, error: 'nodata', lines: {} };
   return JSON.parse(raw);
 }
-// HTML を文字の並びにして、「路線名 → すぐ後の状況語 → 続く説明文」を拾う
+// HTML や iPhone のショートカットが取り出した文字を行に分けて、「路線名 → すぐ後の状況語 → 説明文」を拾う
+// 路線名の前の記号（路線記号 JY・JU や画像の置き換え文字）は無視し、「遅延 京浜東北線は、…」のように状況語と説明が同じ行でも読む
 function trainParse_(html) {
-  const text = html
+  const text = String(html)
     .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<img[^>]*alt="([^"]*)"[^>]*>/gi, ' $1 ')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?(p|div|li|ul|dl|dt|dd|tr|td|th|h\d|section|article|span|a|img)[^>]*>/gi, '\n')
+    .replace(/<\/?(p|div|li|ul|dl|dt|dd|tr|td|th|h\d|section|article|span|a)[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
-  const tok = text.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const isStatus = s => TRAIN_STATUS.find(w => s === w || (s.length <= 12 && s.indexOf(w) === 0));
+  const tok = text.split(/\r?\n|\u2028|\u2029/).map(s => s.replace(/[\s\u3000\uFFFC]+/g, ' ').trim()).filter(Boolean);
+  const bare = s => s.replace(/^[^぀-ヿ一-鿿]+/, '').replace(/[\s（(].*$/, '');
+  const statusOf = s => { const t = s.replace(/^[^぀-ヿ一-鿿]+/, '');
+    const w = TRAIN_STATUS.find(w => t.indexOf(w) === 0 && (t.length === w.length || /^[\s:：、。]/.test(t.slice(w.length)) || t.length <= 12));
+    return w ? { word: w, rest: t.slice(w.length).replace(/^[\s:：]+/, '') } : null; };
   const allNames = [].concat.apply([], Object.keys(TRAIN_LINES).map(k => TRAIN_LINES[k]));
   const lines = {};
   for (const key in TRAIN_LINES) {
     for (let i = 0; i < tok.length && !lines[key]; i++) {
-      if (TRAIN_LINES[key].indexOf(tok[i]) < 0) continue;
-      for (let j = i + 1; j <= i + 3 && j < tok.length; j++) {
-        const st = isStatus(tok[j]);
+      if (TRAIN_LINES[key].indexOf(bare(tok[i])) < 0) continue;
+      const nm = bare(tok[i]), same = tok[i].slice(tok[i].indexOf(nm) + nm.length).trim();   // 「宇都宮線 平常運転」と1行のとき
+      for (let j = same ? i : i + 1; j <= i + 3 && j < tok.length; j++) {
+        const st = statusOf(j === i ? same : tok[j]);
         if (!st) continue;
-        const detail = [];
+        const detail = st.rest && /。/.test(st.rest) ? [st.rest] : [];
         for (let k = j + 1; k < tok.length && k <= j + 6; k++) {
           const t = tok[k];
-          if (isStatus(t) || allNames.indexOf(t) >= 0 || /線$|ライン$|電車$/.test(t)) break;
+          if (statusOf(t) || allNames.indexOf(bare(t)) >= 0 || /線$|ライン$|電車$|方面$/.test(t)) break;
           if (/。/.test(t) && t.length >= 10) detail.push(t);
         }
-        lines[key] = { name: tok[i], status: tok[j], word: st, normal: st === '平常運転', detail: detail.join(' ').slice(0, 400) };
+        lines[key] = { name: bare(tok[i]), status: st.word, word: st.word, normal: st.word === '平常運転', detail: detail.join(' ').slice(0, 400) };
         break;
       }
     }
   }
   const m = text.match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2})時(\d{1,2})分\s*現在/);
-  return { lines: lines, asOf: m ? (m[4] + ':' + ('0' + m[5]).slice(-2)) : '' };
+  const out = { lines: lines, asOf: m ? (m[4] + ':' + ('0' + m[5]).slice(-2)) : '' };
+  if (!Object.keys(lines).length) {   // 読めなかったときは、宇都宮線の前後を返して原因を見られるようにする
+    const i = tok.findIndex(t => t.indexOf('宇都宮') >= 0);
+    out.sample = (i < 0 ? tok.slice(0, 20) : tok.slice(Math.max(0, i - 3), i + 6)).map(t => t.slice(0, 60));
+  }
+  return out;
 }
 
 // エディタで実行して確認する用
