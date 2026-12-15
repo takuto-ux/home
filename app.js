@@ -2582,131 +2582,180 @@ function rmTick() {
   if (rmCfg().auto) { for (let i = 0; i < 20; i++) { const g = rmGoal(); if (!g || !rmBuy(g, 1)) break; bought = g; } }
   return { got, bought };
 }
-/* 住人：トラの赤ちゃん（オリジナル）。pose: sit（正面おすわり）/ stand（横向き4本足）/ sleep（丸まって寝る） */
-let rmQ = 'r0';
-const TG = { get o() { return `url(#rgFur${rmQ})`; }, o2: '#e0731c', c: '#fff3e2', k: '#231812', n: '#c9665c', e: '#e9c443' };
-const tgStripe = (d, w = 2.2) => `<path d="${d}" fill="none" stroke="${TG.k}" stroke-width="${w}" stroke-linecap="round"/>`;
-const tgTail = d => `<path d="${d}" fill="none" stroke="${TG.o2}" stroke-width="6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${TG.k}" stroke-width="6.2" stroke-dasharray="2.6 5.4" stroke-dashoffset="-3"/>`;
-function tgEye(x, y, look = 0, shut = false) {
-  if (shut) return `<path d="M${x - 3.4} ${y}q3.4 2.4 6.8 0" fill="none" stroke="${TG.k}" stroke-width="1.5" stroke-linecap="round"/>`;
-  return `<path d="M${x - 4} ${y}q4 -4.6 8 0q-4 4.2 -8 0z" fill="${TG.e}" stroke="${TG.k}" stroke-width="1.2"/><ellipse cx="${x + look}" cy="${y}" rx="1.3" ry="2.4" fill="${TG.k}"/><circle cx="${x + look + 1}" cy="${y - 1}" r=".8" fill="#fff"/>`;
+/* 住人の絵（オリジナル）。1匹目＝赤いドラゴン（たまご→あかちゃん→こども→わかもの）、2匹目＝ホワイトタイガー（あかちゃん→こども→わかもの）。
+   成長は「これまでに貯めたポイントの合計」で進む（使っても減らない）。足元が (0,0)、上が −y。 */
+let rmQ = 'r0', rmAid = 0;
+const RM_DST = [{ n: 'たまご', p: 0 }, { n: 'あかちゃん', p: 100 }, { n: 'こども', p: 1000 }, { n: 'わかもの', p: 3000 }];
+const RM_TST = [{ n: 'あかちゃん', p: 0 }, { n: 'こども', p: 1000 }, { n: 'わかもの', p: 3000 }];
+const rmEarn = (since = 0) => rmX().filter(r => !since || (r.at || 0) >= since).reduce((s, r) => s + (+r.p || 0), 0);
+const rmStg = (pts, st) => { let i = 0; st.forEach((s, k) => { if (pts >= s.p) i = k; }); const nx = st[i + 1]; return { i, n: st[i].n, pts, nx, need: nx ? nx.p - pts : 0, pr: nx ? (pts - st[i].p) / (nx.p - st[i].p) : 1 }; };
+const rmDStage = () => rmStg(rmEarn(), RM_DST);
+const rmTStage = () => { const b = get('health', 'rm:b:tiger'); return b ? rmStg(rmEarn(b.at || 1), RM_TST) : null; };
+const RMG = { 1: { hs: 1, bs: 1, horn: .55, wing: .62, crest: 3, eye: 1.14, tail: .8 }, 2: { hs: .93, bs: 1.13, horn: 1, wing: .9, crest: 5, eye: 1, tail: 1 }, 3: { hs: .84, bs: 1.3, horn: 1.5, wing: 1.28, crest: 7, eye: .86, tail: 1.22 } };
+const rmMir = s => `${s}<g transform="scale(-1 1)">${s}</g>`;
+// ぼかし・うろこ・毛並みなど、絵ごとに必要な定義（idは描くたびに変える）
+function rmDefs(p, kind) {
+  const D = kind === 'd';
+  return `<defs>
+  <filter id="${p}b1" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.4"/></filter>
+  <filter id="${p}b3" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.2"/></filter>
+  ${D ? `<radialGradient id="${p}sk" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#ff9a62"/><stop offset=".45" stop-color="#ec5530"/><stop offset=".85" stop-color="#b8301f"/><stop offset="1" stop-color="#8e2016"/></radialGradient>
+  <radialGradient id="${p}sk2" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#ff8a55"/><stop offset=".6" stop-color="#d9442a"/><stop offset="1" stop-color="#9a2418"/></radialGradient>
+  <linearGradient id="${p}bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4dc"/><stop offset=".55" stop-color="#ffd9a0"/><stop offset="1" stop-color="#e8a868"/></linearGradient>
+  <linearGradient id="${p}bl2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c47a3e" stop-opacity=".55"/><stop offset=".22" stop-color="#c47a3e" stop-opacity="0"/><stop offset=".78" stop-color="#c47a3e" stop-opacity="0"/><stop offset="1" stop-color="#c47a3e" stop-opacity=".55"/></linearGradient>
+  <linearGradient id="${p}mz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8452"/><stop offset="1" stop-color="#ffb486"/></linearGradient>
+  <linearGradient id="${p}hn" x1="0" y1="1" x2=".4" y2="0"><stop offset="0" stop-color="#d9a45a"/><stop offset=".55" stop-color="#f7e2b0"/><stop offset="1" stop-color="#fff8e4"/></linearGradient>
+  <linearGradient id="${p}fr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8762c"/><stop offset=".6" stop-color="#ffb23e"/><stop offset="1" stop-color="#ffd877"/></linearGradient>
+  <linearGradient id="${p}wg" x1="0" y1="1" x2=".6" y2="0"><stop offset="0" stop-color="#d84a2a"/><stop offset=".55" stop-color="#ff8a52"/><stop offset="1" stop-color="#ffc08a"/></linearGradient>
+  <radialGradient id="${p}ir" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ffe27a"/><stop offset=".45" stop-color="#ff9a24"/><stop offset=".85" stop-color="#b8420e"/><stop offset="1" stop-color="#5a1a06"/></radialGradient>
+  <pattern id="${p}sc" width="5" height="4.2" patternUnits="userSpaceOnUse"><path d="M0 4.2a2.5 2.5 0 015 0M-2.5 2.1a2.5 2.5 0 015 0M2.5 2.1a2.5 2.5 0 015 0" fill="none" stroke="#6e130c" stroke-width=".55"/><path d="M1 3.6a1.6 1.6 0 013 0" fill="none" stroke="#ffb98a" stroke-width=".45" opacity=".7"/></pattern>
+  <linearGradient id="${p}fd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".7" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+  <radialGradient id="${p}eg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#f6e6c8"/><stop offset="1" stop-color="#d9b98a"/></radialGradient>
+  <radialGradient id="${p}cu" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#c8503e"/><stop offset="1" stop-color="#6e1f1a"/></radialGradient>
+  <radialGradient id="${p}gl"><stop offset="0" stop-color="#ffd27a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>`
+  : `<radialGradient id="${p}fu" cx=".36" cy=".26" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f2f6"/><stop offset=".85" stop-color="#cfd4e0"/><stop offset="1" stop-color="#aab1c4"/></radialGradient>
+  <radialGradient id="${p}fu2" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e6e9f0"/><stop offset="1" stop-color="#b9c0d0"/></radialGradient>
+  <linearGradient id="${p}tn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f5ead9"/><stop offset="1" stop-color="#c9a985"/></linearGradient>
+  <radialGradient id="${p}ir" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#d8f2ff"/><stop offset=".4" stop-color="#5cb8f2"/><stop offset=".85" stop-color="#1f5eb0"/><stop offset="1" stop-color="#0e2c5e"/></radialGradient>
+  <linearGradient id="${p}ns" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b49a"/><stop offset="1" stop-color="#d6806a"/></linearGradient>
+  <pattern id="${p}hr" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><path d="M1 .5v2.6M3 2v1.8" stroke="#8c95ab" stroke-width=".45" stroke-linecap="round"/></pattern>`}
+  </defs>`;
 }
-function tgHeadFront(cy, shut) {   // 正面の顔（中心 x=0）
-  return `<circle cx="-12.5" cy="${cy - 12}" r="5.8" fill="${TG.k}"/><circle cx="12.5" cy="${cy - 12}" r="5.8" fill="${TG.k}"/><circle cx="-11.8" cy="${cy - 11.2}" r="4.4" fill="${TG.o2}"/><circle cx="11.8" cy="${cy - 11.2}" r="4.4" fill="${TG.o2}"/><circle cx="-11.4" cy="${cy - 10.6}" r="2.4" fill="#f7d3c2"/><circle cx="11.4" cy="${cy - 10.6}" r="2.4" fill="#f7d3c2"/>
-  <path d="M-19 ${cy + 3}l-3 -2 2.4 -3.4q-1.4 -14 10.6 -17.6q9 -3 18 0q12 3.6 10.6 17.6l2.4 3.4 -3 2q-2 6 -9 8q-6 2 -12 0q-7 -2 -9 -8z" fill="${TG.o}"/>
-  <path d="M-13 ${cy + 1}q-3 6 3 9.4q10 3.6 20 0q6 -3.4 3 -9.4q-6 3 -13 3t-13 -3z" fill="${TG.c}"/>
-  ${tgStripe(`M0 ${cy - 16}v5`, 2)}${tgStripe(`M-5 ${cy - 15}q2 2 1 4.5M5 ${cy - 15}q-2 2 -1 4.5`, 1.7)}${tgStripe(`M-9 ${cy - 13}q2.6 1 3 3.4M9 ${cy - 13}q-2.6 1 -3 3.4`, 1.5)}
-  ${tgStripe(`M-17 ${cy - 4}q4 .4 6 2.4M-17.5 ${cy}q4 0 5.6 2M17 ${cy - 4}q-4 .4 -6 2.4M17.5 ${cy}q-4 0 -5.6 2`, 1.7)}
-  <ellipse cx="-6.5" cy="${cy - 7.5}" rx="3.6" ry="1.5" fill="${TG.c}" transform="rotate(-12 -6.5 ${cy - 7.5})"/><ellipse cx="6.5" cy="${cy - 7.5}" rx="3.6" ry="1.5" fill="${TG.c}" transform="rotate(12 6.5 ${cy - 7.5})"/>
-  ${tgEye(-6.5, cy - 3.6, 0, shut)}${tgEye(6.5, cy - 3.6, 0, shut)}
-  <ellipse cx="-4" cy="${cy + 3.6}" rx="5" ry="3.8" fill="${TG.c}"/><ellipse cx="4" cy="${cy + 3.6}" rx="5" ry="3.8" fill="${TG.c}"/><ellipse cx="0" cy="${cy + 7.4}" rx="3" ry="1.8" fill="${TG.c}"/>
-  <path d="M-2.6 ${cy + .6}h5.2l-2.6 2.8z" fill="${TG.n}" stroke="${TG.k}" stroke-width=".7" stroke-linejoin="round"/>
-  <path d="M0 ${cy + 3.4}v1.6q-2.4 2.2 -4.2 .4M0 ${cy + 5}q2.4 2.2 4.2 .4" fill="none" stroke="${TG.k}" stroke-width="1" stroke-linecap="round"/>
-  <path d="M-6 ${cy + 3}l-8 -1M-6 ${cy + 4.6}l-8 1.2M6 ${cy + 3}l8 -1M6 ${cy + 4.6}l8 1.2" stroke="rgba(255,255,255,.75)" stroke-width=".5"/>`;
+const rmShadow = (p, w = 34) => `<ellipse cx="0" cy="1" rx="${w}" ry="${w * .2}" fill="#000" opacity=".32" filter="url(#${p}b3)"/>`;
+// —— ドラゴン ——
+function dgEyeF(p, x, y, e, mode) {
+  if (mode === 'sleep') return `<path d="M${x - 6 * e} ${y}q${6 * e} ${4.6 * e} ${12 * e} 0" fill="none" stroke="#4a120a" stroke-width="1.7" stroke-linecap="round"/><path d="M${x + 5 * e} ${y + 1.2}l2 1.6" stroke="#4a120a" stroke-width="1.2" stroke-linecap="round"/>`;
+  if (mode === 'happy') return `<path d="M${x - 6 * e} ${y + 1.5}q${6 * e} ${-7 * e} ${12 * e} 0" fill="none" stroke="#4a120a" stroke-width="2" stroke-linecap="round"/>`;
+  const rx = 8.2 * e, ry = 9.4 * e;
+  return `<ellipse cx="${x}" cy="${y + .6}" rx="${rx + 1.3}" ry="${ry + 1.3}" fill="#7a1a10" opacity=".55"/>
+  <ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fffaf4"/>
+  <circle cx="${x + .4 * e}" cy="${y + 1 * e}" r="${7 * e}" fill="url(#${p}ir)"/>
+  <ellipse cx="${x + .5 * e}" cy="${y + 1.3 * e}" rx="${3.1 * e}" ry="${4.6 * e}" fill="#1a0804"/>
+  <path d="M${x - rx} ${y - 1}q${rx} ${-ry * 1.25} ${rx * 2} 0" fill="none" stroke="#2a0a05" stroke-width="${1.8 * e}" stroke-linecap="round"/>
+  <ellipse cx="${x}" cy="${y + ry * .55}" rx="${rx * .8}" ry="${ry * .32}" fill="#ffcf8a" opacity=".35"/>
+  <ellipse cx="${x - 2.6 * e}" cy="${y - 2.8 * e}" rx="${2.7 * e}" ry="${3.2 * e}" fill="#fff"/><circle cx="${x + 2.9 * e}" cy="${y + 3.4 * e}" r="${1.25 * e}" fill="#fff"/><circle cx="${x + 1.2 * e}" cy="${y - 4.2 * e}" r="${.7 * e}" fill="#fff" opacity=".85"/>`;
 }
-function rmCub(x, y, pose, o = {}) {
-  const s = o.s || 1, f = o.flip ? -1 : 1;
-  let g = '';
-  if (pose === 'sit') {
-    g = `<ellipse cx="0" cy="0" rx="23" ry="4.2" fill="rgba(0,0,0,.28)"/>
-    ${tgTail('M12 -4c14 2 22 -6 20 -18c-1 -6 -5 -8 -8 -6')}
-    <path d="M-15 -1c-5 -14 -3 -30 5 -35c6 -3 14 -3 20 0c8 5 10 21 5 35z" fill="${TG.o}"/>
-    ${tgStripe('M-14 -24q5 1 7 -2M-15.5 -16q5.6 1 8 -1.6M-15 -8q5 .6 7 -1.2M14 -24q-5 1 -7 -2M15.5 -16q-5.6 1 -8 -1.6M15 -8q-5 .6 -7 -1.2')}
-    <ellipse cx="-14" cy="-5" rx="8" ry="6" fill="${TG.o}"/><ellipse cx="14" cy="-5" rx="8" ry="6" fill="${TG.o}"/>${tgStripe('M-19 -8q2 3 1 6M19 -8q-2 3 -1 6', 1.8)}
-    <path d="M-10.5 -26h10v24h-10z" fill="${TG.o}"/><path d="M.5 -26h10v24h-10z" fill="${TG.o}"/><path d="M0 -24v21" stroke="rgba(0,0,0,.18)" stroke-width="1"/><ellipse cx="0" cy="-27" rx="10" ry="6.5" fill="${TG.c}"/>${tgStripe('M-10.5 -15q4.5 2 8 .6M-10.5 -9q4.5 2 8 .6M10.5 -15q-4.5 2 -8 .6M10.5 -9q-4.5 2 -8 .6', 1.7)}
-    <ellipse cx="-6.5" cy="-1.6" rx="5.4" ry="3.2" fill="${TG.c}"/><ellipse cx="6.5" cy="-1.6" rx="5.4" ry="3.2" fill="${TG.c}"/><path d="M-8 -1.5v1.6M-5 -1.5v1.6M5 -1.5v1.6M8 -1.5v1.6" stroke="#d4b89a" stroke-width=".8"/>
-    ${o.book ? '<path d="M-14 1l14 -4 14 4 -14 3z" fill="#f4efe4" stroke="#8a6a4a" stroke-width=".8"/><path d="M0 -3v7" stroke="#8a6a4a" stroke-width=".8"/>' : ''}
-    <g transform="translate(0 0)">${tgHeadFront(-44, o.shut)}</g>`;
-  } else if (pose === 'stand') {   // 左向き
-    g = `<ellipse cx="0" cy="0" rx="28" ry="4" fill="rgba(0,0,0,.28)"/>
-    ${tgTail('M20 -21c10 -2 14 -12 10 -22c-2 -4 -6 -5 -8 -3')}
-    <path d="M8 -18h6v16q0 1 -1 1h-4q-1 0 -1 -1zM15 -18h6v16q0 1 -1 1h-4q-1 0 -1 -1z" fill="${TG.o2}"/><ellipse cx="14" cy="-20" rx="9" ry="7.5" fill="${TG.o2}"/>
-    <path d="M-20 -26c4 -8 30 -9 40 -2c5 4 4 12 -2 14c-12 4 -30 4 -38 -1z" fill="${TG.o}"/>
-    <path d="M-16 -15c10 3 22 3 32 0c-8 5 -24 5 -32 0z" fill="${TG.c}"/>
-    ${tgStripe('M-8 -31q1 6 -1 11M-1 -32q2 6 0 12M6 -31q2 6 0 11M13 -29q2 5 1 10M18 -26q1 4 0 7')}
-    <path d="M-18 -20h7v18q0 1 -1 1h-5q-1 0 -1 -1zM-10 -20h6.5v18q0 1 -1 1h-4.5q-1 0 -1 -1z" fill="${TG.o}"/>${tgStripe('M-18 -11q3.5 1.6 7 0M-10 -11q3.2 1.6 6.5 0M8 -11q3 1.4 6 0M15 -11q3 1.4 6 0', 1.5)}
-    <ellipse cx="-14.5" cy="-1.4" rx="5" ry="2.8" fill="${TG.c}"/><ellipse cx="-7" cy="-1.4" rx="4.4" ry="2.6" fill="${TG.c}"/><ellipse cx="11" cy="-1.4" rx="4.4" ry="2.6" fill="#f0dcc4"/><ellipse cx="17" cy="-1.4" rx="4.4" ry="2.6" fill="#f0dcc4"/>
-    <circle cx="-29" cy="-42" r="5" fill="${TG.k}"/><circle cx="-18" cy="-43" r="5" fill="${TG.k}"/><circle cx="-29.4" cy="-41.4" r="3.6" fill="${TG.o2}"/><circle cx="-18.6" cy="-42.4" r="3.6" fill="${TG.o2}"/><circle cx="-29.6" cy="-41" r="1.8" fill="#f7d3c2"/>
-    <path d="M-36 -27c-3 -9 1 -18 12 -18c10 0 14 7 13 14c-1 7 -7 10 -13 10c-5 0 -10 -2 -12 -6z" fill="${TG.o}"/>
-    <path d="M-33 -22q4 3 9 1q2 -3 0 -6q-5 2 -9 0z" fill="${TG.c}"/><ellipse cx="-34.5" cy="-28.4" rx="5" ry="4" fill="${TG.c}"/>
-    <path d="M-39.6 -31.4l2.6 -.2 -.4 2.6z" fill="${TG.n}" stroke="${TG.k}" stroke-width=".6" stroke-linejoin="round"/>
-    <path d="M-38.4 -28.6q1.8 1.6 3.8 .4" fill="none" stroke="${TG.k}" stroke-width=".9" stroke-linecap="round"/>
-    <ellipse cx="-28.5" cy="-39.6" rx="3.2" ry="1.3" fill="${TG.c}" transform="rotate(-10 -28.5 -39.6)"/>${tgEye(-29, -36, -.8, o.shut)}
-    ${tgStripe('M-24 -45q1 3 -.4 5M-19.5 -43q0 3 -1.6 4.6M-15 -36q-3 0 -5 2M-15 -31q-3 -.4 -5 1.6', 1.5)}
-    <path d="M-34 -29l-7 1.4M-34 -28l-6 3" stroke="rgba(255,255,255,.75)" stroke-width=".5"/>`;
-  } else {   // sleep：丸まって寝る（顔は左）
-    g = `<ellipse cx="0" cy="0" rx="30" ry="4.4" fill="rgba(0,0,0,.25)"/>
-    <path d="M-24 -6c0 -12 14 -18 28 -17c14 1 24 7 24 15c0 6 -6 9 -26 9c-16 0 -26 -2 -26 -7z" fill="${TG.o}"/>
-    ${tgStripe('M-6 -22q2 5 -1 9M2 -23q3 6 0 11M10 -22q3 5 0 10M17 -19q2 4 0 8M22 -14q1 3 0 5')}
-    ${tgTail('M26 -4c4 6 -4 9 -16 9c-12 0 -24 -1 -30 -3')}
-    <ellipse cx="-22" cy="-3" rx="7" ry="3" fill="${TG.c}"/><ellipse cx="-12" cy="-2" rx="6" ry="2.8" fill="${TG.c}"/>
-    <path d="M-36 -16l-3 -8q6 0 8 5zM-22 -19l3 -7q-6 -1 -8 4z" fill="${TG.o2}" stroke="${TG.k}" stroke-width="1.3" stroke-linejoin="round"/>
-    <ellipse cx="-28" cy="-10" rx="12" ry="9.5" fill="${TG.o}"/><ellipse cx="-33" cy="-5" rx="6" ry="4" fill="${TG.c}"/><ellipse cx="-25" cy="-5" rx="5" ry="3.6" fill="${TG.c}"/>
-    <path d="M-30.5 -8.4h4l-2 2.2z" fill="${TG.n}"/>${tgEye(-33, -12, 0, true)}${tgEye(-23, -12, 0, true)}
-    ${tgStripe('M-28 -19v4M-32 -18q1 2 .6 3.6M-24 -18q-1 2 -.6 3.6', 1.4)}`;
-  }
-  return `<g class="${pose === 'sleep' ? 'rmzz' : 'rmme'}" transform="translate(${x} ${y}) scale(${s * f} ${s})">${g}</g>`;
+function dgHead(p, G, mode) {
+  const hn = G.horn, e = G.eye, tx = 13 + 13 * hn, ty = -24 - 20 * hn;
+  const horn = `<path d="M8 -20Q${12 + 5 * hn} ${-30 - 9 * hn} ${tx} ${ty}Q${17 + 6 * hn} ${-23 - 7 * hn} 19 -15Z" fill="url(#${p}hn)"/><path d="M${10 + 2 * hn} ${-24 - 3 * hn}q4 -1 6.5 1.6M${11 + 4 * hn} ${-29 - 6 * hn}q3.4 -.6 5.4 1.6" stroke="#b9853f" stroke-width=".8" fill="none" opacity=".8"/><path d="M8.6 -20.5Q${12 + 4 * hn} ${-29 - 9 * hn} ${tx - .6} ${ty + 1}" stroke="#fff" stroke-width=".9" fill="none" opacity=".7"/>`;
+  const frill = `<path d="M25 -9L${40 + 4 * hn} -17L35 -7.6L${44 + 4 * hn} -2L34 .4L${40 + 3 * hn} 8L25 6Z" fill="url(#${p}fr)"/><path d="M27 -5L${38 + 4 * hn} -14M28 -1L${41 + 4 * hn} -2M27 3L${37 + 3 * hn} 7" stroke="#c4501c" stroke-width=".8" opacity=".8"/>`;
+  const crest = Array.from({ length: G.crest }, (_, i) => { const a = (i - (G.crest - 1) / 2) * 13, r = 27.5, x = Math.sin(a * Math.PI / 180) * r, y = -Math.cos(a * Math.PI / 180) * r * .95 - 1, h = 6 + (G.crest - Math.abs(i - (G.crest - 1) / 2) * 2) * .9; return `<path d="M${x - 3.4} ${y + 1.5}L${x + Math.sin(a * Math.PI / 180) * h} ${y - h}L${x + 3.4} ${y + 1.5}Z" fill="url(#${p}fr)" stroke="#c4501c" stroke-width=".6"/>`; }).join('');
+  const shape = 'M0 -28C20 -28 31 -16 31 -2C31 9 26 17 18 21Q9 24.5 0 24.5Q-9 24.5 -18 21C-26 17 -31 9 -31 -2C-31 -16 -20 -28 0 -28Z';
+  const look = mode === 'sleep' || mode === 'happy' ? mode : '';
+  return `${rmMir(horn)}${crest}${rmMir(frill)}
+  <path d="${shape}" fill="#ffc68a" transform="translate(1.4 -1.2)" opacity=".85"/>
+  <path d="${shape}" fill="url(#${p}sk)"/>
+  <path d="${shape}" fill="url(#${p}sc)" opacity=".26" mask="url(#${p}hm)"/>
+  <mask id="${p}hm"><rect x="-40" y="-40" width="80" height="80" fill="url(#${p}fd)"/></mask>
+  <ellipse cx="-10" cy="-17" rx="13" ry="6.4" fill="#fff" opacity=".32" filter="url(#${p}b1)" transform="rotate(-18 -10 -17)"/>
+  ${rmMir('<path d="M7 -13q5 -3.4 11 -1.6" stroke="#ffb07c" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/>')}
+  <path d="M-13 12C-13 6 -7 4.4 0 4.4S13 6 13 12C13 18 7 21.4 0 21.4S-13 18 -13 12Z" fill="url(#${p}mz)" opacity=".75"/>
+  <path d="M-12 15Q0 21 12 15" stroke="#e98a5a" stroke-width="1" fill="none" opacity=".6"/>
+  ${rmMir('<ellipse cx="4" cy="9.6" rx="1.2" ry=".8" fill="#6e1a0e" transform="rotate(20 4 9.6)"/>')}
+  ${mode === 'happy' ? '<path d="M-6 14.5Q0 21 6 14.5Q0 16.6 -6 14.5Z" fill="#7a1e14"/><path d="M-3 16.4Q0 19 3 16.4" fill="#ff8a8a"/>' : `<path d="M-8 14.6Q0 19.6 8 14.6" stroke="#7a1e14" stroke-width="1.4" fill="none" stroke-linecap="round"/>${mode === 'sleep' ? '' : '<path d="M4.4 16.4l1.3 2.6 1.3 -3.2z" fill="#fff"/>'}`}
+  ${rmMir('<ellipse cx="19.5" cy="9.5" rx="5.5" ry="3.2" fill="#ff5a5a" opacity=".35" filter="url(#' + p + 'b1)"/>')}
+  ${dgEyeF(p, -12.5, -2, e, look)}${dgEyeF(p, 12.5, -2, e, look)}`;
 }
-/* 住人：ドラゴンの赤ちゃん（オリジナル）。pose: sit / stand（翼を広げてのび）/ sleep */
-const DG = { get b() { return `url(#rgDrg${rmQ})`; }, b2: '#1c4670', bl: '#5fb6d6', y: '#f3dca5', yl: '#d6b46e', w: '#1b2a4a', wr: '#3f8fb8', h: '#efe6d0', s: '#f0b23c', e: '#ffc53a', k: '#0e1828' };
-function dgEye(x, y, o = {}) {
-  if (o.shut) return `<path d="M${x - 3.6} ${y}q3.6 2.4 7.2 0" fill="none" stroke="${DG.k}" stroke-width="1.5" stroke-linecap="round"/>`;
-  return `${o.glow ? `<circle cx="${x}" cy="${y}" r="5.5" fill="${DG.e}" opacity=".28"/>` : ''}<path d="M${x - 4.4} ${y}q4.4 -5 8.8 0q-4.4 4.2 -8.8 0z" fill="${DG.e}" stroke="${DG.k}" stroke-width="1.1"/><ellipse cx="${x + (o.look || 0)}" cy="${y}" rx=".9" ry="2.6" fill="${DG.k}"/><circle cx="${x + (o.look || 0) + 1.3}" cy="${y - 1.1}" r=".8" fill="#fff"/>`;
+function dgWing(p, sc, rot) {
+  return `<g transform="rotate(${rot}) scale(${sc})"><path d="M0 0C6 -10 16 -26 26 -40C27 -32 30 -26 37 -22C31 -20 28 -15 28 -9C24 -11 19 -9 16 -4C12 -6 7 -4 4 2Z" fill="url(#${p}wg)" stroke="#a42a18" stroke-width=".8"/>
+  <path d="M22 -33L37 -22M18 -26L28 -9M12 -17L16 -4" stroke="#b8361e" stroke-width="1" opacity=".75"/>
+  <path d="M0 0C6 -10 16 -26 26 -40" stroke="#9e2a1a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M1 -1C7 -11 16 -26 25.4 -39" stroke="#ff9a6a" stroke-width="1" fill="none" opacity=".8"/>
+  <path d="M26 -40l2.6 -3.4 -.4 4.2z" fill="#f7e2b0"/></g>`;
 }
-const dgClaws = (x, y, n = 3) => Array.from({ length: n }, (_, i) => `<path d="M${x + i * 3 - 4} ${y}l1.1 -2.2 1.1 2.2z" fill="${DG.h}"/>`).join('');
-function rmDragon(x, y, pose, o = {}) {
-  const s = o.s || 1;
-  let g = '';
-  if (pose === 'sit') {
-    const cy = -46;
-    const wing = `<path d="M-9 -36C-22 -54 -36 -53 -41 -41L-34 -39L-36 -32L-28 -33L-27 -26L-12 -28Z" fill="${DG.w}"/><path d="M-9 -36C-22 -54 -36 -53 -41 -41M-25 -48L-28 -33M-33 -45L-36 -32" fill="none" stroke="${DG.wr}" stroke-width="1.3" stroke-linecap="round"/>`;
-    g = `<ellipse cx="0" cy="0" rx="24" ry="4.4" fill="rgba(0,0,0,.28)"/>
-    ${wing}<g transform="scale(-1 1)">${wing}</g>
-    <path d="M10 -6C24 -2 35 -8 35 -20C35 -26 31 -29 27 -28C30 -22 28 -14 17 -12Z" fill="${DG.b2}"/><path d="M27 -28l-4 -7 8 2z" fill="${DG.s}"/><path d="M31 -14l3 -2 0 3zM33 -21l3 -1 -1 3z" fill="${DG.s}"/>
-    <path d="M-16 -1c-5 -14 -3 -30 6 -36c6 -3 14 -3 20 0c9 6 11 22 6 36z" fill="${DG.b}"/>
-    <path d="M-8 -2c-3 -10 -2 -22 8 -27c10 5 11 17 8 27z" fill="${DG.y}"/><path d="M-7 -8h14M-7.6 -14h15.2M-7 -20h14" stroke="${DG.yl}" stroke-width=".9"/>
-    <ellipse cx="-15" cy="-6" rx="8.5" ry="6.5" fill="${DG.b}"/><ellipse cx="15" cy="-6" rx="8.5" ry="6.5" fill="${DG.b}"/>
-    <ellipse cx="-16" cy="-1.4" rx="6.4" ry="2.8" fill="${DG.b2}"/><ellipse cx="16" cy="-1.4" rx="6.4" ry="2.8" fill="${DG.b2}"/>${dgClaws(-17, .6)}${dgClaws(15, .6)}
-    <path d="M-11 -27q-4.6 8 -2.4 16q3 2 5.4 0q-1 -8 2 -14z" fill="${DG.b}"/><path d="M11 -27q4.6 8 2.4 16q-3 2 -5.4 0q1 -8 -2 -14z" fill="${DG.b}"/>${dgClaws(-11.4, -10.4)}${dgClaws(9.6, -10.4)}
-    ${o.book ? '<path d="M-14 1l14 -4 14 4 -14 3z" fill="#f4efe4" stroke="#8a6a4a" stroke-width=".8"/><path d="M0 -3v7" stroke="#8a6a4a" stroke-width=".8"/>' : ''}
-    <path d="M-8 ${cy - 10}C-10 ${cy - 19} -14 ${cy - 24} -19 ${cy - 26}C-16 ${cy - 20} -15 ${cy - 15} -13 ${cy - 8}Z" fill="${DG.h}" stroke="#a8966c" stroke-width=".8"/><path d="M8 ${cy - 10}C10 ${cy - 19} 14 ${cy - 24} 19 ${cy - 26}C16 ${cy - 20} 15 ${cy - 15} 13 ${cy - 8}Z" fill="${DG.h}" stroke="#a8966c" stroke-width=".8"/>
-    <path d="M-13 ${cy - 4}L-25 ${cy - 10}L-20 ${cy - 2}L-25 ${cy + 3}L-13 ${cy + 2}Z" fill="${DG.bl}"/><path d="M13 ${cy - 4}L25 ${cy - 10}L20 ${cy - 2}L25 ${cy + 3}L13 ${cy + 2}Z" fill="${DG.bl}"/>
-    <ellipse cx="0" cy="${cy}" rx="15" ry="12.5" fill="${DG.b}"/><ellipse cx="0" cy="${cy + 6}" rx="9.5" ry="6.6" fill="${DG.b}"/><ellipse cx="0" cy="${cy - 6}" rx="8" ry="3.6" fill="#fff" opacity=".1"/>
-    <path d="M-7 ${cy + 9}q7 4 14 0q-2 4.4 -7 4.4t-7 -4.4z" fill="${DG.y}"/>
-    <path d="M-2.2 ${cy - 12}l2.2 -5 2.2 5z" fill="${DG.s}"/>
-    <ellipse cx="-3" cy="${cy + 4}" rx="1.2" ry=".8" fill="${DG.k}"/><ellipse cx="3" cy="${cy + 4}" rx="1.2" ry=".8" fill="${DG.k}"/>
-    <path d="M-6 ${cy + 8.4}q6 2.6 12 -.6" fill="none" stroke="${DG.k}" stroke-width=".9" stroke-linecap="round"/><path d="M3.2 ${cy + 8.6}l1 2 1 -2.4z" fill="#fff"/>
-    ${dgEye(-6, cy - 2, o)}${dgEye(6, cy - 2, o)}
-    ${o.shut ? '' : `<path d="M-11 ${cy - 7.4}L-2.4 ${cy - 5}M11 ${cy - 7.4}L2.4 ${cy - 5}" stroke="${DG.k}" stroke-width="1.6" stroke-linecap="round"/>`}`;
-  } else if (pose === 'stand') {   // 左向き。翼を広げてのび
-    g = `<ellipse cx="0" cy="0" rx="30" ry="4" fill="rgba(0,0,0,.28)"/>
-    <path d="M2 -30C6 -56 22 -66 34 -64L30 -56L36 -52L28 -46L32 -40L20 -36Z" fill="#14203a"/>
-    <path d="M18 -18C32 -18 40 -10 46 -16C48 -18 50 -20 50 -24C47 -13 36 -9 20 -10Z" fill="${DG.b2}"/><path d="M50 -24l-2 -7 6 3z" fill="${DG.s}"/>
-    <path d="M9 -16h6v14q0 1 -1 1h-4q-1 0 -1 -1zM-12 -16h5v14q0 1 -1 1h-3q-1 0 -1 -1z" fill="${DG.b2}"/>
-    <path d="M-20 -24c4 -10 30 -12 40 -4c6 5 4 14 -3 16c-12 4 -30 4 -37 -2z" fill="${DG.b}"/>
-    <path d="M-17 -12c10 4 22 4 32 0c-2 4 -6 6 -16 6c-8 0 -14 -2 -16 -6z" fill="${DG.y}"/><path d="M-10 -11v4M-3 -10v4.6M4 -10v4.6M11 -11v4" stroke="${DG.yl}" stroke-width=".8"/>
-    <path d="M-11 -31l2 -6 2 6zM-3 -33l2 -6 2 6zM5 -33l2 -6 2 6zM13 -31l2 -5 2 5zM21 -27l2 -4 2 4z" fill="${DG.s}"/>
-    <ellipse cx="13" cy="-17" rx="9" ry="7.5" fill="${DG.b}"/><path d="M11 -14h7v12q0 1 -1 1h-5q-1 0 -1 -1z" fill="${DG.b}"/><path d="M-19 -18h7v16q0 1 -1 1h-5q-1 0 -1 -1z" fill="${DG.b}"/>${dgClaws(-17, -.4)}${dgClaws(13, -.4)}
-    <path d="M-16 -25C-23 -32 -25 -40 -23 -47L-11 -45C-11 -38 -9 -32 -4 -28Z" fill="${DG.b}"/><path d="M-23 -45C-25 -38 -23 -30 -17 -25L-15 -26C-19 -31 -21 -38 -20 -45z" fill="${DG.y}"/>
-    <path d="M-18 -56C-12 -63 -8 -64 -3 -63C-8 -61 -11 -58 -14 -53Z" fill="${DG.h}"/><path d="M-21 -57C-17 -64 -13 -66 -9 -66C-13 -63 -15 -60 -17 -55Z" fill="#d6cbb0"/>
-    <path d="M-16 -50L-7 -55L-10 -48L-6 -45L-16 -46Z" fill="${DG.bl}"/>
-    <ellipse cx="-23" cy="-51" rx="10" ry="8.5" fill="${DG.b}"/><path d="M-30 -55C-37 -55 -42 -51 -41 -47C-40 -44 -34 -43 -27 -45Z" fill="${DG.b}"/>
-    <path d="M-40 -46.4C-36 -43 -30 -43 -26 -45L-27 -47C-32 -45 -37 -45 -40 -47z" fill="${DG.y}"/>
-    <ellipse cx="-38.6" cy="-51" rx="1" ry=".7" fill="${DG.k}"/><path d="M-40 -47.6q6 1.6 12 -.4" fill="none" stroke="${DG.k}" stroke-width=".9" stroke-linecap="round"/>
-    ${dgEye(-25, -53, { ...o, look: -.9 })}${o.shut ? '' : `<path d="M-30 -57.6L-21 -56" stroke="${DG.k}" stroke-width="1.4" stroke-linecap="round"/>`}
-    <path d="M-6 -30C-10 -58 4 -76 20 -78L17 -68L25 -66L17 -58L24 -54L12 -48L8 -36Z" fill="${DG.w}"/><path d="M-6 -30C-10 -58 4 -76 20 -78M3 -66L17 -68M1 -56L17 -58M2 -46L12 -48" fill="none" stroke="${DG.wr}" stroke-width="1.3" stroke-linecap="round"/>`;
-  } else {   // sleep
-    g = `<ellipse cx="0" cy="0" rx="32" ry="4.4" fill="rgba(0,0,0,.25)"/>
-    <path d="M-24 -6c0 -12 14 -18 28 -17c14 1 24 7 24 15c0 6 -6 9 -26 9c-16 0 -26 -2 -26 -7z" fill="${DG.b}"/>
-    <path d="M-12 -18C-4 -31 16 -31 27 -17L20 -16L22 -10L14 -12L12 -6L4 -10L-2 -6L-6 -12Z" fill="${DG.w}"/><path d="M-12 -18C-4 -31 16 -31 27 -17M8 -26L14 -12M0 -24L4 -10M16 -24L20 -16" fill="none" stroke="${DG.wr}" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M24 -4c6 6 -2 10 -16 10c-12 0 -24 -1 -30 -4c8 1 22 1 30 -1c8 -2 12 -3 16 -5z" fill="${DG.b2}"/><path d="M-22 3l-6 -1 3 4z" fill="${DG.s}"/>
-    <path d="M-26 -17C-22 -23 -18 -24 -13 -23C-17 -21 -19 -18 -21 -14Z" fill="${DG.h}"/>
-    <path d="M-20 -12L-11 -16L-14 -10L-11 -7L-20 -8Z" fill="${DG.bl}"/>
-    <ellipse cx="-28" cy="-10" rx="11" ry="8.5" fill="${DG.b}"/><path d="M-35 -13C-41 -12 -44 -7 -41 -4C-38 -2 -33 -3 -30 -5Z" fill="${DG.b}"/><path d="M-41 -4.4C-38 -2 -34 -2.4 -31 -4L-31.6 -5.4C-34 -4.4 -38 -4.4 -41 -5.6z" fill="${DG.y}"/>
-    <ellipse cx="-39.4" cy="-9" rx=".9" ry=".6" fill="${DG.k}"/>${dgEye(-28, -12, { shut: true })}${dgClaws(-35, -.6)}`;
-  }
-  return `<g class="${pose === 'sleep' ? 'rmzz' : 'rmme'}" transform="translate(${x} ${y}) scale(${s} ${s})">${g}</g>`;
+function dgTail(p, G, lie) {
+  const sp = Array.from({ length: 6 }, (_, i) => { const t = i / 6, x = 16 + 36 * t + (t > .6 ? -8 * (t - .6) * 2 : 0), y = -16 - 34 * t * t - 4; return `<path d="M${x - 2.6} ${y + 2}l${2.6 + t} ${-6 - 2 * (1 - t)} ${2.6} ${3.4}z" fill="url(#${p}fr)"/>`; }).join('');
+  return `<g transform="${lie ? 'translate(18 0) rotate(28) ' : ''}scale(${G.tail})"><path d="M12 -18C42 -14 56 -24 54 -42C53 -50 48 -56 42 -58L40 -55C44 -50 46 -44 45 -38C44 -24 34 -7 12 -4Z" fill="url(#${p}sk2)"/>
+  <path d="M12 -18C42 -14 56 -24 54 -42C53 -50 48 -56 42 -58L40 -55C44 -50 46 -44 45 -38C44 -24 34 -7 12 -4Z" fill="url(#${p}sc)" opacity=".3"/>
+  <path d="M14 -6C34 -8 43 -22 44 -36" stroke="url(#${p}bl)" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".9"/>${sp}
+  <path d="M41 -57C36 -64 38 -70 44 -73C46 -68 50 -66 52 -62C48 -60 45 -58 41 -57Z" fill="url(#${p}fr)" stroke="#c4501c" stroke-width=".6"/></g>`;
 }
+// pose: sit / stretch（翼を広げて朝ののび）/ lie（ねそべり）/ sleep
+function rmDragonArt(stage, pose, o = {}) {
+  const p = 'g' + rmQ + 'd' + (++rmAid), G = RMG[stage] || RMG[1];
+  if (!stage) return rmEggArt(p, o);
+  const lie = pose === 'lie' || pose === 'sleep', bs = G.bs, by = lie ? .62 : bs;
+  const wsc = G.wing * (pose === 'stretch' ? 1.32 : lie ? .8 : 1), wr = pose === 'stretch' ? -24 : lie ? 18 : 0;
+  const leg = rmMir(`<ellipse cx="20" cy="-13" rx="14" ry="14.5" fill="url(#${p}sk)"/><ellipse cx="20" cy="-13" rx="14" ry="14.5" fill="url(#${p}sc)" opacity=".3"/><path d="M9 -22q8 -6 17 -2" stroke="#ffb07c" stroke-width="1.6" fill="none" opacity=".6"/>
+    <ellipse cx="21" cy="-2.6" rx="11.4" ry="5.4" fill="url(#${p}sk2)"/>${[14, 20.5, 27].map(x => `<path d="M${x - 2.2} -1.4q2.2 -3.2 4.4 0l-.6 2.6h-3.2z" fill="url(#${p}hn)"/>`).join('')}`);
+  const torso = 'M-20 -54C-32 -44 -34 -16 -22 -2H22C34 -16 32 -44 20 -54Q0 -60 -20 -54Z', belly = 'M-12 -50C-20 -38 -21 -14 -13 -3H13C21 -14 20 -38 12 -50Q0 -53 -12 -50Z';
+  const plates = [-44, -37, -30, -23, -16, -9].map(y => { const w = 10 + 6 * Math.sin((y + 52) / 50 * Math.PI); return `<path d="M${-w} ${y}Q0 ${y + 2.8} ${w} ${y}" stroke="#d99a5a" stroke-width=".9" fill="none" opacity=".75"/>`; }).join('');
+  const arm = rmMir(`<path d="M24 -49C29 -40 23 -31 15 -29.5C9 -28.6 7 -32.6 10 -35.4C14 -37.6 15.6 -42 13.6 -48Z" fill="url(#${p}sk2)"/><ellipse cx="11.5" cy="-31.6" rx="5" ry="3.8" fill="url(#${p}sk)"/>${[8.5, 11.5, 14.5].map(x => `<path d="M${x - 1.3} -29.6l1.3 2.6 1.3 -2.6z" fill="#fff4dc"/>`).join('')}`);
+  const sx = bs * .96, wings = rmMir(`<g transform="translate(${lie ? 12 : 16 * sx} ${lie ? -24 : -46 * by})">${dgWing(p, wsc, wr)}</g>`);
+  const spk = Array.from({ length: 5 }, (_, i) => { const x = -4 + i * 9, y = -27.6 + Math.pow((x - 10) / 32, 2) * 13; return `<path d="M${x - 3} ${y + 2}l3 -6.4 3 6.4z" fill="url(#${p}fr)" stroke="#c4501c" stroke-width=".5"/>`; }).join('');
+  const body = lie ? `${spk}<ellipse cx="10" cy="-14" rx="32" ry="14" fill="#ffc68a" transform="translate(1.2 -1)"/><ellipse cx="10" cy="-14" rx="32" ry="14" fill="url(#${p}sk)"/><ellipse cx="10" cy="-14" rx="32" ry="14" fill="url(#${p}sc)" opacity=".34"/>
+    <path d="M-16 -6Q10 2 38 -6Q12 -1 -16 -6Z" fill="url(#${p}bl)" opacity=".9"/><ellipse cx="29" cy="-11" rx="11.4" ry="10.4" fill="url(#${p}sk)"/><ellipse cx="29" cy="-11" rx="11.4" ry="10.4" fill="url(#${p}sc)" opacity=".3"/><ellipse cx="2" cy="-22" rx="12" ry="3.6" fill="#fff" opacity=".28" filter="url(#${p}b1)"/>`
+    : `<g transform="scale(${sx} ${by})">${leg}
+    <path d="${torso}" fill="#ffc68a" transform="translate(1.4 -1)" opacity=".8"/><path d="${torso}" fill="url(#${p}sk)"/><path d="${torso}" fill="url(#${p}sc)" opacity=".34"/>
+    <path d="${belly}" fill="url(#${p}bl)"/><path d="${belly}" fill="url(#${p}bl2)"/>${plates}
+    <ellipse cx="-4" cy="-40" rx="5" ry="9" fill="#fff" opacity=".35" filter="url(#${p}b1)"/>${arm}</g>`;
+  const neckY = lie ? -30 : -52 * by, hy = neckY - (lie ? 12 : 17) * G.hs;
+  const paws = lie ? rmMir(`<ellipse cx="13" cy="-3.4" rx="9" ry="5.2" fill="url(#${p}sk2)"/>${[8, 12.5, 17].map(x => `<path d="M${x - 1.6} -1.2q1.6 -2.6 3.2 0l-.5 2h-2.2z" fill="url(#${p}hn)"/>`).join('')}`) : '';
+  const head = `<g transform="translate(0 ${hy}) scale(${G.hs})${pose === 'sleep' ? ' rotate(-6)' : ''}">${dgHead(p, G, pose === 'sleep' ? 'sleep' : pose === 'stretch' ? 'happy' : '')}</g>`;
+  const glow = o.glow ? `<circle cx="0" cy="${hy}" r="48" fill="url(#${p}gl)" opacity=".5"/>` : '';
+  const book = o.book && !lie ? `<g transform="translate(0 -26)"><path d="M-14 -2l14 3 14 -3v12l-14 3 -14 -3z" fill="#3b5f9a"/><path d="M-12 -1l12 2.6 12 -2.6v10l-12 2.6 -12 -2.6z" fill="#f7f2e6"/><path d="M0 1.6v12" stroke="#c9bfa8" stroke-width=".8"/></g>` : '';
+  const ao = `<ellipse cx="0" cy="${neckY + 3}" rx="${18 * G.hs}" ry="4.6" fill="#5a0e08" opacity=".38" filter="url(#${p}b1)"/>`;
+  return `<g>${rmDefs(p, 'd')}${glow}${rmShadow(p, lie ? 46 : 32 * bs)}${dgTail(p, G, lie)}${wings}${body}${lie ? '' : ao}${paws}${head}${book}</g>`;
+}
+function rmEggArt(p, o) {
+  const pr = o.pr || 0, crack = pr > .45, spots = [[-8, -30, 4.6, 3], [7, -36, 3.4, 2.4], [10, -20, 4.8, 3.4], [-12, -14, 3.6, 2.6], [1, -9, 3, 2], [-3, -40, 2.4, 1.8]];
+  const egg = 'M0 -46C15 -46 23 -26 23 -15C23 -3 13 2 0 2C-13 2 -23 -3 -23 -15C-23 -26 -15 -46 0 -46Z';
+  return `<g>${rmDefs(p, 'd')}${crack ? `<circle cx="0" cy="-22" r="40" fill="url(#${p}gl)" opacity="${.3 + pr * .5}"/>` : ''}${rmShadow(p, 30)}
+  <ellipse cx="0" cy="-2" rx="30" ry="9" fill="url(#${p}cu)"/><path d="M-30 -2Q0 10 30 -2" stroke="#e8b04a" stroke-width="1.4" fill="none"/><circle cx="-29" cy="1" r="2.2" fill="#e8b04a"/><circle cx="29" cy="1" r="2.2" fill="#e8b04a"/>
+  <g class="rmegg"><path d="${egg}" fill="url(#${p}eg)"/>${spots.map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#e2552e" opacity=".85" transform="rotate(${x * 2} ${x} ${y})"/>`).join('')}
+  <path d="${egg}" fill="url(#${p}sc)" opacity=".12"/><ellipse cx="-8" cy="-32" rx="5" ry="9" fill="#fff" opacity=".6" filter="url(#${p}b1)" transform="rotate(20 -8 -32)"/>
+  ${crack ? `<path d="M-6 -44l3 6 -4 5 5 4 -3 6" stroke="#6e3a1c" stroke-width="1.1" fill="none" stroke-linejoin="round"/>${pr > .75 ? '<path d="M8 -30l-4 4 5 3 -3 5" stroke="#6e3a1c" stroke-width="1" fill="none"/>' : ''}` : ''}</g></g>`;
+}
+// —— ホワイトタイガー ——
+const tgS = (d, w = 2) => `<path d="${d}" fill="none" stroke="#7a4b2c" stroke-width="${w}" stroke-linecap="round" opacity=".9"/>`;
+function tgEyeF(p, x, y, e, mode) {
+  if (mode === 'sleep') return `<path d="M${x - 5.6 * e} ${y}q${5.6 * e} ${4.2 * e} ${11.2 * e} 0" fill="none" stroke="#3a2a22" stroke-width="1.6" stroke-linecap="round"/>`;
+  const rx = 7.4 * e, ry = 8 * e;
+  return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff"/>
+  <circle cx="${x + .3 * e}" cy="${y + .8 * e}" r="${6.2 * e}" fill="url(#${p}ir)"/><circle cx="${x + .4 * e}" cy="${y + 1 * e}" r="${3.3 * e}" fill="#0a1426"/>
+  <path d="M${x - rx - .6} ${y - .5}q${rx + .6} ${-ry * 1.3} ${rx * 2 + 1.2} 0" fill="none" stroke="#2a1e1a" stroke-width="${1.3 * e}" stroke-linecap="round"/>
+  <path d="M${x + (x > 0 ? rx : -rx)} ${y - 2.4}l${x > 0 ? 2.4 : -2.4} -2" stroke="#2a1e1a" stroke-width="1.1" stroke-linecap="round"/>
+  <ellipse cx="${x}" cy="${y + ry * .5}" rx="${rx * .7}" ry="${ry * .3}" fill="#bfe8ff" opacity=".4"/>
+  <ellipse cx="${x - 2.4 * e}" cy="${y - 2.4 * e}" rx="${2.4 * e}" ry="${2.8 * e}" fill="#fff"/><circle cx="${x + 2.6 * e}" cy="${y + 3 * e}" r="${1.1 * e}" fill="#fff"/>`;
+}
+function tgHeadF(p, G, mode) {
+  const e = G.eye * 1.08, shape = 'M0 -25C17 -25 27 -14 27 -1C27 12 17 21 0 21C-17 21 -27 12 -27 -1C-27 -14 -17 -25 0 -25Z';
+  const ear = `<circle cx="17" cy="-19" r="8.6" fill="#6b4a36"/><circle cx="17.2" cy="-18.4" r="7.4" fill="url(#${p}fu2)"/><ellipse cx="17" cy="-17.6" rx="4.4" ry="4.8" fill="#f2c4bf"/><path d="M14 -16l1 -4M17 -15.6v-4.6M20 -16l-1 -4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`;
+  const cheek = `<path d="M18 -9L33 -5L27.4 -.6L35.6 4L27.6 7L32.6 12.4L22.6 11.4L25.4 17L14 12.6Z" fill="url(#${p}tn)"/><path d="M19 -5L29 -2.6L25 .6L30.6 4.4L24.6 6.4L28 10.4L21 9.4" fill="#fff" opacity=".7"/>`;
+  return `${rmMir(ear)}${rmMir(cheek)}
+  <path d="${shape}" fill="#dfe3ec" transform="translate(1.2 -1)"/><path d="${shape}" fill="url(#${p}fu)"/><path d="${shape}" fill="url(#${p}hr)" opacity=".16"/>
+  <path d="M-8 -24.6l2 -4.6 2.4 4 2 -5.4 2 5.2 2.6 -4.4 1.6 4.8" fill="url(#${p}fu2)"/>
+  ${tgS('M0 -24v7', 2.2)}${tgS('M-5 -23q2.4 2.6 1.4 6M5 -23q-2.4 2.6 -1.4 6', 1.8)}${tgS('M-11 -20q3 1.6 3.6 4.4M11 -20q-3 1.6 -3.6 4.4', 1.6)}
+  ${rmMir(tgS('M27 -4q-5 .4 -8 3.4M27.2 1q-5 .2 -7.4 2.6', 1.8))}${rmMir(tgS('M23 -13q-3.6 1.4 -5.4 4', 1.4))}
+  <ellipse cx="-9" cy="-14" rx="11" ry="5.4" fill="#fff" opacity=".7" filter="url(#${p}b1)" transform="rotate(-14 -9 -14)"/>
+  ${tgEyeF(p, -9.6, -2.4, e, mode)}${tgEyeF(p, 9.6, -2.4, e, mode)}
+  ${rmMir('<ellipse cx="5.4" cy="9.6" rx="6.6" ry="5.2" fill="#fff"/>')}<ellipse cx="0" cy="14" rx="5" ry="3.6" fill="#f4f5f8"/>
+  ${rmMir('<circle cx="4" cy="9" r=".55" fill="#8a7a74"/><circle cx="6.4" cy="10.6" r=".55" fill="#8a7a74"/><circle cx="4.4" cy="11.8" r=".55" fill="#8a7a74"/>')}
+  <path d="M-4.6 3.6Q0 1.6 4.6 3.6Q2.2 8 0 8.6Q-2.2 8 -4.6 3.6Z" fill="url(#${p}ns)"/><ellipse cx="-1.4" cy="4" rx="1.4" ry=".8" fill="#fff" opacity=".6"/>
+  <path d="M0 8.6v2.6M-4.6 11.6Q-2.2 14 0 11.2Q2.2 14 4.6 11.6" stroke="#6b4a40" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+  ${rmMir('<path d="M11 9.6Q20 8 30 9M11 11.6Q20 12.4 29 15" stroke="#9aa3b8" stroke-width=".6" fill="none" opacity=".8"/>')}
+  ${rmMir('<ellipse cx="16" cy="6" rx="4" ry="2.4" fill="#ffb3b3" opacity=".3" filter="url(#' + p + 'b1)"/>')}`;
+}
+function rmTigerArt(stage, pose, o = {}) {
+  const p = 'g' + rmQ + 't' + (++rmAid), G = RMG[(stage || 0) + 1] || RMG[1];
+  const lie = pose === 'lie' || pose === 'sleep', bs = G.bs;
+  const tail = lie ? `<path d="M26 -8C44 -6 50 -16 44 -26" stroke="url(#${p}fu2)" stroke-width="6.4" fill="none" stroke-linecap="round"/><path d="M26 -8C44 -6 50 -16 44 -26" stroke="#5e3a24" stroke-width="6.6" fill="none" stroke-dasharray="2.4 5" stroke-dashoffset="-2"/>`
+    : `<path d="M16 -6C36 -4 42 -18 34 -30" stroke="url(#${p}fu2)" stroke-width="6.4" fill="none" stroke-linecap="round"/><path d="M16 -6C36 -4 42 -18 34 -30" stroke="#5e3a24" stroke-width="6.6" fill="none" stroke-dasharray="2.4 5" stroke-dashoffset="-2"/>`;
+  const paw = x => `<ellipse cx="${x}" cy="-3.6" rx="8.4" ry="5.6" fill="url(#${p}fu2)"/><path d="M${x - 3} -1.4v-2.6M${x} -1v-3M${x + 3} -1.4v-2.6" stroke="#a7aec0" stroke-width=".8" stroke-linecap="round"/>`;
+  let body;
+  if (lie) body = `<ellipse cx="10" cy="-14" rx="31" ry="14" fill="url(#${p}fu)"/><ellipse cx="10" cy="-14" rx="31" ry="14" fill="url(#${p}hr)" opacity=".16"/><ellipse cx="27" cy="-11" rx="11" ry="10" fill="url(#${p}fu)"/>
+    ${tgS('M14 -27q2 6 0 11M21 -26q2 6 .4 11M28 -22q2 4 1 8M33 -16q-2 3 -4 4', 2)}${paw(-9)}${paw(9)}`;
+  else body = `<g transform="scale(${bs * .96} ${bs})">${rmMir(`<ellipse cx="18" cy="-11" rx="12" ry="12" fill="url(#${p}fu)"/>${tgS('M24 -20q2 4 1 8M27 -14q-1 3 -3 4', 1.8)}`)}
+    <path d="M-18 -46C-28 -36 -30 -12 -22 0H22C30 -12 28 -36 18 -46Q0 -52 -18 -46Z" fill="url(#${p}fu)"/><path d="M-18 -46C-28 -36 -30 -12 -22 0H22C30 -12 28 -36 18 -46Q0 -52 -18 -46Z" fill="url(#${p}hr)" opacity=".16"/>
+    <path d="M-12 -46C-17 -38 -13 -30 -9 -28L-6 -31 -3 -27 0 -31 3 -27 6 -31 9 -28C13 -30 17 -38 12 -46Z" fill="#fff" opacity=".9"/>
+    ${rmMir(tgS('M24 -38q-5 2 -6 6M26 -30q-5 1.4 -7 5M26 -20q-4 1 -6 4', 1.8))}
+    ${rmMir(`<path d="M-15 -28C-17 -18 -16 -9 -15 -4Q-9.5 -1 -4 -4C-3 -12 -3 -21 -5.4 -28Q-10 -31 -15 -28Z" fill="url(#${p}fu2)" transform="scale(-1 1)"/>${tgS('M10 -16h4M10.6 -11h3.6', 1.4)}`)}${paw(-9.4)}${paw(9.4)}</g>`;
+  const th = G.hs * 1.32, ny = lie ? -26 : -48 * bs, hy = ny - (lie ? 9 : 17) * th;
+  const head = `<g transform="translate(0 ${hy}) scale(${th})${pose === 'sleep' ? ' rotate(5)' : ''}">${tgHeadF(p, G, pose === 'sleep' ? 'sleep' : '')}</g>`;
+  return `<g>${rmDefs(p, 't')}${rmShadow(p, lie ? 44 : 30 * bs)}${tail}${body}<ellipse cx="0" cy="${ny + 3}" rx="${16 * G.hs}" ry="4" fill="#5a6278" opacity=".3" filter="url(#${p}b1)"/>${head}</g>`;
+}
+// 部屋に置く：translate(x y) scale(k) の形で返す（Zの並べ替えで y を読むため）
+function rmPut(art, x, y, k, cls) { return `<g transform="translate(${x} ${y}) scale(${k})"><g class="${cls}">${art}</g></g>`; }
+
 let rmSeq = 0;
 function rmScene() {
   const q = 'r' + (++rmSeq); rmQ = q;
@@ -2726,8 +2775,6 @@ function rmScene() {
   <linearGradient id="rgW${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.w[0]}"/><stop offset="1" stop-color="${P.w[1]}"/></linearGradient>
   <linearGradient id="rgF${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.fl[1]}"/><stop offset="1" stop-color="${P.fl[0]}"/></linearGradient>
   <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
-  <linearGradient id="rgFur${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7a03a"/><stop offset="1" stop-color="#e2711b"/></linearGradient>
-  <linearGradient id="rgDrg${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f98c0"/><stop offset="1" stop-color="#1e4d78"/></linearGradient>
   <linearGradient id="rgBeam${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ph === 'eve' ? '#ffb06a' : '#fff6dc'}" stop-opacity="${gray ? .12 : .34}"/><stop offset="1" stop-color="${ph === 'eve' ? '#ffb06a' : '#fff6dc'}" stop-opacity="0"/></linearGradient>
   <radialGradient id="rgVig${q}" cx=".5" cy=".45" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${dark ? .45 : .22}"/></radialGradient>
   <radialGradient id="rgGlow${q}"><stop offset="0" stop-color="${glowCol}.55)"/><stop offset=".45" stop-color="${glowCol}.2)"/><stop offset="1" stop-color="${glowCol}0)"/></radialGradient>
@@ -2765,16 +2812,16 @@ function rmScene() {
   // 住人の位置と姿勢
   const tbl = own('table');
   const two = own('tiger'), bedY = own('bed') ? 188 : 202, bedX = own('bed') ? 82 : 76;
-  // 1匹目＝ドラゴン、2匹目＝トラ（迎えたら）
-  const A = ph === 'sleep' ? ['sleep', bedX, bedY, { s: 1.05 }] : ph === 'am' ? ['stand', 236, 214, { s: 1.12 }] : ph === 'eve' ? ['sit', 126, 168, { s: 1.05 }]
-    : ['sit', tbl ? 196 : 188, tbl ? 200 : 194, { s: 1.12, book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
-  const B = ph === 'sleep' ? ['sleep', 190, 212, { s: .95 }] : ph === 'am' ? ['sit', 120, 172, { s: .95 }] : ph === 'eve' ? ['sit', 168, 174, { s: .95 }]
-    : ph === 'day' ? ['sleep', 122, 218, { s: .95 }] : ['sit', 140, 194, { s: .98 }];
-  const cub = rmDragon(A[1], A[2], A[0], A[3]);
-  if (two) Z.push([B[2] + .4, rmCub(B[1], B[2], B[0], B[3])]);
+  // 1匹目＝ドラゴン（成長する）、2匹目＝ホワイトタイガー（迎えたら）
+  const ds = rmDStage(), ts = two ? rmTStage() : null, dk = [.5, .42, .44, .46][ds.i];
+  const A = !ds.i ? ['egg', tbl ? 120 : 186, tbl ? 206 : 204] : ph === 'sleep' ? ['sleep', bedX + 4, bedY + 2] : ph === 'am' ? ['stretch', 236, 214] : ph === 'eve' ? ['sit', 126, 170]
+    : ['sit', tbl ? 196 : 188, tbl ? 202 : 196, { book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
+  const B = ph === 'sleep' ? ['sleep', 192, 214] : ph === 'am' ? ['sit', 120, 174] : ph === 'eve' ? ['sit', 170, 176] : ph === 'day' ? ['sleep', 124, 218] : ['lie', 142, 200];
+  const cub = rmPut(rmDragonArt(ds.i, A[0], { ...(A[3] || {}), pr: ds.pr }), A[1], A[2], dk, A[0] === 'sleep' ? 'rmzz' : A[0] === 'egg' ? '' : 'rmme');
+  if (ts) Z.push([B[2] + .4, rmPut(rmTigerArt(ts.i, B[0]), B[1], B[2], [.4, .43, .46][ts.i], B[0] === 'sleep' ? 'rmzz' : 'rmme')]);
   if (treat) Z.push([tbl ? 194 : 199, `<g transform="translate(${tbl ? 214 : 222} ${tbl ? 170 : 196})">${treat.item === 'ramen' ? '<ellipse cx="0" cy="2" rx="11" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-10 -4h20a10 8 0 01-20 0z" fill="#20242c"/><path d="M-9 -4h18" stroke="#c5d800" stroke-width="1.2"/><path d="M-6 -5c3 -6 6 2 9 -4M1 -5c2 -5 5 1 7 -3" stroke="#f5e1a0" stroke-width="1.6" fill="none"/>' : treat.item === 'cake' ? '<ellipse cx="0" cy="3" rx="10" ry="2.4" fill="rgba(0,0,0,.2)"/><path d="M-8 3h16v-9l-16 3z" fill="#fff3d6"/><path d="M-8 -3l16 -3v3l-16 3z" fill="#e2778e"/><circle cx="3" cy="-8" r="2.4" fill="#d83a45"/>' : '<ellipse cx="0" cy="3" rx="9" ry="2.2" fill="rgba(0,0,0,.2)"/><path d="M-7 3h14l-3 -10h-8z" fill="#f2cf63"/><path d="M-4 -7h8l-1 -3h-6z" fill="#7a3f1e"/>'}</g>`]);
   const cy0 = +(/translate\([\d.]+ ([\d.]+)\)/.exec(cub) || [0, 0])[1];
-  Z.push([ph === 'sleep' ? 300 : cy0 + .5, ph === 'sleep' ? cub + `<text x="${own('bed') ? 54 : 48}" y="${own('bed') ? 168 : 182}" class="rmz">z</text><text x="${own('bed') ? 46 : 40}" y="${own('bed') ? 158 : 172}" class="rmz" style="font-size:16px">Z</text>` : cub]);
+  Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' ? cub + `<text x="${own('bed') ? 54 : 48}" y="${own('bed') ? 168 : 182}" class="rmz">z</text><text x="${own('bed') ? 46 : 40}" y="${own('bed') ? 158 : 172}" class="rmz" style="font-size:16px">Z</text>` : cub]);
   Z.sort((a, b) => a[0] - b[0]).forEach(z => { s += z[1]; });
   if (dark) s += `<rect width="360" height="230" fill="rgba(6,10,28,${ph === 'sleep' ? (lamp ? .32 : .45) : (lamp ? .1 : .3)})"/>`;
   if (dark) s += lamp ? `<ellipse cx="318" cy="130" rx="120" ry="95" fill="url(#rgGlow${q})"/><ellipse cx="300" cy="200" rx="90" ry="24" fill="url(#rgGlow${q})" opacity=".7"/>` : `<ellipse cx="180" cy="40" rx="${ph === 'sleep' ? 40 : 110}" ry="${ph === 'sleep' ? 30 : 80}" fill="url(#rgGlow${q})" opacity="${ph === 'sleep' ? .3 : .8}"/>`;
