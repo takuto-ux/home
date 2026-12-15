@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216j';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216k';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -429,6 +429,7 @@ VIEWS.home = () => {
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
     (() => { const t = monthTotal(ym(today())); return tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `${pd(today()).getMonth() + 1}月の支出 <b class="num">${yen(t.sum)}</b>`, f: `${t.n}件 · 買った物は自動で記録`, tc: 'rgba(0,112,79,.25)' }); })(),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
+    (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'MY ROOM', n: 'おへや', b: `${esc(rmCfg().name)}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
   ];
   const R = [
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
@@ -2529,6 +2530,158 @@ Object.assign(ACT, {
   catDel: el => { const c = el.dataset.v, n = exps().filter(e => e.cat === c).length; if (!confirm(`「${c}」を消しますか？${n ? `（${n}件の支出は「その他」になります）` : ''}`)) return; setCats(expCats().filter(x => x !== c)); exps().filter(e => e.cat === c).forEach(e => put('shop', { ...e, cat: 'その他' })); catSheet(); if (route() === 'kakei') render(); },
   catMove: el => { const cs = expCats(), i = +el.dataset.i, j = i + +el.dataset.v; if (j < 0 || j >= cs.length - 1) return; [cs[i], cs[j]] = [cs[j], cs[i]]; setCats(cs); catSheet(); },
 });
+/* ===== おへや（ポイントで部屋が育つ）: 記録は health キーに rm: で始まるIDで入れる（日付IDではないので他の画面には出ない） ===== */
+const RM_AUTO = [
+  { id: 'a_gym', name: '筋トレをした', pts: 30, ok: () => Object.values(gymDB()).some(r => r && !r.del && r.t === 'wo' && r.date === today() && (r.items || []).length) },
+  { id: 'a_sleep', name: '7時間以上寝た', pts: 20, ok: () => { const v = hv(get('health', today()) || {}); return v.sl != null && +v.sl >= 7; } },
+  { id: 'a_weight', name: '体重を記録した', pts: 10, ok: () => hv(get('health', today()) || {}).w != null },
+  { id: 'a_steps', name: '8,000歩以上歩いた', pts: 20, ok: () => +(hv(get('health', today()) || {}).st || 0) >= 8000 },
+  { id: 'a_words', name: '英単語の今日の分', pts: 15, ok: () => { const w = wordStats(); return w.todayTotal > 0 && w.todayDone >= w.todayTotal; } },
+  { id: 'a_diary', name: 'ふりかえりを書いた', pts: 20, ok: () => !!(RMD.day === today() && RMD.ok) },
+];
+const RM_TASKS = [['m1', '15分の読書', 20], ['m2', '30分の散歩', 20], ['m3', 'お酒をひかえる', 10], ['m4', '部屋を5分かたづけ', 10], ['m5', '23時までに寝る', 20]].map(([id, name, pts]) => ({ id, name, pts }));
+// 部屋に置けるもの（オリジナル）。家具は1回ずつ、ごちそう・おでかけは何度でも（1日1回）
+const RM_SHOP = [
+  { id: 'rug', cat: '家具', name: 'まるいラグ', p: 150 }, { id: 'plant', cat: '家具', name: '観葉植物', p: 120 }, { id: 'curtain', cat: '家具', name: 'カーテン', p: 180 },
+  { id: 'lamp', cat: '家具', name: 'フロアランプ', p: 200 }, { id: 'clock', cat: '家具', name: 'かべ時計', p: 200 }, { id: 'table', cat: '家具', name: 'ローテーブル', p: 250 },
+  { id: 'pic', cat: '家具', name: '絵', p: 250 }, { id: 'shelf', cat: '家具', name: '本棚', p: 300 }, { id: 'bed', cat: '家具', name: 'ふかふかベッド', p: 600 },
+  { id: 'pudding', cat: 'ごちそう', name: 'プリン', p: 40 }, { id: 'ramen', cat: 'ごちそう', name: 'ラーメン', p: 60 }, { id: 'cake', cat: 'ごちそう', name: 'ケーキ', p: 80 },
+  { id: 'sea', cat: 'おでかけ', name: '海へ日帰り', p: 800 }, { id: 'onsen', cat: 'おでかけ', name: '温泉旅行', p: 1200 },
+];
+const RM_PH = h => h >= 5 && h < 11 ? 'am' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'eve' : h >= 20 && h < 23 ? 'night' : 'sleep';
+const RM_PHN = { am: '朝', day: '昼', eve: '夕方', night: '夜', sleep: '就寝' };
+let RMD = { day: '', ok: false, at: 0 }; try { RMD = JSON.parse(localStorage.getItem('hm_rmd') || 'null') || RMD; } catch (e) { }
+let rmdBusy = false;
+async function rmLoadDiary() {
+  const t = today();
+  if (!pass || rmdBusy || (RMD.day === t && (RMD.ok || Date.now() - RMD.at < 20 * 60e3))) return;
+  rmdBusy = true;
+  try { const r = await api('diary', { from: t, to: t }); const m = ((r.days || {})[t] || {}).mine; RMD = { day: t, ok: !!(m && (m.text || m.ph)), at: Date.now() }; localStorage.setItem('hm_rmd', JSON.stringify(RMD)); if (RMD.ok && route() === 'room') render(); }
+  catch (e) { } finally { rmdBusy = false; }
+}
+const rmCfg = () => { const c = get('health', 'rm:cfg'); return { name: 'ころ', auto: true, tasks: RM_TASKS, ...(c || {}) }; };
+const rmX = () => recs('health').filter(r => r.t === 'rmx');
+const rmB = () => recs('health').filter(r => r.t === 'rmb');
+const rmBal = () => rmX().reduce((s, r) => s + (+r.p || 0), 0) - rmB().reduce((s, r) => s + (+r.p || 0), 0);
+const rmOwn = id => !!get('health', 'rm:b:' + id);
+const rmGoal = () => RM_SHOP.find(i => i.cat === '家具' && !rmOwn(i.id)) || RM_SHOP.filter(i => i.cat === 'おでかけ')[rmB().filter(b => b.cat === 'おでかけ').length % 2];
+function rmBuy(it, auto) {
+  const t = today(), id = 'rm:b:' + it.id + (it.cat === '家具' ? '' : ':' + t);
+  if (get('health', id) || rmBal() < it.p) return false;
+  put('health', { id, t: 'rmb', item: it.id, name: it.name, cat: it.cat, p: it.p, d: t, at: Date.now(), ...(auto ? { auto: 1 } : {}) });
+  return true;
+}
+// 今日の自動の記録を拾い、おまかせなら目標に届いたら買う（IDが日付つきで決まるので、2台で開いても二重にならない）
+function rmTick() {
+  const t = today(), got = [];
+  RM_AUTO.forEach(a => { const id = `rm:x:${t}:${a.id}`; if (!get('health', id) && a.ok()) { put('health', { id, t: 'rmx', d: t, tid: a.id, name: a.name, p: a.pts, at: Date.now(), auto: 1 }); got.push(a); } });
+  let bought = null;
+  if (rmCfg().auto) { for (let i = 0; i < 20; i++) { const g = rmGoal(); if (!g || !rmBuy(g, 1)) break; bought = g; } }
+  return { got, bought };
+}
+function rmScene() {
+  const ph = RM_PH(new Date().getHours()), own = id => rmOwn(id), t = today();
+  const wc = (((S.wx || {}).d || {})[wxLoc(t)] || {}).current, wx = S.wx && S.wx.day === t && wc ? WMO(wc.weather_code)[0] : 'sun';
+  const treat = rmB().filter(b => b.cat === 'ごちそう' && b.d === t).pop(), trips = rmB().filter(b => b.cat === 'おでかけ');
+  const wall = { am: '#f3e7d3', day: '#f6efe0', eve: '#eed3b6', night: own('lamp') ? '#8a6f5a' : '#5d607b', sleep: '#2c3046' }[ph];
+  const floor = { am: '#d9b98f', day: '#dcbd93', eve: '#c99f76', night: own('lamp') ? '#7a5a42' : '#4f4a5c', sleep: '#262838' }[ph];
+  const sky = { am: '#bfe3ff', day: wx === 'sun' ? '#8fd0ff' : '#b7c3cf', eve: '#f4a66a', night: '#1f2a4d', sleep: '#10162e' }[ph];
+  const dark = ph === 'night' || ph === 'sleep';
+  let s = `<svg class="rmsvg" viewBox="0 0 360 220" role="img" aria-label="おへや（${RM_PHN[ph]}）">
+  <rect width="360" height="150" fill="${wall}"/><rect y="150" width="360" height="70" fill="${floor}"/><rect y="148" width="360" height="4" fill="rgba(0,0,0,.08)"/>
+  <rect x="34" y="28" width="92" height="72" rx="6" fill="${sky}" stroke="#fff" stroke-width="5"/><line x1="80" y1="28" x2="80" y2="100" stroke="#fff" stroke-width="3"/>`;
+  if (wx === 'sun' || wx === 'partly') s += ph === 'am' || ph === 'day' ? `<circle cx="${ph === 'am' ? 55 : 105}" cy="48" r="9" fill="#ffd34d"/>` : ph === 'eve' ? '<circle cx="104" cy="82" r="11" fill="#ff8f4d"/>' : '<circle cx="104" cy="46" r="7" fill="#fff4c2"/><circle cx="60" cy="40" r="1.2" fill="#fff"/><circle cx="48" cy="60" r="1" fill="#fff"/>';
+  if (wx === 'cloud' || wx === 'partly' || wx === 'fog') s += '<ellipse cx="62" cy="56" rx="16" ry="7" fill="rgba(255,255,255,.85)"/><ellipse cx="98" cy="70" rx="13" ry="6" fill="rgba(255,255,255,.75)"/>';
+  if (wx === 'rain' || wx === 'thunder') s += Array.from({ length: 10 }, (_, i) => `<line x1="${42 + i * 8}" y1="${36 + (i % 3) * 18}" x2="${39 + i * 8}" y2="${46 + (i % 3) * 18}" stroke="#7fa7d6" stroke-width="2" stroke-linecap="round"/>`).join('');
+  if (wx === 'snow') s += Array.from({ length: 10 }, (_, i) => `<circle cx="${42 + i * 8}" cy="${38 + (i % 3) * 20}" r="2" fill="#fff"/>`).join('');
+  if (own('curtain')) s += '<path d="M24 22h22v84c-8-4-14-10-22-14z" fill="#e58f7e"/><path d="M136 22h-22v84c8-4 14-10 22-14z" fill="#e58f7e"/><rect x="22" y="18" width="116" height="5" rx="2" fill="#a0715a"/>';
+  if (own('clock')) s += `<circle cx="190" cy="42" r="13" fill="#fff" stroke="#6b5b4d" stroke-width="3"/><path d="M190 42V34M190 42l6 3" stroke="#333" stroke-width="2" stroke-linecap="round"/>`;
+  if (own('pic')) s += '<rect x="226" y="30" width="44" height="34" rx="3" fill="#fffaf0" stroke="#8a6a4a" stroke-width="4"/><path d="M230 60l12-14 9 9 6-6 9 11z" fill="#5fae7a"/><circle cx="259" cy="40" r="4" fill="#f5b942"/>';
+  trips.slice(-3).forEach((b, i) => { s += `<rect x="${286 + i * 18}" y="${34 + (i % 2) * 6}" width="22" height="16" rx="2" fill="${b.item === 'sea' ? '#7cc4e8' : '#e8a87c'}" stroke="#fff" stroke-width="2" transform="rotate(${i % 2 ? 6 : -5} ${297 + i * 18} 42)"/>`; });
+  if (own('shelf')) s += '<rect x="292" y="70" width="50" height="90" rx="3" fill="#a87b55"/><rect x="297" y="78" width="40" height="22" fill="#7d5a3c"/><rect x="297" y="106" width="40" height="22" fill="#7d5a3c"/><rect x="297" y="134" width="40" height="20" fill="#7d5a3c"/><rect x="300" y="82" width="6" height="18" fill="#d9534f"/><rect x="307" y="85" width="5" height="15" fill="#5b8def"/><rect x="313" y="80" width="7" height="20" fill="#f0ad4e"/><rect x="301" y="111" width="6" height="17" fill="#5fae7a"/><rect x="308" y="113" width="8" height="15" fill="#c27ba0"/>';
+  else s += '<rect x="300" y="132" width="38" height="26" fill="#c9a36f"/><path d="M300 132l19-8 19 8" fill="#d8b582"/><line x1="300" y1="140" x2="338" y2="140" stroke="#a8844f"/>';
+  if (own('lamp')) s += `<line x1="262" y1="96" x2="262" y2="168" stroke="#555" stroke-width="3"/><ellipse cx="262" cy="170" rx="10" ry="3" fill="#555"/><path d="M248 96h28l-6-20h-16z" fill="${dark ? '#ffe08a' : '#f3e1b5'}"/>${dark ? '<ellipse cx="262" cy="150" rx="46" ry="30" fill="rgba(255,220,130,.18)"/>' : ''}`;
+  else s += `<line x1="180" y1="0" x2="180" y2="18" stroke="#444" stroke-width="2"/><circle cx="180" cy="23" r="6" fill="${dark ? '#ffe7a0' : '#eee'}"/>`;
+  if (own('rug')) s += '<ellipse cx="170" cy="188" rx="80" ry="20" fill="#9cc5b0"/><ellipse cx="170" cy="188" rx="64" ry="14" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>';
+  if (own('plant')) s += '<path d="M20 150h22l-3 24h-16z" fill="#c76b4a"/><path d="M31 150c-12-8-14-22-4-30 2 10 4 16 4 30zM31 150c10-10 18-14 22-26-10 2-18 10-22 26zM31 150c-2-14 2-28 8-34 0 12-2 22-8 34z" fill="#4f9a63"/>';
+  const bx = 60, by = 176;
+  s += own('bed') ? `<rect x="${bx - 30}" y="${by - 26}" width="96" height="40" rx="8" fill="#8b6a4f"/><rect x="${bx - 26}" y="${by - 30}" width="88" height="26" rx="10" fill="#f6f1ea"/><rect x="${bx + 14}" y="${by - 30}" width="48" height="26" rx="10" fill="#8fb3e0"/><rect x="${bx - 24}" y="${by - 36}" width="26" height="12" rx="6" fill="#fff"/>`
+    : `<rect x="${bx - 30}" y="${by - 6}" width="88" height="12" rx="4" fill="#e9e3d8"/><rect x="${bx + 10}" y="${by - 8}" width="48" height="12" rx="4" fill="#b8c4d6"/>`;
+  if (own('table')) s += '<rect x="150" y="168" width="74" height="9" rx="3" fill="#a8774f"/><rect x="156" y="177" width="5" height="14" fill="#8a603e"/><rect x="213" y="177" width="5" height="14" fill="#8a603e"/>';
+  if (treat) s += `<g transform="translate(${own('table') ? 194 : 200} ${own('table') ? 160 : 186})">${treat.item === 'ramen' ? '<path d="M-10 0h20a10 8 0 01-20 0z" fill="#e5533d"/><path d="M-7 -1c3-6 6 2 9-4M0 -1c2-5 5 1 7-3" stroke="#f5e1a0" stroke-width="2" fill="none"/>' : treat.item === 'cake' ? '<path d="M-9 4h18v-9l-18 3z" fill="#fff3d6"/><path d="M-9 -2l18-3v3l-18 3z" fill="#f28fa5"/><circle cx="3" cy="-7" r="2.5" fill="#e5333d"/>' : '<path d="M-8 4h16l-3-10h-10z" fill="#f6d36b"/><path d="M-5 -6h10l-1-3h-8z" fill="#8a4b25"/>'}</g>`;
+  // 住人（まるい生きもの）。時間帯で場所と表情が変わる
+  const pos = { am: [112, 160], day: [own('table') ? 176 : 150, 172], eve: [92, 158], night: [own('table') ? 176 : 150, 172], sleep: [bx - 10, by - (own('bed') ? 26 : 10)] }[ph];
+  const [x, y] = pos;
+  if (ph === 'sleep') s += `<g><ellipse cx="${x}" cy="${y}" rx="16" ry="12" fill="#ffd9a8"/><path d="M${x - 8} ${y - 1}q3 2 6 0M${x + 2} ${y - 1}q3 2 6 0" stroke="#5a4636" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="${x + 18}" y="${y - 14}" class="rmz">z</text><text x="${x + 26}" y="${y - 24}" class="rmz">Z</text></g>`;
+  else s += `<g class="rmme"><ellipse cx="${x}" cy="${y + 16}" rx="16" ry="3.5" fill="rgba(0,0,0,.12)"/><circle cx="${x}" cy="${y}" r="17" fill="#ffd9a8"/><circle cx="${x - 13}" cy="${y - 13}" r="5" fill="#ffd9a8"/><circle cx="${x + 13}" cy="${y - 13}" r="5" fill="#ffd9a8"/>
+    <circle cx="${x - 6}" cy="${y - 2}" r="2.2" fill="#3d2f25"/><circle cx="${x + 6}" cy="${y - 2}" r="2.2" fill="#3d2f25"/><ellipse cx="${x - 10}" cy="${y + 4}" rx="3" ry="2" fill="#f7a8a0" opacity=".7"/><ellipse cx="${x + 10}" cy="${y + 4}" rx="3" ry="2" fill="#f7a8a0" opacity=".7"/><path d="M${x - 3} ${y + 4}q3 3 6 0" stroke="#3d2f25" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>`;
+  if (dark && !own('lamp')) s += `<rect width="360" height="220" fill="rgba(10,14,40,${ph === 'sleep' ? .35 : .2})"/>`;
+  s += '</svg>';
+  const nm = rmCfg().name, rain = wx === 'rain' || wx === 'thunder', snow = wx === 'snow';
+  const doing = ph === 'sleep' ? `${own('bed') ? 'ふかふかのベッドで' : 'うすい布団で'}すやすや寝ている`
+    : treat && (ph === 'night' || ph === 'day') ? `${treat.name}を食べてごきげん`
+    : ph === 'am' ? (rain ? '雨の音を聞きながら、のびをしている' : '窓をあけて、のびをしている')
+    : ph === 'day' ? (rain ? '雨なので、部屋でごろごろしている' : snow ? '雪をながめている' : own('table') ? 'テーブルでおひるごはん' : 'ひなたでのんびりしている')
+    : ph === 'eve' ? (rain ? '雨がやむのを待っている' : '夕日をながめている')
+    : own('shelf') ? '本棚の本を読んでいる' : own('lamp') ? 'ランプの下でゆっくりしている' : '暗い部屋でぼんやりしている';
+  return { svg: s, ph, doing: `${esc(nm)}は${doing}` };
+}
+VIEWS.room = () => {
+  loadWx(); loadGym(); rmLoadDiary();
+  const { got, bought } = rmTick();
+  if (got.length || bought) S.then = () => toast(bought ? `${rmCfg().name}が「${bought.name}」を買いました` : `${got.map(a => a.name).join('・')} で +${got.reduce((s, a) => s + a.pts, 0)}pt`);
+  const c = rmCfg(), t = today(), bal = rmBal(), sc = rmScene(), g = rmGoal();
+  const doneX = id => get('health', `rm:x:${t}:${id}`);
+  const todayPts = rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0);
+  const row = (id, name, pts, auto) => { const d = doneX(id); return `<button class="rmt ${d ? 'on' : ''}" ${auto ? 'disabled' : `data-act="rmDo" data-id="${esc(id)}"`}><span class="rmck">${d ? IC.check : ''}</span><span class="rmtn">${esc(name)}${auto ? '<small>記録から自動</small>' : ''}</span><b class="num">+${pts}</b></button>`; };
+  const hist = [...rmX().map(r => ({ ...r, s: 1 })), ...rmB().map(r => ({ ...r, s: -1 }))].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
+  const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const own = i.cat === '家具' && rmOwn(i.id), td = i.cat !== '家具' && get('health', `rm:b:${i.id}:${t}`);
+    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own ? '<span class="rmtag">おへやにある</span>' : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
+  return `<section>${hd('おへや', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
+  <div class="card rmcard"><div class="rmscene">${sc.svg}</div>
+    <div class="pad"><div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
+    <div class="rmbal"><div><span class="muted">${esc(c.name)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
+    ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>
+  <div class="card"><div class="pad"><h3 class="rmh">今日のタスク</h3><p class="muted rmnote">できたらタップ。ポイントは${esc(c.name)}のものになります。</p>
+    <div class="rmtl">${c.tasks.map(x => row(x.id, x.name, x.pts)).join('')}</div>
+    <h3 class="rmh" style="margin-top:14px">記録から自動で付くもの</h3><div class="rmtl">${RM_AUTO.map(a => row(a.id, a.name, a.pts, 1)).join('')}</div>
+    ${pass ? '' : '<p class="muted rmnote">ふりかえりと筋トレは、ログインすると拾えます。</p>'}</div></div>
+  <div class="card"><div class="pad"><h3 class="rmh">${esc(c.name)}のお買い物</h3>
+    <label class="ck2"><input type="checkbox" data-act="rmAutoT" ${c.auto ? 'checked' : ''}> おまかせ（${esc(c.name)}が自分で家具→おでかけの順に買う）</label>
+    <div class="rmsh">家具</div>${shop('家具')}<div class="rmsh">ごちそう（その日だけ部屋に出ます）</div>${shop('ごちそう')}<div class="rmsh">おでかけ（はがきが壁に飾られます）</div>${shop('おでかけ')}</div></div>
+  ${hist.length ? `<div class="card"><div class="pad"><h3 class="rmh">ポイントの記録</h3>${hist.map(r => `<div class="rmhr"><span>${md(r.d)} ${esc(r.name)}${r.s < 0 && r.auto ? '<small class="muted">（おまかせ）</small>' : ''}</span><b class="num ${r.s < 0 ? 'neg' : ''}">${r.s > 0 ? '+' : '−'}${r.p}</b></div>`).join('')}</div></div>` : ''}
+  </section>`;
+};
+function rmEditSheet() {
+  const c = rmCfg();
+  openSheet(`<h2>おへやの設定<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="card" style="margin:0 0 12px"><div class="pad"><label class="f"><span>住人の名前</span><input id="rmName" value="${esc(c.name)}" maxlength="12"></label></div></div>
+  <div class="card" style="margin:0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">自分のタスク</div>
+    <div id="rmRows">${c.tasks.map(x => `<div class="rmer" data-id="${esc(x.id)}"><input class="rmen" value="${esc(x.name)}" maxlength="30" aria-label="タスク名"><input class="rmep" type="number" min="1" max="500" inputmode="numeric" value="${x.pts}" aria-label="ポイント"><span class="muted">pt</span><button class="icb" data-act="rmRowDel" aria-label="削除">${IC.trash}</button></div>`).join('')}</div>
+    <button class="btn" data-act="rmRowAdd" style="margin-top:6px">${IC.plus}タスクを追加</button>
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="rmSave">${IC.check}保存</button></div>
+    <p class="muted" style="margin-top:8px;font-size:12px">タスクは1日1回ずつ。記録から自動で付くもの（筋トレ・睡眠・体重・歩数・英単語・ふりかえり）は固定です。</p></div></div>`);
+}
+Object.assign(ACT, {
+  rmDo: el => {
+    const id = el.dataset.id, t = today(), k = `rm:x:${t}:${id}`, x = rmCfg().tasks.find(a => a.id === id);
+    if (!x) return;
+    const ex = get('health', k);
+    if (ex) { if (rmBal() - ex.p < 0) return toast('もう使ったポイントなので取り消せません'); del('health', k); render(); return; }
+    put('health', { id: k, t: 'rmx', d: t, tid: id, name: x.name, p: x.pts, at: Date.now() }); render();
+  },
+  rmBuy: el => { const it = RM_SHOP.find(i => i.id === el.dataset.id); if (it && rmBuy(it)) { toast(`「${it.name}」を買いました`); render(); } else toast('ポイントが足りません'); },
+  rmAutoT: el => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', auto: el.checked }); render(); },
+  rmEdit: () => rmEditSheet(),
+  rmRowDel: el => el.closest('.rmer').remove(),
+  rmRowAdd: () => { $('#rmRows').insertAdjacentHTML('beforeend', `<div class="rmer" data-id="${uid('t')}"><input class="rmen" value="" maxlength="30" placeholder="例 ストレッチ" aria-label="タスク名"><input class="rmep" type="number" min="1" max="500" inputmode="numeric" value="10" aria-label="ポイント"><span class="muted">pt</span><button class="icb" data-act="rmRowDel" aria-label="削除">${IC.trash}</button></div>`); },
+  rmSave: () => {
+    const tasks = $$('#rmRows .rmer').map(r => ({ id: r.dataset.id, name: r.querySelector('.rmen').value.trim().slice(0, 30), pts: Math.max(1, Math.min(500, Math.round(+r.querySelector('.rmep').value) || 10)) })).filter(x => x.name).slice(0, 20);
+    put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', name: ($('#rmName').value.trim() || 'ころ').slice(0, 12), tasks });
+    closeSheet(); render(); toast('保存しました');
+  },
+});
+
 let inT;
 document.addEventListener('input', e => {
   const k = e.target.dataset.on;

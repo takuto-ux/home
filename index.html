@@ -580,6 +580,46 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .anvl .an{flex:none;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--acc);white-space:nowrap}
 .anvl.near .ai{background:var(--g);color:var(--lime)}.anvl.near .an{background:var(--g);color:var(--lime)}
 .anvbox .dlh .lnk{font-size:12px}
+/* おへや */
+.rmcard{overflow:hidden}
+.rmscene{background:#1d2133;line-height:0}
+.rmsvg{width:100%;height:auto;display:block;stroke:none}
+.rmsvg .rmz{font:700 13px system-ui,sans-serif;fill:#cfd6ff}
+.rmme{animation:rmbob 3.2s ease-in-out infinite}
+@keyframes rmbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.rmme{animation:none}}
+.rmst{font-size:14.5px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rmph{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,170,120,.25)}
+.rmbal{display:flex;gap:18px;margin-top:12px}
+.rmbal>div{display:flex;flex-direction:column;gap:2px}
+.rmbal span{font-size:12px}
+.rmbal b{font-size:26px;line-height:1.1}
+.rmbal small{font-size:13px;margin-left:2px}
+.rmgoal{margin-top:10px;font-size:13px}
+.rmbar{height:7px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}
+.rmbar i{display:block;height:100%;background:#f29b6b;border-radius:9px}
+.rmh{font-size:15px;margin:0 0 4px}
+.rmnote{font-size:12px;margin:0 0 8px}
+.rmtl{display:flex;flex-direction:column;gap:6px}
+.rmt{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rmt:disabled{cursor:default;opacity:1}
+.rmt.on{background:rgba(242,155,107,.14);border-color:rgba(242,155,107,.5)}
+.rmck{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--sub);display:grid;place-items:center;flex:none}
+.rmt.on .rmck{background:#f29b6b;border-color:#f29b6b;color:#fff}
+.rmck svg{width:15px;height:15px}
+.rmtn{flex:1;display:flex;flex-direction:column;font-size:14px}
+.rmtn small{font-size:11px;color:var(--sub)}
+.rmsh{font-size:12px;font-weight:700;color:var(--sub);margin:14px 0 6px}
+.rmi{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.rmi>div{display:flex;flex-direction:column;font-size:14px}
+.rmi.own{opacity:.75}
+.rmtag{font-size:11.5px;color:var(--sub)}
+.rmhr{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rmhr .neg{color:#d9534f}
+.rmer{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.rmer input{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:15px;outline:none;color:inherit}
+.rmer .rmen{flex:1;min-width:0}
+.rmer .rmep{width:70px}
 /* 家計簿の入力 */
 #expForm label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 #expForm input,#expForm select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
@@ -602,10 +642,10 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216j"></script>
-<script src="words.js?v=20261216j"></script>
-<script src="toeic.js?v=20261216j"></script>
-<script src="code.js?v=20261216j"></script>
-<script src="app.js?v=20261216j"></script>
+<script src="data.js?v=20261216k"></script>
+<script src="words.js?v=20261216k"></script>
+<script src="toeic.js?v=20261216k"></script>
+<script src="code.js?v=20261216k"></script>
+<script src="app.js?v=20261216k"></script>
 </body>
 </html>
