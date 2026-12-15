@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -278,7 +278,7 @@ function logout() { pass = ''; localStorage.removeItem('hm_pass'); setSync('idle
 /* ===== 画面の切り替え ===== */
 const S = {
   wx: null, news: {}, newsCat: 'top', newsErr: '',
-  shopF: 'all', shopCat: '', shopQ: '',
+  shopF: 'all', shopCat: '', shopQ: '', shopFor: (() => { try { return localStorage.getItem('hm_shopfor') === 'w' ? 'w' : 'm'; } catch (x) { return 'm'; } })(),
   foodCat: '', foodQ: '', foodFav: false,
   tv: { list: 'all', view: 'card', q: '', cat: '', genre: '', tag: '', pref: '', near: null },
   wtab: 'today', fc: null, wset: '',
@@ -416,14 +416,14 @@ function tile(o) {
 VIEWS.home = () => {
   loadWx(); loadNews('top'); loadDl(); loadTi(); loadDia(); syncBuyExp(); loadBk();
   const wt = wordStats(), tv = recs('travel');
-  const top = shopItems()[0];
+  const top = shopItems().filter(i => i.for === S.shopFor)[0];
   const rcp = todayRecipe();
   const h = get('health', today()) || {};
   const news = (S.news.top || {}).items || [];
   const lab = shopItems().filter(isLab).length;
   const L = [
     tile({ r: 'sched', href: SCHEDULE_URL, i: IC.cal, e: 'SCHEDULE', n: '予定・メモ・タスク', b: 'スケジュールアプリを開いて、予定やタスクを確認', f: '別のアプリで開く', tc: 'rgba(43,108,212,.25)' }),
-    tile({ r: 'shop', i: IC.bag, e: 'SHOPPING', n: '買い物', b: top ? `1位 ${esc(top.name)}` : 'おすすめランキング', f: `${shopItems().length}品 · ラボ ${lab}`, tc: 'rgba(255,190,60,.3)' }),
+    tile({ r: 'shop', i: IC.bag, e: 'SHOPPING', n: '買い物', b: top ? `1位 ${esc(top.name)}` : 'おすすめランキング', f: `${SHOP_FOR[S.shopFor].l} ${shopItems().filter(i => i.for === S.shopFor).length}品${S.shopFor === 'm' ? ` · ラボ ${lab}` : ''}`, tc: 'rgba(255,190,60,.3)' }),
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
     (() => { const t = monthTotal(ym(today())); return tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `${pd(today()).getMonth() + 1}月の支出 <b class="num">${yen(t.sum)}</b>`, f: `${t.n}件 · 買った物は自動で記録`, tc: 'rgba(0,112,79,.25)' }); })(),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
@@ -640,7 +640,7 @@ function renameCat(a, b) {
   exps().filter(e => e.cat === a).forEach(e => put('shop', { ...e, cat: b }));
 }
 const yen = n => n == null || isNaN(n) ? '—' : '¥' + Math.round(n).toLocaleString();
-const parseYen = v => { const s = String(v ?? '').replace(/[，,\s]/g, ''); let m = s.match(/([\d.]+)万/); if (m) return Math.round(parseFloat(m[1]) * 10000); m = s.match(/\d+/); return m ? +m[0] : null; };
+const parseYen = v => { const s = String(v ?? '').replace(/[，,\s]/g, ''); let m = s.match(/([\d.]+)万/); if (m) return Math.round(parseFloat(m[1]) * 10000); m = s.match(/([\d.]+)千/); if (m) return Math.round(parseFloat(m[1]) * 1000); m = s.match(/\d+/); return m ? +m[0] : null; };
 const exps = () => recs('shop').filter(r => r.t === 'exp');
 const ym = d => d.slice(0, 7);
 /* 「買った」にした物を支出に入れる（もう入っている／消した物は入れ直さない）。「戻す」で消す */
@@ -780,16 +780,19 @@ function savePrice(id, p, d) {
   return true;
 }
 function shopItems() {
-  const base = GIFTS.map(g => ({ ...g, kind: 'base', src: '定番' }));
-  const mine = recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, kind: 'mine' }));
+  const base = [...GIFTS.map(g => ({ ...g, for: 'm', kind: 'base', src: '定番' })), ...(typeof GIFTS_W !== 'undefined' ? GIFTS_W : []).map(g => ({ ...g, for: 'w', kind: 'base', src: '定番' }))];
+  const mine = recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, for: r.for === 'w' ? 'w' : 'm', kind: 'mine' }));
   return [...base, ...mine].map(it => {
     const m = get('shop', 'm:' + it.id) || {};
     const score = (it.kind === 'base' ? it.pts : 82 + (isLab(it) ? 8 : 0)) + (m.rate || 0) * 5 - (m.bought ? 50 : 0);
     return { ...it, rate: m.rate || 0, bought: !!m.bought, score };
   }).sort((a, b) => b.score - a.score || (b.at || 0) - (a.at || 0));
 }
+const SHOP_FOR = { m: { l: '25歳男性', en: 'FOR 25 Y/O MEN', h: '25歳男性へのおすすめ・プレゼント' }, w: { l: '24歳女性', en: 'FOR 24 Y/O WOMEN', h: '24歳女性へのプレゼント' } };
 VIEWS.shop = () => {
-  const all = shopItems();
+  if (S.shopFor === 'w' && S.shopF === 'lab') S.shopF = 'all';
+  const SF = SHOP_FOR[S.shopFor] || SHOP_FOR.m;
+  const all = shopItems().filter(i => i.for === S.shopFor);
   const cats = [...new Set(all.map(i => i.cat).filter(Boolean))];
   const q = norm(S.shopQ);
   const list = all.filter(i => (S.shopF === 'all' || (S.shopF === 'drop' && priceDrop(i)) || (S.shopF === 'base' && i.kind === 'base') || (S.shopF === 'lab' && isLab(i)) || (S.shopF === 'mine' && i.kind === 'mine'))
@@ -808,9 +811,10 @@ VIEWS.shop = () => {
       ${i.kind === 'mine' ? `<button class="btn sm" data-act="editItem" data-id="${esc(i.id)}" aria-label="編集">${IC.edit}</button>` : ''}
     </div></div></div>`;
   return hd('買い物', `<button class="icb" data-act="editItem" aria-label="追加">${IC.plus}</button>`) + `<div class="page">
-  <div class="hero2"><div class="l">RANKING · FOR 25 Y/O MEN</div><h2>25歳男性へのおすすめ・プレゼント</h2>
-    <div class="row"><span class="tag">定番 ${GIFTS.length}品</span><span class="tag">大人男子ラボ ${all.filter(isLab).length}品</span><a class="btn sm lime" href="#muse">${IC.inbox}muse 受け取り</a>${(() => { const n = all.filter(priceDrop).length; return n ? `<button class="btn sm" data-act="shopF" data-v="drop">値下がり ${n}品</button>` : ''; })()}</div></div>
-  <div class="seg">${[['all', 'すべて'], ['base', '定番'], ['lab', '大人男子ラボ'], ['mine', '追加した物']].map(([k, l]) => `<button data-act="shopF" data-v="${k}" class="${S.shopF === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="seg">${Object.entries(SHOP_FOR).map(([k, o]) => `<button data-act="shopFor" data-v="${k}" class="${S.shopFor === k ? 'on' : ''}">${o.l}</button>`).join('')}</div>
+  <div class="hero2"><div class="l">RANKING · ${SF.en}</div><h2>${SF.h}</h2>
+    <div class="row"><span class="tag">定番 ${all.filter(i => i.kind === 'base').length}品</span>${S.shopFor === 'm' ? `<span class="tag">大人男子ラボ ${all.filter(isLab).length}品</span>` : ''}<a class="btn sm lime" href="#muse">${IC.inbox}muse 受け取り</a>${(() => { const n = all.filter(priceDrop).length; return n ? `<button class="btn sm" data-act="shopF" data-v="drop">値下がり ${n}品</button>` : ''; })()}</div></div>
+  <div class="seg">${[['all', 'すべて'], ['base', '定番'], ...(S.shopFor === 'm' ? [['lab', '大人男子ラボ']] : []), ['mine', '追加した物']].map(([k, l]) => `<button data-act="shopF" data-v="${k}" class="${S.shopF === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="search">${IC.search}<input data-on="shopQ" value="${esc(S.shopQ)}" placeholder="商品名・ブランドで探す" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!S.shopCat ? 'on' : ''}" data-act="shopCat" data-v="">全カテゴリ</button>${cats.map(c => `<button class="chip ${S.shopCat === c ? 'on' : ''}" data-act="shopCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
   <div class="sec"><h3>ランキング（${list.length}）</h3><span class="muted">★をつけると順位が上がります</span></div>
@@ -824,9 +828,10 @@ function itemSheet(id) {
   openSheet(`<h2>${it ? '編集' : 'おすすめを追加'}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
   <form id="itemForm" data-id="${esc(id || '')}">
   <label class="f"><span>商品名（必須）</span><input name="name" value="${v('name')}" required></label>
+  <label class="f"><span>だれ向け</span><select name="for">${Object.entries(SHOP_FOR).map(([k, o]) => `<option value="${k}" ${(it ? (it.for === 'w' ? 'w' : 'm') : S.shopFor) === k ? 'selected' : ''}>${o.l}</option>`).join('')}</select></label>
   <div class="f2"><label class="f"><span>ブランド</span><input name="brand" value="${v('brand')}"></label><label class="f"><span>価格</span><input name="price" value="${v('price')}" placeholder="例 1.2万円"></label></div>
-  <div class="f2"><label class="f"><span>カテゴリ</span><input name="cat" value="${v('cat')}" list="catList"></label><label class="f"><span>出典</span><input name="src" value="${it ? v('src') : esc(LAB)}" list="srcList"></label></div>
-  <datalist id="catList">${[...new Set(GIFTS.map(g => g.cat))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="f2"><label class="f"><span>カテゴリ</span><input name="cat" value="${v('cat')}" list="catList"></label><label class="f"><span>出典</span><input name="src" value="${it ? v('src') : S.shopFor === 'w' ? '自分で見つけた' : esc(LAB)}" list="srcList"></label></div>
+  <datalist id="catList">${[...new Set([...GIFTS, ...(typeof GIFTS_W !== 'undefined' ? GIFTS_W : [])].map(g => g.cat))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   <datalist id="srcList"><option value="${esc(LAB)}"><option value="自分で見つけた"><option value="友だちのおすすめ"></datalist>
   <label class="f"><span>投稿のURL（Instagramなど）</span><input name="post" value="${v('post')}" inputmode="url"></label>
   <label class="f"><span>Amazonの商品URL（任意）</span><input name="amz" value="${v('amz')}" inputmode="url"></label>
@@ -841,7 +846,7 @@ function saveItem(o, id) {
   return !!ex;
 }
 function findSame(o) { const k = norm(o.name) + '|' + norm(o.brand); return recs('shop').find(r => r.t === 'item' && norm(r.name) + '|' + norm(r.brand) === k) || null; }
-const clean = o => { const r = {}; ['name', 'brand', 'price', 'cat', 'src', 'post', 'amz', 'memo'].forEach(k => { r[k] = String(o[k] ?? '').trim().slice(0, 500); }); return r; };
+const clean = o => { const r = {}; ['name', 'brand', 'price', 'cat', 'src', 'post', 'amz', 'memo'].forEach(k => { r[k] = String(o[k] ?? '').trim().slice(0, 500); }); if (o.for === 'w') r.for = 'w'; else if (o.for === 'm') r.for = 'm'; return r; };
 
 /* ===== muse 受け取り（機械が操作しやすい、ラベルのはっきりした画面） =====
    種類: shop（買い物ランキングへ）/ travel（旅行の「行きたい」へ）/ food（飲食店として旅行の「行きたい」へ） */
@@ -2491,7 +2496,8 @@ Object.assign(ACT, {
   annivDel: el => { if (!confirm('この記念日を消しますか？')) return; del('health', el.dataset.id); annivSheet(''); if (route() === 'home') softRender(); },
   gymPart: el => { put('health', { id: 'cfg:gym', d: today(), part: el.dataset.v, items: {} }); const b = $('#gymBox'); if (b) b.innerHTML = gymInner(); },
   bkNow: () => loadBk(true, true),
-  srShop: el => { S.shopQ = el.dataset.id; S.shopF = 'all'; S.shopCat = ''; go('shop'); },
+  srShop: el => { S.shopQ = el.dataset.id; S.shopF = 'all'; S.shopCat = ''; const it = shopItems().find(i => i.name === el.dataset.id); if (it) S.shopFor = it.for; go('shop'); },
+  shopFor: el => { S.shopFor = el.dataset.v === 'w' ? 'w' : 'm'; S.shopCat = ''; try { localStorage.setItem('hm_shopfor', S.shopFor); } catch (x) { } render(); },
   srPlace: el => { const p = get('travel', el.dataset.id); if (!p) return; S.tv = { ...S.tv, list: 'all', view: 'card', q: p.name, cat: '', genre: '', tag: '', pref: '' }; go('travel'); },
   srMeal: el => { const k = el.dataset.id; S.then = () => openSheet(`<h2>${esc(MEAL_RECIPES[k].name)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${mealRecipeHtml(k, museRecipes().filter(r => museKey(r) === k))}</div>`); go('food'); },
   srMuse: el => { const r = get('food', el.dataset.id); if (!r) return; S.then = () => openSheet(`<h2>レシピ<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="msheet">${museRecipeHtml(r)}</div>`); go('food'); },
