@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216z';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -3160,12 +3160,13 @@ const rmIK = (who, st, card) => card ? (who === 'd' ? [.8, .8, .9, 1] : [.8, .9,
 function rmRes(who, st, pose, x, y, k, cls, o = {}) {
   const p = pose === 'egg' ? 'sit' : pose;
   // その姿勢の画像がなければ、同じ段階のおすわり画像で代用（寝ている絵だけは描いた絵のまま）
-  let nm = rmImgName(who, st, p), u = rmImg(nm);
+  let nm = rmImgName(who, st, p), u = rmImg(nm), crk = '';
+  if (!u && who === 'd' && !st.i) { u = rmImg('dragon_egg'); if (u) { nm = 'dragon_egg'; if ((st.pr || 0) > .45) crk = '<path d="M-1 -108l5 11 -7 9 8 8 -5 10" stroke="#5a2a12" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M18 -80l-7 5 8 5 -5 7" stroke="#5a2a12" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'; } }
   if (!u && p !== 'sit' && p !== 'sleep' && (who === 't' || st.i)) { nm = rmImgName(who, st, 'sit'); u = rmImg(nm); }
   // 季節の服：その季節の画像（例 dragon_baby_sit_winter）があれば使い、なければ描いた帽子などを頭にのせる
   let wear = '';
-  if (u && /_sit$/.test(nm) && (who === 't' || st.i) && !o.noWear && rmCfg().wear !== false) { const sea = rmWearSea(), u2 = rmImg(`${nm}_${sea}`); if (u2) { nm = `${nm}_${sea}`; u = u2; } else wear = rmWear(nm, who, sea); }
-  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/>${who === 'd' && !st.i ? `<g>${rmEggWob(st.pr || 0)}${rmAnimImg(nm, u, who)}</g>` : rmAnimImg(nm, u, who)}${wear}`, x, y, o.ik || rmIK(who, st, o.card), cls);
+  if (u && /_sit$/.test(nm) && (who === 't' || st.i) && !o.noWear && rmCfg().wear !== false) { const sea = rmWearSea(), gn = `${who === 'd' ? 'dragon' : 'tiger'}_sit_${sea}`, g2 = sea === 'santa' ? null : rmImg(gn), u2 = g2 || rmImg(`${nm}_${sea}`); if (u2) { nm = g2 ? gn : `${nm}_${sea}`; u = u2; } else wear = rmWear(nm, who, sea); }
+  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/>${who === 'd' && !st.i ? `<g>${rmEggWob(st.pr || 0)}${rmAnimImg(nm, u, who)}${crk}</g>` : rmAnimImg(nm, u, who)}${wear}`, x, y, o.ik || rmIK(who, st, o.card), cls);
   return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
 }
 
@@ -3241,8 +3242,14 @@ function rmImgRoom(o) {
   s += '</g></g>';
   // 窓の外の家並み（絵の写真部分）。時間帯で色を変える
   const ot = ph === 'am' ? (gray ? '#c9ccd0' : '#fff3e2') : ph === 'day' ? (gray ? '#bfc4ca' : '') : ph === 'eve' ? (gray ? '#9b8a86' : '#d79a7c') : ph === 'night' ? '#273055' : '#1b2142';
+  // 窓の景色：昼は季節の景色（空は透明で、上で描いた空が見える）。朝・夕方はTakuさんの朝焼け・夕焼けの空を後ろに敷いて季節の景色を重ねる。
+  // 夜と寝る時間は夜景の絵をそのまま使う（くもり・雨・雪の日は空の絵を使わず、描いた空のまま）
   const wsea = rmWinSea(), osrc = rmImg('bg/outside_' + wsea) || `img/room/bg/outside.webp?v=${APP_VER}`, oimg = osrc.indexOf('outside_') > 0;
-  s += `<g clip-path="url(#rgG${q})" style="isolation:isolate"><image href="${osrc}" x="101.45" y="42.19" width="81.56" height="73.93" preserveAspectRatio="none"/>${oimg ? '' : rmWinSvg(wsea, ph, dark, gray, wx)}${wx === 'snow' ? rmSnowman(168, 116.5) : ''}${ot ? `<rect x="101" y="42" width="82" height="74" fill="${ot}" style="mix-blend-mode:multiply"/>` : ''}${rmSeasonSvg(sea, 'sky', dark, q)}${dark ? [[112, 104], [118, 106], [150, 109], [158, 107], [170, 104]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="1.4" fill="#ffd77a" opacity=".85"/>`).join('') : ''}</g>`;
+  const nsrc = dark && !gray ? rmImg('bg/sky_night') : null, ssrc = !gray && (ph === 'am' || ph === 'eve') ? rmImg('bg/sky_' + ph) : null;
+  const wim = h => `<image href="${h}" x="101.45" y="42.19" width="81.56" height="73.93" preserveAspectRatio="none"/>`;
+  s += nsrc
+    ? `<g clip-path="url(#rgG${q})">${wim(nsrc)}${ph === 'sleep' ? '<rect x="101" y="42" width="82" height="74" fill="#0a0f26" opacity=".28"/>' : ''}${rmSeasonSvg(sea, 'sky', dark, q)}</g>`
+    : `<g clip-path="url(#rgG${q})" style="isolation:isolate">${ssrc ? wim(ssrc) : ''}${wim(osrc)}${oimg ? '' : rmWinSvg(wsea, ph, dark, gray, wx)}${wx === 'snow' ? rmSnowman(168, 116.5) : ''}${ot ? `<rect x="101" y="42" width="82" height="74" fill="${ssrc ? (ph === 'am' ? '#fff8ee' : '#f0b496') : ot}" style="mix-blend-mode:multiply"/>` : ''}${rmSeasonSvg(sea, 'sky', dark, q)}${dark ? [[112, 104], [118, 106], [150, 109], [158, 107], [170, 104]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="1.4" fill="#ffd77a" opacity=".85"/>`).join('') : ''}</g>`;
   s += `<image href="img/room/bg/room.webp?v=${APP_VER}" x="0" y="0" width="360" height="230" preserveAspectRatio="none"/>` + rmDecoSvg(q);
   // 時間帯と天気で部屋の色を変える（窓の外は除く）
   // 照明：朝は窓からの光で明るく、夕方は夕日の色、夜は暖かい色の明かり、寝る時間は明かりを消す
@@ -3427,13 +3434,25 @@ function rmCry(w) {
 const RM_BGM = [['off', 'なし'], ['box', 'オルゴール'], ['rain', '雨の音'], ['night', '夜のピアノ']];
 let BG = null, bgArm = false;
 const bgNote = n => 440 * Math.pow(2, (n - 69) / 12);
+// クリスマス時期（12/1〜12/25）は「オルゴール」がクリスマスソングになる。曲はどれも作曲が古く著作権の切れたもの（旋律だけを使い、音はアプリで作る）
+const rmXmas = (d = today()) => { const md = d.slice(5); return md >= '12-01' && md <= '12-25'; };
+const rmBgmKind = k => k === 'box' && rmXmas() ? 'xmas' : k;
+const RM_XSONG = [
+  ['ジングルベル', 4, .3, 'E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4'],
+  ['きよしこの夜', 3, .46, 'G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1.5,G4 .5,E4 1,G4 1.5,F4 .5,D4 1,C4 6'],
+  ['ひいらぎかざろう', 4, .32, 'G4 1.5,F4 .5,E4 1,D4 1,C4 1,D4 1,E4 1,C4 1,D4 .5,E4 .5,F4 .5,D4 .5,E4 1.5,D4 .5,C4 1,B3 1,C4 2,G4 1.5,F4 .5,E4 1,D4 1,C4 1,D4 1,E4 1,C4 1,D4 .5,E4 .5,F4 .5,D4 .5,E4 1.5,D4 .5,C4 1,B3 1,C4 2,D4 1.5,E4 .5,F4 1,D4 1,E4 1.5,F4 .5,G4 1,D4 1,E4 .5,F#4 .5,G4 1,A4 .5,B4 .5,C5 1,B4 1,A4 1,G4 2,G4 1.5,F4 .5,E4 1,D4 1,C4 1,D4 1,E4 1,C4 1,A4 .5,A4 .5,A4 .5,A4 .5,G4 1.5,F4 .5,E4 1,D4 1,C4 2'],
+  ['もろびとこぞりて', 2, .4, 'C5 1,B4 .75,A4 .25,G4 1.5,F4 .5,E4 1,D4 1,C4 1.5,G4 .5,A4 1.5,A4 .5,B4 1.5,B4 .5,C5 3,C5 .5,C5 .5,B4 .5,A4 .5,G4 .5,G4 .75,F4 .25,E4 .5,C5 .5,C5 .5,B4 .5,A4 .5,G4 .5,G4 .75,F4 .25,E4 .5,E4 .5,E4 .5,E4 .5,E4 .5,E4 .25,F4 .25,G4 1.5,F4 .25,E4 .25,D4 .5,D4 .5,D4 .5,D4 .25,E4 .25,F4 1.5,E4 .25,D4 .25,C4 .5,C5 1,A4 .5,G4 .75,F4 .25,E4 .5,F4 .5,E4 1,D4 1,C4 2.5'],
+  ['We Wish You a Merry Christmas', 3, .34, 'R 2,G4 1,C5 1,C5 .5,D5 .5,C5 .5,B4 .5,A4 1,A4 1,A4 1,D5 1,D5 .5,E5 .5,D5 .5,C5 .5,B4 1,G4 1,G4 1,E5 1,E5 .5,F5 .5,E5 .5,D5 .5,C5 1,A4 1,G4 .5,G4 .5,A4 1,D5 1,B4 1,C5 3']
+].map(([n, bpb, sec, str]) => ({ n, bpb, sec, mel: str.split(',').map(x => { const [p, b] = x.trim().split(' '), m = /^([A-G])(#?)(\d)$/.exec(p); return [m ? 12 * (+m[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) : 0, +b]; }) }));
+// 小節の頭の音から伴奏の和音（C・F・G）を決める
+const rmXChord = n => { const c = ((n % 12) + 12) % 12; return [0, 4, 7].includes(c) ? 48 : [5, 9].includes(c) ? 53 : 55; };
 function rmBgmStop() {
   if (!BG) return; const b = BG; BG = null; clearInterval(b.timer);
   try { b.out.gain.cancelScheduledValues(rmAC.currentTime); b.out.gain.setTargetAtTime(0, rmAC.currentTime, .25); } catch (e) { }
   setTimeout(() => { try { b.src.forEach(n => n.stop()); b.out.disconnect(); } catch (e) { } }, 1500);
 }
 function rmBgmStart(kind) {
-  kind = kind || rmCfg().bgm;
+  kind = rmBgmKind(kind || rmCfg().bgm);
   if (!kind || kind === 'off' || route() !== 'room') return rmBgmStop();
   if (BG && BG.kind === kind) { if (rmAC && rmAC.state === 'suspended') rmAC.resume(); return; }
   rmBgmStop();
@@ -3446,7 +3465,18 @@ function rmBgmStart(kind) {
     const bell = (n, t, v = .5, dur = 1.8, type = 'sine') => { [[1, v], [2, v * .22], [3.98, v * .06]].forEach(([m, g0]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = bgNote(n) * m; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur / m); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur / m + .05); }); };
     const keys = (n, t, v, dur, f) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = bgNote(n); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(f); o.start(t); o.stop(t + dur + .05); };
     let step;
-    if (kind === 'box') {
+    if (kind === 'xmas') {
+      // クリスマスソング：5曲を順番に。旋律はオルゴールの音、小節の頭に低い伴奏
+      let si = 0, ni = 0, pos = 0;
+      step = (i, t) => {
+        const sg = RM_XSONG[si % RM_XSONG.length];
+        if (ni >= sg.mel.length) { si++; ni = 0; pos = 0; return sg.sec * 3; }
+        const [n, bt] = sg.mel[ni++];
+        if (Math.abs(pos % sg.bpb) < .01) { const fn = n || (sg.mel[ni] || [60])[0], r = rmXChord(fn); keys(r - 12, t, .12, sg.sec * sg.bpb * .95, out); bell(r + 12, t, .07, 1.2); bell(r + (r === 48 ? 16 : r === 53 ? 21 : 23), t + .04, .06, 1.2); }
+        if (n) bell(n + 12, t, .3, Math.max(1, bt * sg.sec * 2.2));
+        pos += bt; return bt * sg.sec;
+      };
+    } else if (kind === 'box') {
       // オルゴール：C - Am - F - G の分散和音に、自作の短いメロディを重ねる（1拍 0.3秒）
       const CH = [[72, 76, 79, 84], [69, 72, 76, 81], [65, 69, 72, 77], [67, 71, 74, 79]], ARP = [0, 2, 1, 2, 3, 2, 1, 2], MEL = [[84, 0], [83, 4], [81, 0], [79, 4], [77, 0], [76, 4], [74, 0], [79, 4]];
       step = (i, t) => { const bar = Math.floor(i / 8) % 8, c = CH[Math.floor(bar / 2)], k = i % 8; bell(c[ARP[k]] - 12 + (k === 0 ? 0 : 12), t, k === 0 ? .32 : .2, 1.6);
@@ -3662,9 +3692,14 @@ function rmCeleNext() {
     sub = tw ? `今日は${esc(nm)}を迎えた日です。いっしょに暮らして${c.n}年になりました。` : `今日は${esc(nm)}が生まれた日です。これからもよろしくね。`;
     lab = `${nm}の誕生日`; okTx = 'おめでとう！';
   } else if (c.kind === 'dl') {
-    const two = rmOwn('tiger'), ts = two ? rmTStage() : null, its = c.items || [], cp = ds.i && rmImg(rmImgName('d', ds, 'cheer')) ? 'cheer' : ds.i ? 'sit' : 'egg';
-    const flag = `<g transform="translate(${two ? 6 : 52} 4)"><path d="M0 0V-92" stroke="#6b4a32" stroke-width="3" stroke-linecap="round"/><path class="rmc-fg" d="M1.5 -90h40l-9 12 9 12h-40z" fill="#e8603a"/><text x="17" y="-74" text-anchor="middle" style="font:800 11px system-ui,sans-serif" fill="#fff">DONE</text></g>`;
-    stage = `<svg viewBox="-120 -165 240 185" class="rmc-sv" aria-hidden="true"><ellipse cx="0" cy="4" rx="92" ry="10" fill="#000" opacity=".15"/>${flag}<g class="rmc-eat">${rmRes('d', ds, cp, two ? -54 : -30, 4, .8, '', { card: 1, ik: two ? .6 : .74 })}</g>${ts ? `<g class="rmc-eat" style="animation-delay:.25s">${rmRes('t', ts, 'sit', 62, 4, .8, '', { card: 1, ik: .56 })}</g>` : ''}${hearts}${star(-96, -118, 8, 1.1)}${star(98, -108, 9, 1.3)}${star(-18, -150, 6, 1.5)}${star(84, -40, 6, 1.7)}</svg>`;
+    const two = rmOwn('tiger'), ts = two ? rmTStage() : null, its = c.items || [], chU = ds.i ? rmImg('dragon_cheer') : null, cp = ds.i && rmImg(rmImgName('d', ds, 'cheer')) ? 'cheer' : ds.i ? 'sit' : 'egg';
+    // お祝いポーズ（Takuさんの絵。紙吹雪入り）：段階ごとの大きさは座り姿と同じ比率。絵に紙吹雪があるので、星・ハート・画面の紙吹雪は出さない
+    const ik0 = (two ? .6 : .74) * ([.8, .8, .9, 1][ds.i] / .8), cu = 150 * ik0 / 627, cx0 = two ? -62 : -30;
+    const drag = chU ? `<g class="rmc-eat"><image href="${chU}" x="${(cx0 - 389 * cu).toFixed(1)}" y="${(4 - 735 * cu).toFixed(1)}" width="${(800 * cu).toFixed(1)}" height="${(800 * cu).toFixed(1)}"/></g>`
+      : `<g class="rmc-eat">${rmRes('d', ds, cp, cx0, 4, .8, '', { card: 1, ik: ik0 })}</g>`;
+    if (chU) c.noConf = 1;
+    const flag = `<g transform="translate(${two ? -6 : 52} 4)"><path d="M0 0V-92" stroke="#6b4a32" stroke-width="3" stroke-linecap="round"/><path class="rmc-fg" d="M1.5 -90h40l-9 12 9 12h-40z" fill="#e8603a"/><text x="17" y="-74" text-anchor="middle" style="font:800 11px system-ui,sans-serif" fill="#fff">DONE</text></g>`;
+    stage = `<svg viewBox="-120 -165 240 185" class="rmc-sv" aria-hidden="true"><ellipse cx="0" cy="4" rx="92" ry="10" fill="#000" opacity=".15"/>${flag}${drag}${ts ? `<g class="rmc-eat" style="animation-delay:.25s">${rmRes('t', ts, 'sit', 76, 4, .8, '', { card: 1, ik: .56 })}</g>` : ''}${chU ? '' : hearts + star(-96, -118, 8, 1.1) + star(98, -108, 9, 1.3) + star(-18, -150, 6, 1.5) + star(84, -40, 6, 1.7)}</svg>`;
     const nm1 = its[0] ? its[0].t : '';
     title = its.length > 1 ? `締切${its.length}件、おつかれさま！` : `「${esc(nm1.length > 24 ? nm1.slice(0, 24) + '…' : nm1)}」おつかれさま！`;
     sub = `${esc(cf.name)}${two ? `と${esc(cf.name2)}` : ''}がお祝いしています。${its.length > 1 ? '<br>' + its.slice(0, 3).map(x => esc(x.t)).join('・') + (its.length > 3 ? ` ほか${its.length - 3}件` : '') : ''}`;
@@ -3673,17 +3708,19 @@ function rmCeleNext() {
     const egg = 'M0 -46C15 -46 23 -26 23 -15C23 -3 13 2 0 2C-13 2 -23 -3 -23 -15C-23 -26 -15 -46 0 -46Z';
     const spots = '<ellipse cx="-8" cy="-30" rx="4.6" ry="3" fill="#e2552e" opacity=".85"/><ellipse cx="7" cy="-36" rx="3.4" ry="2.4" fill="#e2552e" opacity=".85"/><ellipse cx="10" cy="-20" rx="4.8" ry="3.4" fill="#e2552e" opacity=".85"/><ellipse cx="-12" cy="-14" rx="3.6" ry="2.6" fill="#e2552e" opacity=".85"/><ellipse cx="1" cy="-9" rx="3" ry="2" fill="#e2552e" opacity=".85"/>';
     const zig = 'L23 -24L14 -20L8 -27L1 -20L-6 -27L-13 -20L-23 -24';
+    // たまごの絵（Takuさんの絵。巣つき）があれば、描いたたまごの代わりに使う。割れると上半分が飛び、下半分と巣が残る
+    const eggU = rmImg('dragon_egg'), eggF = eggU ? `<image href="${eggU}" x="-39.6" y="-63.7" width="74.7" height="74.7"/>` : `<path d="${egg}" fill="url(#${q}g)"/>${spots}`;
     stage = `<svg viewBox="-110 -165 220 185" class="rmc-sv" aria-hidden="true"><defs><radialGradient id="${q}g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff8ea"/><stop offset=".6" stop-color="#ffe2b6"/><stop offset="1" stop-color="#eeb878"/></radialGradient>
       <clipPath id="${q}t"><path d="M-40 -80H40V-24${zig}Z"/></clipPath><clipPath id="${q}b"><path d="M-40 20H40V-24${zig}Z"/></clipPath>
       <radialGradient id="${q}f"><stop offset="0" stop-color="#fff6d8"/><stop offset=".5" stop-color="#ffd98a" stop-opacity=".7"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient></defs>
       <ellipse cx="0" cy="4" rx="62" ry="9" fill="#000" opacity=".16"/>
       <g class="rmc-baby">${rmRes('d', { ...RM_DST[1], i: 1, pr: 0 }, 'sit', 0, 4, 1.15, '', { card: 1 })}</g>
-      <g transform="translate(0 4) scale(1.35)"><g class="rmc-egg"><path d="${egg}" fill="url(#${q}g)"/>${spots}<ellipse cx="-8" cy="-33" rx="4" ry="8" fill="#fff" opacity=".55" transform="rotate(20 -8 -33)"/>
+      <g transform="translate(0 4) scale(1.35)"><g class="rmc-egg">${eggF}${eggU ? '' : '<ellipse cx="-8" cy="-33" rx="4" ry="8" fill="#fff" opacity=".55" transform="rotate(20 -8 -33)"/>'}
         <path class="rmc-ck" style="animation-delay:.55s" d="M-4 -46l3 7 -5 5 6 4 -3 7" stroke="#6e3a1c" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
         <path class="rmc-ck" style="animation-delay:1.05s" d="M9 -31l-5 4 6 3 -4 6 5 3" stroke="#6e3a1c" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
         <path class="rmc-ck" style="animation-delay:1.5s" d="M-23 -24L-13 -20L-6 -27L1 -20L8 -27L14 -20L23 -24" stroke="#6e3a1c" stroke-width="1.3" fill="none" stroke-linejoin="round"/></g>
-        <g class="rmc-h rmc-ht"><g clip-path="url(#${q}t)"><path d="${egg}" fill="url(#${q}g)"/>${spots}</g></g>
-        <g class="rmc-h rmc-hb"><g clip-path="url(#${q}b)"><path d="${egg}" fill="url(#${q}g)"/>${spots}</g></g></g>
+        <g class="rmc-h rmc-ht"><g clip-path="url(#${q}t)">${eggF}</g></g>
+        <g class="rmc-h rmc-hb"><g clip-path="url(#${q}b)">${eggF}</g></g></g>
       <circle class="rmc-fl" cx="0" cy="-40" r="60" fill="url(#${q}f)"/>
       ${star(-70, -110, 9, 2.4)}${star(74, -96, 7, 2.7)}${star(-54, -40, 6, 3)}${star(62, -30, 8, 2.55)}${star(4, -150, 6, 2.9)}</svg>`;
     title = `${esc(cf.name)}が生まれました！`;
@@ -3704,7 +3741,7 @@ function rmCeleNext() {
   const el = document.createElement('div');
   el.className = 'rmcl ' + (c.kind === 'hatch' ? 'hatch' : c.kind === 'tiger' ? 'tiger' : 'rmc-' + c.kind) + (calm ? ' calm' : '');
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', lab);
-  el.innerHTML = `<div class="rmc-cf">${conf}</div><div class="rmc-in"><button class="rmc-sk" type="button">スキップ</button>${stage}<div class="rmc-tx"><h2>${title}</h2><p>${sub}</p><button class="btn pri rmc-ok" type="button">${okTx}</button></div></div>`;
+  el.innerHTML = `<div class="rmc-cf">${c.noConf ? '' : conf}</div><div class="rmc-in"><button class="rmc-sk" type="button">スキップ</button>${stage}<div class="rmc-tx"><h2>${title}</h2><p>${sub}</p><button class="btn pri rmc-ok" type="button">${okTx}</button></div></div>`;
   document.body.appendChild(el);
   const close = () => { if (!el.isConnected) return; el.remove(); document.removeEventListener('keydown', key); rmCOpen = false; setTimeout(rmCeleNext, 200); };
   const key = e => { if (e.key === 'Escape') close(); };
@@ -3762,7 +3799,7 @@ VIEWS.room = () => {
   return `<section>${hd('おへや', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
   <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}">${sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
-    <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${l}</button>`).join('')}</div>
+    <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
     <div class="rmtools"><button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><span class="muted">${sc.away ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
     <div class="rmbal"><div><span class="muted">${esc(who)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
     ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>

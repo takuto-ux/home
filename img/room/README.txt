@@ -40,11 +40,19 @@
   duo/santa.webp    12/1〜12/25 の起きている時間の2匹
   mask/wall.png, floor.png  壁・床の色替え用の明るさマスク（白いところだけ色が乗る）
 
-置くと自動で使う画像（なければアプリが描いた代わりの絵で動く）:
-  <dragon|tiger>_<baby|child|young>_sit_<spring|summer|autumn|winter|santa>.png
-                    季節の服を着た座り姿。560×560・背景透明・今の *_sit.png と同じ位置と大きさ。
-                    santa は 12/1〜12/25、spring 3〜5月、summer 6〜8月、autumn 9〜11月、winter それ以外。
+Takuさんの画像から作ったもの（背景を抜いたもの。ないときはアプリが描いた代わりの絵で動く）:
+  <dragon|tiger>_sit_<spring|summer|autumn|winter>.webp
+                    季節の服を着た座り姿（2匹いっしょの絵を1匹ずつに切り分けたもの）。560×560・背景透明。
+                    どの成長段階でも同じ絵を使う。spring 3〜5月、summer 6〜8月、autumn 9〜11月、winter それ以外。
+                    12/1〜12/25 はアプリが描くサンタ帽のほうを使う（冬服は 12/26 から）。
+                    段階ごとの絵 <dragon|tiger>_<baby|child|young>_sit_<季節>.png を置けば、そちらを先に使う。
   bg/outside_<spring|summer|autumn|winter>.webp
-                    季節の窓の外。270×245・空は透明・今の outside.webp と同じ構図。
-  dragon_<baby|child|young>_cheer.png
-                    締切のお祝いでばんざいする姿。560×560・背景透明。
+                    季節の窓の外。270×245・空は透明・outside.webp と同じ位置。
+  bg/sky_am.webp, sky_eve.webp, sky_night.webp
+                    朝・夕方・夜の窓の外（270×245・不透明）。窓の組み合わせ:
+                    昼＝季節の景色＋アプリが描く空／朝・夕方＝この空の上に季節の景色／
+                    夜・就寝＝sky_night だけ（就寝は少し暗く）／くもり・雨・雪・霧・雷の日＝アプリが描く空。
+  dragon_egg.webp   生まれる前のたまご（巣ごと）。560×560。おへやの段階0と、生まれる演出（上半分が割れて飛ぶ）で使う。
+                    たまりぐあいが45%を超えるとアプリがひびを描き足す。
+  dragon_cheer.webp 締切のお祝いのばんざい（紙ふぶきごと）。800×800。どの段階でも同じ絵。
+                    絵に紙ふぶきがあるので、アプリ側の紙ふぶき・星・ハートは出さない。

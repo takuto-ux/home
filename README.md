@@ -19,6 +19,7 @@ https://takuto-ux.github.io/home/
 - 料理カードの買い物リストのチェックは飲食データの `rbuy:<レシピのキー>`。
 - 締切のお祝いを出した印は健康データの `rm:seen:dl`（初回はその時点の済みを全部「見た」にして、まとめて出さない）。
 - おへやのBGMはアプリが音を作って鳴らす（オルゴール・夜のピアノは自作の旋律、雨の音は作った雑音。音源ファイルなし）。
+- 12/1〜12/25 は「オルゴール」（記録の値は `box` のまま）が「クリスマス」になり、著作権の切れた古い曲（ジングルベル、きよしこの夜、ひいらぎかざろう、もろびとこぞりて、We Wish You a Merry Christmas）の旋律をアプリが音にして順に鳴らす（app.js の `RM_XSONG`・`rmXmas`）。
 
 ## Apps Script の更新
 `powershell -ExecutionPolicy Bypass -File gas\deploy.ps1`（URLは変わらない）
