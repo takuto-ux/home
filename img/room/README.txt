@@ -11,3 +11,6 @@
   tiger_baby_sit.png  tiger_baby_lie.png  tiger_baby_sleep.png
   tiger_child_sit.png tiger_child_lie.png tiger_child_sleep.png
   tiger_young_sit.png tiger_young_lie.png tiger_young_sleep.png
+
+今あるもの: dragon_baby_sit.png / tiger_baby_sit.png（Takuさんの画像を切り抜いたもの）。
+同じ段階でほかの姿勢の画像がないときは、寝ている姿以外はおすわり画像で代用します。

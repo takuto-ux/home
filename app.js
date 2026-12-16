@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216l';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216m';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2613,8 +2613,8 @@ function rmDefs(p, kind) {
   <radialGradient id="${p}eg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#f6e6c8"/><stop offset="1" stop-color="#d9b98a"/></radialGradient>
   <radialGradient id="${p}cu" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#c8503e"/><stop offset="1" stop-color="#6e1f1a"/></radialGradient>
   <radialGradient id="${p}gl"><stop offset="0" stop-color="#ffd27a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>`
-  : `<radialGradient id="${p}fu" cx=".36" cy=".26" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f2f6"/><stop offset=".85" stop-color="#cfd4e0"/><stop offset="1" stop-color="#aab1c4"/></radialGradient>
-  <radialGradient id="${p}fu2" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e6e9f0"/><stop offset="1" stop-color="#b9c0d0"/></radialGradient>
+  : `<radialGradient id="${p}fu" cx=".36" cy=".26" r=".9"><stop offset="0" stop-color="#fffdf8"/><stop offset=".55" stop-color="#f3ece1"/><stop offset=".85" stop-color="#d9cbb8"/><stop offset="1" stop-color="#b4a48f"/></radialGradient>
+  <radialGradient id="${p}fu2" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#fffdf8"/><stop offset=".7" stop-color="#ece3d6"/><stop offset="1" stop-color="#c4b6a2"/></radialGradient>
   <linearGradient id="${p}tn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f5ead9"/><stop offset="1" stop-color="#c9a985"/></linearGradient>
   <radialGradient id="${p}ir" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#d8f2ff"/><stop offset=".4" stop-color="#5cb8f2"/><stop offset=".85" stop-color="#1f5eb0"/><stop offset="1" stop-color="#0e2c5e"/></radialGradient>
   <linearGradient id="${p}ns" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b49a"/><stop offset="1" stop-color="#d6806a"/></linearGradient>
@@ -2722,17 +2722,17 @@ function tgHeadF(p, G, mode) {
   const ear = `<circle cx="17" cy="-19" r="8.6" fill="#6b4a36"/><circle cx="17.2" cy="-18.4" r="7.4" fill="url(#${p}fu2)"/><ellipse cx="17" cy="-17.6" rx="4.4" ry="4.8" fill="#f2c4bf"/><path d="M14 -16l1 -4M17 -15.6v-4.6M20 -16l-1 -4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`;
   const cheek = `<path d="M18 -9L33 -5L27.4 -.6L35.6 4L27.6 7L32.6 12.4L22.6 11.4L25.4 17L14 12.6Z" fill="url(#${p}tn)"/><path d="M19 -5L29 -2.6L25 .6L30.6 4.4L24.6 6.4L28 10.4L21 9.4" fill="#fff" opacity=".7"/>`;
   return `${rmMir(ear)}${rmMir(cheek)}
-  <path d="${shape}" fill="#dfe3ec" transform="translate(1.2 -1)"/><path d="${shape}" fill="url(#${p}fu)"/><path d="${shape}" fill="url(#${p}hr)" opacity=".16"/>
+  <path d="${shape}" fill="#e6dccd" transform="translate(1.2 -1)"/><path d="${shape}" fill="url(#${p}fu)"/><path d="${shape}" fill="url(#${p}hr)" opacity=".16"/>
   <path d="M-8 -24.6l2 -4.6 2.4 4 2 -5.4 2 5.2 2.6 -4.4 1.6 4.8" fill="url(#${p}fu2)"/>
   ${tgS('M0 -24v7', 2.2)}${tgS('M-5 -23q2.4 2.6 1.4 6M5 -23q-2.4 2.6 -1.4 6', 1.8)}${tgS('M-11 -20q3 1.6 3.6 4.4M11 -20q-3 1.6 -3.6 4.4', 1.6)}
   ${rmMir(tgS('M27 -4q-5 .4 -8 3.4M27.2 1q-5 .2 -7.4 2.6', 1.8))}${rmMir(tgS('M23 -13q-3.6 1.4 -5.4 4', 1.4))}
   <ellipse cx="-9" cy="-14" rx="11" ry="5.4" fill="#fff" opacity=".7" filter="url(#${p}b1)" transform="rotate(-14 -9 -14)"/>
   ${tgEyeF(p, -9.6, -2.4, e, mode)}${tgEyeF(p, 9.6, -2.4, e, mode)}
-  ${rmMir('<ellipse cx="5.4" cy="9.6" rx="6.6" ry="5.2" fill="#fff"/>')}<ellipse cx="0" cy="14" rx="5" ry="3.6" fill="#f4f5f8"/>
+  ${rmMir('<ellipse cx="5.4" cy="9.6" rx="6.6" ry="5.2" fill="#fff"/>')}<ellipse cx="0" cy="14" rx="5" ry="3.6" fill="#f7f1e8"/>
   ${rmMir('<circle cx="4" cy="9" r=".55" fill="#8a7a74"/><circle cx="6.4" cy="10.6" r=".55" fill="#8a7a74"/><circle cx="4.4" cy="11.8" r=".55" fill="#8a7a74"/>')}
   <path d="M-4.6 3.6Q0 1.6 4.6 3.6Q2.2 8 0 8.6Q-2.2 8 -4.6 3.6Z" fill="url(#${p}ns)"/><ellipse cx="-1.4" cy="4" rx="1.4" ry=".8" fill="#fff" opacity=".6"/>
   <path d="M0 8.6v2.6M-4.6 11.6Q-2.2 14 0 11.2Q2.2 14 4.6 11.6" stroke="#6b4a40" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-  ${rmMir('<path d="M11 9.6Q20 8 30 9M11 11.6Q20 12.4 29 15" stroke="#9aa3b8" stroke-width=".6" fill="none" opacity=".8"/>')}
+  ${rmMir('<path d="M11 9.6Q20 8 30 9M11 11.6Q20 12.4 29 15" stroke="#b0a290" stroke-width=".6" fill="none" opacity=".8"/>')}
   ${rmMir('<ellipse cx="16" cy="6" rx="4" ry="2.4" fill="#ffb3b3" opacity=".3" filter="url(#' + p + 'b1)"/>')}`;
 }
 function rmTigerArt(stage, pose, o = {}) {
@@ -2740,7 +2740,7 @@ function rmTigerArt(stage, pose, o = {}) {
   const lie = pose === 'lie' || pose === 'sleep', bs = G.bs;
   const tail = lie ? `<path d="M26 -8C44 -6 50 -16 44 -26" stroke="url(#${p}fu2)" stroke-width="6.4" fill="none" stroke-linecap="round"/><path d="M26 -8C44 -6 50 -16 44 -26" stroke="#5e3a24" stroke-width="6.6" fill="none" stroke-dasharray="2.4 5" stroke-dashoffset="-2"/>`
     : `<path d="M16 -6C36 -4 42 -18 34 -30" stroke="url(#${p}fu2)" stroke-width="6.4" fill="none" stroke-linecap="round"/><path d="M16 -6C36 -4 42 -18 34 -30" stroke="#5e3a24" stroke-width="6.6" fill="none" stroke-dasharray="2.4 5" stroke-dashoffset="-2"/>`;
-  const paw = x => `<ellipse cx="${x}" cy="-3.6" rx="8.4" ry="5.6" fill="url(#${p}fu2)"/><path d="M${x - 3} -1.4v-2.6M${x} -1v-3M${x + 3} -1.4v-2.6" stroke="#a7aec0" stroke-width=".8" stroke-linecap="round"/>`;
+  const paw = x => `<ellipse cx="${x}" cy="-3.6" rx="8.4" ry="5.6" fill="url(#${p}fu2)"/><path d="M${x - 3} -1.4v-2.6M${x} -1v-3M${x + 3} -1.4v-2.6" stroke="#b8a894" stroke-width=".8" stroke-linecap="round"/>`;
   let body;
   if (lie) body = `<ellipse cx="10" cy="-14" rx="31" ry="14" fill="url(#${p}fu)"/><ellipse cx="10" cy="-14" rx="31" ry="14" fill="url(#${p}hr)" opacity=".16"/><ellipse cx="27" cy="-11" rx="11" ry="10" fill="url(#${p}fu)"/>
     ${tgS('M14 -27q2 6 0 11M21 -26q2 6 .4 11M28 -22q2 4 1 8M33 -16q-2 3 -4 4', 2)}${paw(-9)}${paw(9)}`;
@@ -2776,8 +2776,10 @@ function rmImg(name) {
 }
 // 住人1匹を置く。画像があれば画像（どの段階も同じ大きさの枠で、足元を下中央に合わせる）、なければ描いた絵
 function rmRes(who, st, pose, x, y, k, cls, o = {}) {
-  const u = rmImg(rmImgName(who, st, pose === 'egg' ? 'sit' : pose));
-  if (u) return rmPut(`<image href="${u}" x="-75" y="-146" width="150" height="150" preserveAspectRatio="xMidYMax meet"/>`, x, y, o.ik || .46, cls);
+  const p = pose === 'egg' ? 'sit' : pose;
+  // その姿勢の画像がなければ、同じ段階のおすわり画像で代用（寝ている絵だけは描いた絵のまま）
+  const u = rmImg(rmImgName(who, st, p)) || (p !== 'sit' && p !== 'sleep' && (who === 't' || st.i) ? rmImg(rmImgName(who, st, 'sit')) : null);
+  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/><image href="${u}" x="-75" y="-146" width="150" height="150" preserveAspectRatio="xMidYMax meet"/>`, x, y, o.ik || .46, cls);
   return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
 }
 
