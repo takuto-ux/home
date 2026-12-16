@@ -26,5 +26,6 @@
 部屋と家具（Takuさんの画像を切り抜いたもの）:
   bg/room.webp     部屋全体の背景（窓ガラスは透明。外の空はアプリが描く）
   bg/outside.webp  窓の外の家並み（空を抜いたもの）
-  item/<id>.webp   お買い物の家具（rug, plant, curtain, lamp, clock, table, pic, shelf）
-  画像のない家具（ふかふかベッドなど）はアプリの絵のまま。時計の針はアプリが今の時刻で描く。
+  item/<id>.webp   お買い物の家具（rug, plant, curtain, lamp, clock, table, pic, shelf, bed）とごちそう（pudding, ramen, cake）
+  item/trip_<id>.webp  おでかけのはがき（sea, onsen）。白い縁と影はアプリが付ける
+  ベッドは下のラグごと切り抜き、背景の布団を隠す位置に置く。時計の針はアプリが今の時刻で描く。

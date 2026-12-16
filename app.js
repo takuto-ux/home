@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216p';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216q';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2815,7 +2815,7 @@ const RM_BGI = true;
 const RMI_IT = 'img/room/item/';
 function rmImgRoom(o) {
   const { q, ph, own, wx, treat, trips, dark, lamp, gray, P, glowCol } = o;
-  const tbl = own('table'), ds = rmDStage(), two = own('tiger'), ts = two ? rmTStage() : null;
+  const tbl = own('table'), bd = own('bed'), ds = rmDStage(), two = own('tiger'), ts = two ? rmTStage() : null;
   const im = (f, x, y, w, h, ex = '') => `<image href="${RMI_IT}${f}.webp?v=${APP_VER}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${ex}/>`;
   let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
   <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
@@ -2850,22 +2850,25 @@ function rmImgRoom(o) {
       + `<g stroke="#1d1d1f" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r1 = R * (i % 3 ? .78 : .7), r2 = R * .9; return `<line x1="${(cx + r1 * Math.sin(a)).toFixed(2)}" y1="${(cy - r1 * Math.cos(a)).toFixed(2)}" x2="${(cx + r2 * Math.sin(a)).toFixed(2)}" y2="${(cy - r2 * Math.cos(a)).toFixed(2)}" stroke-width="${i % 3 ? .45 : .65}"/>`; }).join('')}
       <line x1="${cx}" y1="${cy}" x2="${(cx + R * .5 * Math.sin(hh * Math.PI / 180)).toFixed(2)}" y2="${(cy - R * .5 * Math.cos(hh * Math.PI / 180)).toFixed(2)}" stroke-width=".9"/><line x1="${cx}" y1="${cy}" x2="${(cx + R * .74 * Math.sin(mm * Math.PI / 180)).toFixed(2)}" y2="${(cy - R * .74 * Math.cos(mm * Math.PI / 180)).toFixed(2)}" stroke-width=".6"/></g><circle cx="${cx}" cy="${cy}" r=".7" fill="#1d1d1f"/>`; }
   if (own('pic')) s += `<rect x="231" y="27.5" width="28" height="37.3" fill="rgba(0,0,0,.16)"/>` + im('pic', 229.6, 26, 28, 37.3);
-  trips.slice(-3).forEach((b, i) => { s += `<g transform="rotate(${i % 2 ? 7 : -6} ${270 + i * 6} ${36 + i * 8})"><rect x="${262 + i * 6}" y="${30 + i * 8}" width="17" height="12" fill="#fff"/><rect x="${263.5 + i * 6}" y="${31.5 + i * 8}" width="14" height="9" fill="${b.item === 'sea' ? '#4fa6d6' : '#d9845a'}"/></g>`; });
+  const tp = []; trips.slice().reverse().forEach(b => { if (!tp.some(t => t.item === b.item)) tp.unshift(b); });
+  tp.slice(-2).forEach((b, i) => { const [x, y, r] = [[260.5, 22, -6], [268, 43, 5]][i], w = 17.6, h = 22; s += `<g transform="rotate(${r} ${x + w / 2} ${y + h / 2})"><rect x="${x + .9}" y="${y + 1}" width="${w}" height="${h}" rx=".6" fill="rgba(0,0,0,.24)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".6" fill="#fbf8f2"/>${im('trip_' + b.item, x + 1.2, y + 1.2, w - 2.4, h - 3.4)}</g>`; });
   // 床のもの（奥から順に）
   const Z = [];
   if (own('rug')) s += im('rug', 174, 182.5, 124, 35, ' opacity=".97"');
+  if (own('bed')) Z.push([150, im('bed', -1.75, 131.05, 194.3, 107.5)]);
   if (own('shelf')) Z.push([178, `<ellipse cx="247" cy="178.5" rx="38" ry="3" fill="rgba(0,0,0,.25)"/>` + im('shelf', 212, 73, 69.5, 105)]);
   if (own('plant')) Z.push([180, `<ellipse cx="199" cy="178.6" rx="15" ry="2.4" fill="rgba(0,0,0,.22)"/>` + im('plant', 175.5, 118.5, 47, 60.3)]);
   if (tbl) Z.push([208, `<ellipse cx="236" cy="206" rx="44" ry="5" fill="rgba(0,0,0,.2)"/>` + im('table', 188, 149, 96, 59.4)]);
   if (lamp) Z.push([212, `<ellipse cx="318" cy="213" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/><g transform="translate(607.2 0) scale(-1 1)">${im('lamp', 270.6, 104.1, 66.3, 115)}</g>`]);
   // 住人（床に立つ位置）
   const dk = [.5, .42, .44, .46][ds.i] * .86;
-  const A = !ds.i ? ['egg', tbl ? 168 : 206, tbl ? 214 : 204] : ph === 'sleep' ? ['sleep', 86, 206] : ph === 'am' ? ['stretch', tbl ? 170 : 236, tbl ? 218 : 214] : ph === 'eve' ? ['sit', 168, 184]
+  const A = !ds.i ? ['egg', tbl ? 168 : 206, tbl ? 214 : 204] : ph === 'sleep' ? ['sleep', bd ? 72 : 86, bd ? 184 : 206] : ph === 'am' ? ['stretch', tbl ? 170 : 236, tbl ? 218 : 214] : ph === 'eve' ? ['sit', 168, 184]
     : ['sit', tbl ? 172 : 214, tbl ? 214 : 200, { book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
-  const B = ph === 'sleep' ? ['sleep', 138, 218] : ph === 'am' ? ['sit', 140, 214] : ph === 'eve' ? ['sit', 196, 190] : ph === 'day' ? ['sleep', 122, 218] : ['lie', 140, 208];
+  const B = ph === 'sleep' ? ['sleep', bd ? 120 : 138, bd ? 188 : 218] : ph === 'am' ? ['sit', bd ? 132 : 140, bd ? 186 : 214] : ph === 'eve' ? ['sit', 196, 190] : ph === 'day' ? ['sleep', bd ? 114 : 122, bd ? 188 : 218] : ['lie', bd ? 132 : 140, bd ? 188 : 208];
   const cub = rmRes('d', ds, A[0], A[1], A[2], dk, A[0] === 'sleep' ? 'rmzz' : A[0] === 'egg' ? '' : 'rmme', A[3] || {});
   if (ts) Z.push([B[2] + .4, rmRes('t', ts, B[0], B[1], B[2], [.4, .43, .46][ts.i] * .86, B[0] === 'sleep' ? 'rmzz' : 'rmme') + (B[0] === 'sleep' ? rmZzz(B[1] + 12 * rmIK('t', ts), B[2] - 86 * rmIK('t', ts), 1) : '')]);
-  if (treat) Z.push([tbl ? 209 : 199, `<g transform="translate(${tbl ? 214 : 250} ${tbl ? 176 : 204})">${treat.item === 'ramen' ? '<ellipse cx="0" cy="2" rx="11" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-10 -4h20a10 8 0 01-20 0z" fill="#20242c"/><path d="M-9 -4h18" stroke="#c5d800" stroke-width="1.2"/><path d="M-6 -5c3 -6 6 2 9 -4M1 -5c2 -5 5 1 7 -3" stroke="#f5e1a0" stroke-width="1.6" fill="none"/>' : treat.item === 'cake' ? '<ellipse cx="0" cy="3" rx="10" ry="2.4" fill="rgba(0,0,0,.2)"/><path d="M-8 3h16v-9l-16 3z" fill="#fff3d6"/><path d="M-8 -3l16 -3v3l-16 3z" fill="#e2778e"/><circle cx="3" cy="-8" r="2.4" fill="#d83a45"/>' : '<ellipse cx="0" cy="3" rx="9" ry="2.2" fill="rgba(0,0,0,.2)"/><path d="M-7 3h14l-3 -10h-8z" fill="#f2cf63"/><path d="M-4 -7h8l-1 -3h-6z" fill="#7a3f1e"/>'}</g>`]);
+  if (treat) { const [tx, ty] = tbl ? [214, 176] : [250, 204], [w, h] = ({ pudding: [14.5, 18], ramen: [22.8, 24.2], cake: [25.2, 21.7] })[treat.item] || [14, 14];
+    Z.push([tbl ? 209 : 199, `<ellipse cx="${tx}" cy="${ty + 2.4}" rx="${w * .46}" ry="${w * .1}" fill="rgba(0,0,0,.22)"/>${im(treat.item, tx - w / 2, ty + 3 - h, w, h)}${treat.item === 'ramen' ? `<path d="M${tx - 4} ${ty - h + 2}c-2 -3 2 -5 0 -8M${tx + 3} ${ty - h + 1}c-2 -3 2 -5 0 -8" stroke="#fff" stroke-width="1.1" fill="none" stroke-linecap="round" opacity=".5"><animate attributeName="opacity" values=".15;.55;.15" dur="3s" repeatCount="indefinite"/></path>` : ''}`]); }
   const cy0 = +(/translate\([\d.]+ ([\d.]+)\)/.exec(cub) || [0, 0])[1];
   Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' && ds.i ? cub + rmZzz(A[1] + 22 * rmIK('d', ds), A[2] - 96 * rmIK('d', ds), 1.1) : cub]);
   Z.sort((a, b) => a[0] - b[0]).forEach(z => { s += z[1]; });
