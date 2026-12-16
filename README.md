@@ -9,6 +9,7 @@ https://takuto-ux.github.io/home/
 - 端末に保存し、ログイン中は Apps Script（`gas/Code.gs`）経由で Google ドライブの `HomeApp` フォルダに同期（スマホとPCで共有）。
 - パスワードは Apps Script の「スクリプト プロパティ」`APP_PASSWORD`。
 - 家計簿アプリとつなぐと、買い物ランキングで「買った」にした支出を家計簿アプリの Apps Script（`save`／`list`／`delete`）にも入れる。家計簿アプリのパスワードは端末の `kk_pass` だけに置き、ホームの同期には載せない。送った記録の対応は買い物データの `kk:<支出id>`。家計簿アプリ側の変更は不要。
+- ホームの家計簿画面・タイル・週のふりかえりの支出は、家計簿アプリの `list`／`summary` を読んで出す（読むだけ。控えは端末の `hm_kk_c`）。ホーム独自の支出記録（shop の t:'exp'）は消さずに残し、表示には使わない（「買った」を家計簿アプリへ送る元としてだけ使う）。
 
 ## Apps Script の更新
 `powershell -ExecutionPolicy Bypass -File gas\deploy.ps1`（URLは変わらない）
