@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216u';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216v';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -685,10 +685,10 @@ VIEWS.kakei = () => {
   const tot = monthTotal(m), byCat = [...new Set([...expCats(), ...xs.map(e => e.cat || 'その他')])].map(c => [c, xs.filter(e => (e.cat || 'その他') === c).reduce((a, e) => a + (+e.amt || 0), 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const months = [...new Set(exps().map(e => ym(e.d || '')).filter(Boolean))].sort().reverse().slice(0, 12);
   const [y, mo] = m.split('-').map(Number);
-  return hd('家計簿', `<button class="icb" data-act="expAdd" aria-label="支出を追加">${IC.plus}</button>`) + `<div class="page">
+  return hd('家計簿') + `<div class="page">
   <div class="card hnav"><button class="icb" data-act="km" data-v="${prev}" aria-label="前の月">‹</button><div class="hd8"><b>${y}年${mo}月</b><span class="muted">${m === cur ? '今月' : ''}</span></div><button class="icb" data-act="km" data-v="${next}" aria-label="次の月"${m >= cur ? ' disabled style="opacity:.3"' : ''}>›</button></div>
   <div class="hero2"><div class="l">TOTAL · ${y}/${mo}</div><h2 class="num">${yen(tot.sum)}</h2><div class="row"><span class="tag">${tot.n}件</span>${tot.noAmt ? `<span class="tag">金額なし ${tot.noAmt}件</span>` : ''}${byCat.slice(0, 3).map(([c, v]) => `<span class="tag">${c} ${yen(v)}</span>`).join('')}</div></div>
-  <div class="row" style="margin:12px 16px 0;gap:8px"><button class="btn pri" data-act="expAdd">${IC.plus}支出を追加</button><a class="btn" href="${KAKEIBO_URL}" target="_blank" rel="noopener">${IC.ext}家計簿アプリ</a></div>
+  <div class="row" style="margin:12px 16px 0;gap:8px"><a class="btn" href="${KAKEIBO_URL}" target="_blank" rel="noopener">${IC.ext}家計簿アプリ</a></div>
   ${pieCard(byCat, byCat.reduce((a, [, v]) => a + v, 0))}
   <div class="sec"><h3>この月の支出</h3><span class="muted">タップで直す</span></div>
   <div class="card">${xs.length ? xs.map(e => `<button class="hrow" data-act="expEdit" data-id="${esc(e.id)}"><b class="num">${md(e.d)}</b><span>${esc(e.name)}${e.from === 'shop' ? ' <span class="tag">買った</span>' : ''} <span class="muted">${esc(e.cat || '')}</span></span><i class="num" style="font-style:normal;font-weight:700">${e.amt == null ? '金額なし' : (e.est ? '約' : '') + yen(e.amt)}</i></button>`).join('') : '<div class="empty">この月の支出はまだありません</div>'}</div>
