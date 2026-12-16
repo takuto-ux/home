@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -4365,7 +4365,7 @@ async function kyImgLoad(en) {
     if (p.pageimage && p.thumbnail) {
       const k = await (await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata|url&iiextmetadatafilter=Artist|LicenseShortName&titles=' + encodeURIComponent('File:' + p.pageimage))).json();
       const q = Object.values((k.query || {}).pages || {})[0] || {}, ii = (q.imageinfo || [])[0], em = (ii && ii.extmetadata) || {};
-      const lic = kyTxt((em.LicenseShortName || {}).value), art = kyTxt((em.Artist || {}).value).replace(/^No machine-readable author provided\.\s*/i, '').replace(/\s*assumed \(based on copyright claims\)\.?/i, '').replace(/\s*\[\d+\]/g, '').replace(/^User:/, '');
+      const lic = kyTxt((em.LicenseShortName || {}).value), art = kyTxt((em.Artist || {}).value).replace(/^No machine-readable author provided\.\s*/i, '').replace(/\s*assumed \(based on copyright claims\)\.?/i, '').replace(/\s*\[\d+\]/g, '').replace(/^User:/, '').replace(/\s*\(https?:[^)]*\)/g, '');
       if (ii && /public domain|^pd|cc0|cc[ -]by/i.test(lic)) r = { at: Date.now(), u: p.thumbnail.source, w: p.thumbnail.width, h: p.thumbnail.height, a: art.slice(0, 60) || '作者不明', l: lic, p: ii.descriptionurl };
     }
     KYI[en] = r; localStorage.setItem('hm_kyimg', JSON.stringify(KYI));
