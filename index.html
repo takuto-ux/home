@@ -584,7 +584,9 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .rmcard{overflow:hidden}
 .rmscene{background:#1d2133;line-height:0}
 .rmsvg{width:100%;height:auto;display:block;stroke:none}
-.rmsvg .rmz{font:700 13px system-ui,sans-serif;fill:#cfd6ff}
+.rmz{font:700 13px system-ui,sans-serif;fill:#cfd6ff}.rmpet .rmz{fill:#8797d8}
+.rmzf{opacity:0;animation:rmzf 3.9s ease-out infinite;transform-box:fill-box;transform-origin:50% 50%}
+@keyframes rmzf{0%{opacity:0;transform:translate(0,4px) scale(.7)}25%{opacity:.95}100%{opacity:0;transform:translate(6px,-10px) scale(1.1)}}
 .rmme{animation:rmbob 3.2s ease-in-out infinite}
 .rmzz{animation:rmbr 4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
 @keyframes rmbr{0%,100%{scale:1 1}50%{scale:1 1.03}}
@@ -597,7 +599,7 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .rmpn{display:flex;align-items:center;gap:8px}.rmpn b{font-size:16px}
 .rmdots{display:flex;gap:6px}.rmdots i{width:8px;height:8px;border-radius:50%;background:var(--line,rgba(127,127,127,.3))}.rmdots i.on{background:#e8603a}
 .rmpet .rmbar{width:100%;max-width:200px}.rmnx{font-size:12px}
-@media (prefers-reduced-motion:reduce){.rmme,.rmzz,.rmegg{animation:none}}
+@media (prefers-reduced-motion:reduce){.rmme,.rmzz,.rmegg,.rmzf{animation:none}.rmzf{opacity:.85}}
 .rmst{font-size:14.5px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rmph{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,170,120,.25)}
 .rmbal{display:flex;gap:18px;margin-top:12px}
@@ -652,10 +654,10 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216n"></script>
-<script src="words.js?v=20261216n"></script>
-<script src="toeic.js?v=20261216n"></script>
-<script src="code.js?v=20261216n"></script>
-<script src="app.js?v=20261216n"></script>
+<script src="data.js?v=20261216o"></script>
+<script src="words.js?v=20261216o"></script>
+<script src="toeic.js?v=20261216o"></script>
+<script src="code.js?v=20261216o"></script>
+<script src="app.js?v=20261216o"></script>
 </body>
 </html>

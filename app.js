@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2774,12 +2774,39 @@ function rmImg(name) {
   });
   return null;
 }
-// 住人1匹を置く。画像があれば画像（どの段階も同じ大きさの枠で、足元を下中央に合わせる）、なければ描いた絵
+// 画像に付ける動き（まばたき・しっぽ・腕・羽、寝姿は羽や耳がときどきぴくっ）。座標は560pxの画像の上。
+// 部品は img/room/anim/ にある。同じ名前の画像を作り直したら、その行を消すか位置を合わせ直すこと
+const RM_ANIM = {"dragon_baby_sit":{"e":[[223,121,98,82],[375,83,66,94]],"p":[["wl",44,210,205,148,232,255,5,3.4,0],["wr",417,209,99,112,432,245,-5,3.4,0],["tail",57,364,167,196,200,465,2.5,4.8,0.3],["al",224,272,97,177,255,300,2,4.0,0.15],["ar",404,312,57,124,430,328,-2,4.0,0.55]]},"dragon_child_sit":{"e":[[90,110,82,82],[217,141,92,90]],"p":[["wr",317,222,204,153,338,262,-5,3.4,0],["tail",377,390,127,144,395,450,3,4.8,0.3],["al",288,387,111,167,345,545,1.2,4.2,0.1],["ar",180,447,91,113,225,555,-1.2,4.2,0.6]]},"dragon_young_sit":{"e":[[227,127,82,86],[358,90,68,82]],"p":[["wl",46,197,201,163,228,245,5,3.4,0],["wr",387,187,127,144,402,235,-5,3.4,0],["tail",52,347,169,197,195,445,2.5,4.8,0.3],["al",217,302,98,149,248,322,2,4.0,0.15],["ar",395,310,49,123,418,322,-2,4.0,0.55]]},"tiger_baby_sit":{"e":[[134,124,40,32],[217,146,40,32]],"p":[["tail",402,357,103,87,415,405,6,4.6,0.2],["al",55,367,114,184,100,545,1,5.2,0.1],["ar",187,397,119,161,245,550,-1,5.2,0.6]]},"tiger_child_sit":{"e":[[284,146,46,34],[382,126,40,34]],"p":[["tail",56,219,108,107,150,255,-6,4.6,0.2],["al",251,377,110,178,310,550,1,5.2,0.1],["ar",394,362,109,198,450,550,-1,5.2,0.6]]},"tiger_young_sit":{"e":[[134,123,38,32],[217,145,38,30]],"p":[["tail",407,379,93,80,420,420,6,4.6,0.2],["al",59,387,107,171,110,550,1,5.2,0.1],["ar",190,402,123,158,250,552,-1,5.2,0.6]]},"dragon_baby_sleep":{"e":[],"p":[["wing",27,95,224,222,236,200,2.2,9.0,0.1,1]]},"tiger_baby_sleep":{"e":[],"p":[["ear",244,182,97,85,296,252,7,7.0,0.5,1]]}};
+const rmAKey = n => n.replace(/^(dragon|tiger)_(child|young)_sleep$/, '$1_baby_sleep');
+const rmCalm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function rmAnimImg(name, u, who) {
+  const plain = `<image href="${u}" x="-75" y="-146" width="150" height="150" preserveAspectRatio="xMidYMax meet"/>`;
+  const key = rmAKey(name), A = RM_ANIM[key];
+  if (!A || rmCalm() || u.indexOf(`img/room/${name}.png`) !== 0) return plain;
+  const id = 'ra' + rmQ + (++rmAid), f = x => `img/room/anim/${key}_${x}.webp?v=${APP_VER}`, sp = n => Array(n).fill('.45 0 .55 1').join(';');
+  let s = `<g transform="translate(-75 -146) scale(${(150 / 560).toFixed(5)})"><image href="${f('base')}" width="560" height="560"/>`;
+  A.p.forEach(([n, x, y, w, h, px, py, a, d, ph, tw]) => {
+    const v = tw ? [0, 0, a, a * .3, 0, 0] : [0, a, 0, -a * .6, 0], kt = tw ? '0;.8;.83;.86;.9;1' : '0;.25;.5;.75;1';
+    s += `<g><animateTransform attributeName="transform" type="rotate" values="${v.map(r => `${+r.toFixed(2)} ${px} ${py}`).join(';')}" keyTimes="${kt}" calcMode="spline" keySplines="${sp(v.length - 1)}" dur="${d}s" begin="${-(ph * d).toFixed(2)}s" repeatCount="indefinite"/><image href="${f(n)}" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`;
+  });
+  // まばたき：目を閉じた絵（まわりの肌で埋めた小さな画像）を、上から一瞬だけかぶせる
+  const D = who === 'd' ? 6.4 : 7.3, b0 = who === 'd' ? '-1.1s' : '-4.2s';
+  A.e.forEach(([x, y, w, h], i) => {
+    s += `<clipPath id="${id}c${i}"><rect x="${x}" y="${y}" width="${w}" height="0"><animate attributeName="height" values="0;0;${h};0;0;${h};0;0" keyTimes="0;.4;.416;.44;.86;.876;.9;1" dur="${D}s" begin="${b0}" repeatCount="indefinite"/></rect></clipPath><image href="${f('e' + i)}" x="${x}" y="${y}" width="${w}" height="${h}" clip-path="url(#${id}c${i})"/>`;
+  });
+  return s + '</g>';
+}
+// 寝ているときの「z z Z」（ふわっと浮かんで消える）
+const rmZzz = (x, y, k = 1) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})" class="rmzs"><text class="rmz rmzf" x="0" y="0">z</text><text class="rmz rmzf" x="7" y="-10" style="font-size:16px;animation-delay:1.3s">z</text><text class="rmz rmzf" x="15" y="-22" style="font-size:19px;animation-delay:2.6s">Z</text></g>`;
+// 成長に合わせた画像の大きさ（おへや／育てるカード）
+const rmIK = (who, st, card) => card ? (who === 'd' ? [.8, .8, .9, 1] : [.8, .9, 1])[st.i] : (who === 'd' ? [.46, .44, .52, .6] : [.42, .5, .58])[st.i];
+// 住人1匹を置く。画像があれば画像（足元を下中央に合わせ、段階ごとに大きく）、なければ描いた絵
 function rmRes(who, st, pose, x, y, k, cls, o = {}) {
   const p = pose === 'egg' ? 'sit' : pose;
   // その姿勢の画像がなければ、同じ段階のおすわり画像で代用（寝ている絵だけは描いた絵のまま）
-  const u = rmImg(rmImgName(who, st, p)) || (p !== 'sit' && p !== 'sleep' && (who === 't' || st.i) ? rmImg(rmImgName(who, st, 'sit')) : null);
-  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/><image href="${u}" x="-75" y="-146" width="150" height="150" preserveAspectRatio="xMidYMax meet"/>`, x, y, o.ik || .46, cls);
+  let nm = rmImgName(who, st, p), u = rmImg(nm);
+  if (!u && p !== 'sit' && p !== 'sleep' && (who === 't' || st.i)) { nm = rmImgName(who, st, 'sit'); u = rmImg(nm); }
+  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/>${rmAnimImg(nm, u, who)}`, x, y, o.ik || rmIK(who, st, o.card), cls);
   return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
 }
 
@@ -2845,10 +2872,10 @@ function rmScene() {
     : ['sit', tbl ? 196 : 188, tbl ? 202 : 196, { book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
   const B = ph === 'sleep' ? ['sleep', 192, 214] : ph === 'am' ? ['sit', 120, 174] : ph === 'eve' ? ['sit', 170, 176] : ph === 'day' ? ['sleep', 124, 218] : ['lie', 142, 200];
   const cub = rmRes('d', ds, A[0], A[1], A[2], dk, A[0] === 'sleep' ? 'rmzz' : A[0] === 'egg' ? '' : 'rmme', A[3] || {});
-  if (ts) Z.push([B[2] + .4, rmRes('t', ts, B[0], B[1], B[2], [.4, .43, .46][ts.i], B[0] === 'sleep' ? 'rmzz' : 'rmme')]);
+  if (ts) Z.push([B[2] + .4, rmRes('t', ts, B[0], B[1], B[2], [.4, .43, .46][ts.i], B[0] === 'sleep' ? 'rmzz' : 'rmme') + (B[0] === 'sleep' ? rmZzz(B[1] + 14 * rmIK('t', ts), B[2] - 100 * rmIK('t', ts), 1) : '')]);
   if (treat) Z.push([tbl ? 194 : 199, `<g transform="translate(${tbl ? 214 : 222} ${tbl ? 170 : 196})">${treat.item === 'ramen' ? '<ellipse cx="0" cy="2" rx="11" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-10 -4h20a10 8 0 01-20 0z" fill="#20242c"/><path d="M-9 -4h18" stroke="#c5d800" stroke-width="1.2"/><path d="M-6 -5c3 -6 6 2 9 -4M1 -5c2 -5 5 1 7 -3" stroke="#f5e1a0" stroke-width="1.6" fill="none"/>' : treat.item === 'cake' ? '<ellipse cx="0" cy="3" rx="10" ry="2.4" fill="rgba(0,0,0,.2)"/><path d="M-8 3h16v-9l-16 3z" fill="#fff3d6"/><path d="M-8 -3l16 -3v3l-16 3z" fill="#e2778e"/><circle cx="3" cy="-8" r="2.4" fill="#d83a45"/>' : '<ellipse cx="0" cy="3" rx="9" ry="2.2" fill="rgba(0,0,0,.2)"/><path d="M-7 3h14l-3 -10h-8z" fill="#f2cf63"/><path d="M-4 -7h8l-1 -3h-6z" fill="#7a3f1e"/>'}</g>`]);
   const cy0 = +(/translate\([\d.]+ ([\d.]+)\)/.exec(cub) || [0, 0])[1];
-  Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' ? cub + `<text x="${own('bed') ? 54 : 48}" y="${own('bed') ? 168 : 182}" class="rmz">z</text><text x="${own('bed') ? 46 : 40}" y="${own('bed') ? 158 : 172}" class="rmz" style="font-size:16px">Z</text>` : cub]);
+  Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' ? cub + (ds.i ? rmZzz(A[1] + 26 * rmIK('d', ds), A[2] - 112 * rmIK('d', ds), 1.15) : `<text x="${own('bed') ? 54 : 48}" y="${own('bed') ? 168 : 182}" class="rmz">z</text><text x="${own('bed') ? 46 : 40}" y="${own('bed') ? 158 : 172}" class="rmz" style="font-size:16px">Z</text>`) : cub]);
   Z.sort((a, b) => a[0] - b[0]).forEach(z => { s += z[1]; });
   if (dark) s += `<rect width="360" height="230" fill="rgba(6,10,28,${ph === 'sleep' ? (lamp ? .32 : .45) : (lamp ? .1 : .3)})"/>`;
   if (dark) s += lamp ? `<ellipse cx="318" cy="130" rx="120" ry="95" fill="url(#rgGlow${q})"/><ellipse cx="300" cy="200" rx="90" ry="24" fill="url(#rgGlow${q})" opacity=".7"/>` : `<ellipse cx="180" cy="40" rx="${ph === 'sleep' ? 40 : 110}" ry="${ph === 'sleep' ? 30 : 80}" fill="url(#rgGlow${q})" opacity="${ph === 'sleep' ? .3 : .8}"/>`;
@@ -2877,7 +2904,7 @@ VIEWS.room = () => {
   if (up) S.then = () => toast(up);
   const pose = (w, st) => sc.ph === 'sleep' ? 'sleep' : w === 'd' && !st.i ? 'egg' : w === 'd' && sc.ph === 'am' ? 'stretch' : 'sit';
   const pet = (w, st, nm, list) => { const ps = pose(w, st), k = w === 'd' ? [1.25, 1.15, 1.02, .9][st.i] : [1.1, 1, .9][st.i];
-    return `<div class="rmpet"><svg viewBox="-80 -152 160 162" role="img" aria-label="${esc(nm)}（${st.n}）">${rmRes(w, st, ps, 0, 2, k, ps === 'sleep' ? 'rmzz' : ps === 'egg' ? '' : 'rmme', { ik: 1 })}</svg>
+    return `<div class="rmpet"><svg viewBox="-80 -152 160 162" role="img" aria-label="${esc(nm)}（${st.n}）">${rmRes(w, st, ps, 0, 2, k, ps === 'sleep' ? 'rmzz' : ps === 'egg' ? '' : 'rmme', { card: 1 })}${ps === 'sleep' ? rmZzz(w === 'd' ? 26 : 22, w === 'd' ? -108 : -96, .9) : ''}</svg>
     <div class="rmpn"><b>${esc(nm)}</b><span class="rmtag">${st.n}</span></div>
     <div class="rmdots">${list.map((x, i) => `<i class="${i <= st.i ? 'on' : ''}" title="${x.n}"></i>`).join('')}</div>
     ${st.nx ? `<div class="rmbar"><i style="width:${Math.round(st.pr * 100)}%"></i></div><span class="muted rmnx">${st.i || w === 't' ? `「${st.nx.n}」まで` : '生まれるまで'} あと <b class="num">${st.need}</b>pt</span>` : '<span class="muted rmnx">いちばん大きくなりました</span>'}</div>`; };

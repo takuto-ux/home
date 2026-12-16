@@ -12,5 +12,13 @@
   tiger_child_sit.png tiger_child_lie.png tiger_child_sleep.png
   tiger_young_sit.png tiger_young_lie.png tiger_young_sleep.png
 
-今あるもの: dragon_baby_sit.png / tiger_baby_sit.png（Takuさんの画像を切り抜いたもの）。
+今あるもの（Takuさんの画像を切り抜いたもの）:
+  おすわり: dragon_baby/child/young_sit.png, tiger_baby/child/young_sit.png（リュウのわかものは赤い方）
+  寝ている姿: dragon_*_sleep.png は3段階とも同じ絵（巣と毛布は外した）、tiger_*_sleep.png も3段階とも同じ絵
 同じ段階でほかの姿勢の画像がないときは、寝ている姿以外はおすわり画像で代用します。
+大きさは段階ごとにアプリ側で変えています（app.js の rmIK）。
+
+動き（まばたき・しっぽ・腕・羽、寝姿の羽や耳のぴくっ）は anim/ の部品で作っています。
+部品は /home/claude/anim の spec.py と build.py で、上のPNGから作り直せます。
+同じ名前のPNGを差し替えたら、app.js の RM_ANIM のその行を消すか、部品を作り直して位置を合わせてください
+（位置がずれたまま動くと、目や羽がずれて見えます）。
