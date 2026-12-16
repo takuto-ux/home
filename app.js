@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216r';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216s';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2298,7 +2298,7 @@ function srchAll(q) {
   RECIPES.forEach(r => { if (hit(r.name, r.cat, r.tags, r.ing)) R.recipe.push({ t: r.name, s: `今日のおすすめ · ${r.cat || ''} · 約${r.min}分`, act: 'srRcp', id: r.id }); });
   Object.entries(SRCH.dia || {}).sort((a, b) => b[0].localeCompare(a[0])).forEach(([d, v]) => {
     const c = v.claude || {}, all = txt(c.summary, c.did, c.withClaude, c.next, v.mine && v.mine.text);
-    if (norm(all).includes(k)) R.diary.push({ t: md(d), s: snip(all, q), act: 'srDia', id: d });
+    if (norm(all).includes(k)) R.diary.push({ t: md(d), s: snip(all, q), act: 'srDia', id: d, th: v.mine && v.mine.th });
   });
   const t = today(), near = (a, b) => (a.d >= t) !== (b.d >= t) ? (a.d >= t ? -1 : 1) : a.d >= t ? a.d.localeCompare(b.d) : b.d.localeCompare(a.d);
   const sch = SRCH.sch || { events: [], todos: [] }, seen = new Set();
@@ -2317,7 +2317,7 @@ function srchHtml() {
   return stHtml + SR_T.filter(([x]) => R[x].length).map(([x, l, ic]) => {
     const xs = R[x], more = S.srAll === x ? xs : xs.slice(0, 6);
     return `<div class="sec"><h3>${IC[ic] || ''}${l}<span class="muted" style="font-weight:500;margin-left:6px">${xs.length}件</span></h3>${x === 'ev' || x === 'todo' ? '<span class="muted">スケジュールで開きます</span>' : ''}</div>
-    <div class="card">${more.map(it => it.href ? `<a class="srr" href="${it.href}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span class="muted">${esc(it.s)}</span>${IC.ext}</a>` : `<button class="srr" data-act="${it.act}" data-id="${esc(it.id)}"><b>${esc(it.t)}</b><span class="muted">${esc(it.s)}</span>${IC.right}</button>`).join('')}
+    <div class="card">${more.map(it => it.href ? `<a class="srr" href="${it.href}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span class="muted">${esc(it.s)}</span>${IC.ext}</a>` : `<button class="srr" data-act="${it.act}" data-id="${esc(it.id)}">${it.th && /^data:image\/jpeg;base64,/.test(it.th) ? `<img class="srth" src="${esc(it.th)}" alt="">` : ''}<b>${esc(it.t)}</b><span class="muted">${esc(it.s)}</span>${IC.right}</button>`).join('')}
     ${xs.length > more.length ? `<button class="lnk srm" data-act="srAll" data-v="${x}">ほか${xs.length - more.length}件を表示</button>` : ''}</div>`;
   }).join('');
 }
