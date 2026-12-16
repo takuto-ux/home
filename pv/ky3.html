@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>ky check</title><style>body{font:12px sans-serif;margin:4px}#s{position:sticky;top:0;background:#ff0;padding:4px;font-size:14px}.g{display:flex;flex-wrap:wrap}figure{width:150px;margin:3px;border:1px solid #ccc}img{width:150px;height:110px;object-fit:cover;display:block}figcaption{padding:2px;word-break:break-all}.bad{background:#fcc}</style><div id=s>…</div><div class=g id=g></div><script>
+const L=[["x", "Helianthus", "Helianthus"], ["x", "Sunflower", "Sunflower"], ["x", "Old Town Square", "Old Town Square"], ["x", "Prague Castle", "Prague Castle"], ["x", "Old Town Bridge Tower", "Old Town Bridge Tower"], ["x", "Shirakawa-gō", "Shirakawa-gō"], ["x", "Ogimachi", "Ogimachi"], ["x", "Morning glory", "Morning glory"], ["x", "Hibiscus syriacus", "Hibiscus syriacus"], ["x", "Zinnia elegans", "Zinnia elegans"]];let KYI={};const kyBusy={};const route=()=>'x';const localStorage={setItem(){}};
+const kyTxt = h => { const e = document.createElement('div'); e.innerHTML = String(h || ''); return (e.textContent || '').replace(/\s+/g, ' ').trim(); };
+async function kyImgLoad(en) {
+  const c = KYI[en]; if ((c && (c.u || Date.now() - c.at < 864e5)) || kyBusy[en]) return; kyBusy[en] = 1;
+  try {
+    const j = await (await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=900&titles=' + encodeURIComponent(en))).json();
+    const p = Object.values((j.query || {}).pages || {})[0] || {};
+    let r = { at: Date.now() };
+    if (p.pageimage && p.thumbnail) {
+      const k = await (await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata|url&iiextmetadatafilter=Artist|LicenseShortName&titles=' + encodeURIComponent('File:' + p.pageimage))).json();
+      const q = Object.values((k.query || {}).pages || {})[0] || {}, ii = (q.imageinfo || [])[0], em = (ii && ii.extmetadata) || {};
+      const lic = kyTxt((em.LicenseShortName || {}).value), art = kyTxt((em.Artist || {}).value);
+      if (ii && /public domain|^pd|cc0|cc[ -]by/i.test(lic)) r = { at: Date.now(), u: p.thumbnail.source, w: p.thumbnail.width, h: p.thumbnail.height, a: art.slice(0, 60) || '作者不明', l: lic, p: ii.descriptionurl };
+    }
+    KYI[en] = r; localStorage.setItem('hm_kyimg', JSON.stringify(KYI));
+  } catch (e) { window.lastErr=String(e); console.log(en,e) } finally { delete kyBusy[en]; if (route() === 'kyoyo') { document.querySelectorAll('[data-kyimg]').forEach(x => { if (x.dataset.kyimg === en) x.outerHTML = kyImgHtml(en); }); } }
+}
+let ok=0,bad=[];(async()=>{const st=+(location.hash.slice(1)||0);for(const [c,en,ja] of L.slice(st)){await kyImgLoad(en);await new Promise(r=>setTimeout(r,3000));const r=KYI[en];const f=document.createElement('figure');if(r&&r.u){ok++;f.innerHTML='<img src="'+r.u+'"><figcaption>'+c+' '+ja+'<br>'+r.a+' / '+r.l+'</figcaption>';}else{bad.push(c+':'+en);f.className='bad';f.innerHTML='<figcaption>'+c+' '+ja+' '+en+'<br>NG</figcaption>';}g.appendChild(f);s.textContent='OK '+ok+'/'+L.length+' NG: '+bad.join(', ');}s.textContent='DONE OK '+ok+'/'+L.length+' NG: '+bad.join(', ');})();
+</script>
