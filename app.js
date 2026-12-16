@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216t';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216u';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2820,6 +2820,27 @@ function rmRes(who, st, pose, x, y, k, cls, o = {}) {
   return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
 }
 
+// 天気の小物（描いた絵）
+function rmTeru(x, y, wet) {
+  const sw = rmCalm() ? '' : `<animateTransform attributeName="transform" type="rotate" values="-5 ${x} ${y};6 ${x} ${y};-5 ${x} ${y}" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="3.6s" repeatCount="indefinite"/>`;
+  const hy = y + 13.5;
+  return `<g>${sw}<path d="M${x} ${y}V${hy - 4.4}" stroke="#8a8075" stroke-width=".45"/><path d="M${x - 2.8} ${hy + 2.6}C${x - 4.2} ${hy + 7} ${x - 7.6} ${hy + 11.5} ${x - 7.4} ${hy + 13}Q${x - 3.6} ${hy + 11.6} ${x} ${hy + 13.4}Q${x + 3.6} ${hy + 11.6} ${x + 7.4} ${hy + 13}C${x + 7.6} ${hy + 11.5} ${x + 4.2} ${hy + 7} ${x + 2.8} ${hy + 2.6}Z" fill="#f4f1ea"/><path d="M${x - 1} ${hy + 6}l-.9 6.6M${x + 2.4} ${hy + 6}l1.6 6.4" stroke="#d9d3c6" stroke-width=".4"/>
+  <circle cx="${x}" cy="${hy}" r="4.5" fill="#fbf9f4"/><circle cx="${x - 1.6}" cy="${hy - .3}" r=".5" fill="#3a3330"/><circle cx="${x + 1.6}" cy="${hy - .3}" r=".5" fill="#3a3330"/><path d="M${x - 1.2} ${hy + 1.3}q1.2 ${wet ? .4 : 1.1} 2.4 0" stroke="#3a3330" stroke-width=".45" fill="none"/><circle cx="${x - 2.8}" cy="${hy + 1}" r=".75" fill="#f6a8a0" opacity=".7"/><circle cx="${x + 2.8}" cy="${hy + 1}" r=".75" fill="#f6a8a0" opacity=".7"/>
+  <path d="M${x - 2.9} ${hy + 3.4}Q${x} ${hy + 4.6} ${x + 2.9} ${hy + 3.4}" stroke="#d9473a" stroke-width="1" fill="none"/><path d="M${x + 1.6} ${hy + 4}l1.4 2.6M${x + 1.6} ${hy + 4}l-.4 2.8" stroke="#d9473a" stroke-width=".7"/></g>`;
+}
+const rmShades = (x, y) => `<g><path d="M${x - 8.6} ${y - 1.8}L${x - 11} ${y - 3.6}M${x + 8.6} ${y - 1.8}L${x + 11} ${y - 3.6}" stroke="#222" stroke-width=".6"/><ellipse cx="${x}" cy="${y + .3}" rx="9" ry=".7" fill="rgba(0,0,0,.18)"/>
+  <path d="M${x - 8.6} ${y - 2.4}h7.2q-.2 3.4 -3.6 3.6q-3.4 -.2 -3.6 -3.6z" fill="#1e2530"/><path d="M${x + 1.4} ${y - 2.4}h7.2q-.2 3.4 -3.6 3.6q-3.4 -.2 -3.6 -3.6z" fill="#1e2530"/><path d="M${x - 1.4} ${y - 2.1}q1.4 -.8 2.8 0" stroke="#1e2530" stroke-width=".6" fill="none"/>
+  <path d="M${x - 7.4} ${y - 1.8}l2 0M${x + 2.6} ${y - 1.8}l2 0" stroke="#9fb6d8" stroke-width=".5" opacity=".8"/></g>`;
+const rmSnowman = (x, y) => `<g><ellipse cx="${x}" cy="${y - .4}" rx="8" ry="1.6" fill="#f4f7fb"/><circle cx="${x}" cy="${y - 4.6}" r="4.8" fill="#fbfdff"/><circle cx="${x}" cy="${y - 11.6}" r="3.4" fill="#fbfdff"/><path d="M${x - 2.6} ${y - 14}h5.2l-.7 -3.3h-3.8z" fill="#3a5a8c"/>
+  <path d="M${x - 3.2} ${y - 8.9}q3.2 1.4 6.4 0" stroke="#d9473a" stroke-width="1.2" fill="none"/><path d="M${x + 2.2} ${y - 8.6}l1 3" stroke="#d9473a" stroke-width="1.1"/><circle cx="${x - 1.1}" cy="${y - 12.2}" r=".45" fill="#2a2a2a"/><circle cx="${x + 1.1}" cy="${y - 12.2}" r=".45" fill="#2a2a2a"/><path d="M${x} ${y - 11.4}l2.4 .6 -2.4 .5z" fill="#f08a3a"/>
+  <circle cx="${x}" cy="${y - 5.6}" r=".45" fill="#2a2a2a"/><circle cx="${x}" cy="${y - 3.4}" r=".45" fill="#2a2a2a"/><path d="M${x - 4.4} ${y - 6.4}l-3.4 -2.6M${x + 4.4} ${y - 6.4}l3.4 -2.6" stroke="#6b4a32" stroke-width=".55"/></g>`;
+// 閉じた傘。(x,y)は持ち手の上、r は傾き、floor なら先にしずく
+function rmUmb(x, y, r, k, floor) {
+  return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${floor ? '<ellipse cx="0" cy="38.6" rx="5.2" ry="1.1" fill="#9cc7e8" opacity=".55"/>' : ''}
+  <path d="M-2.6 2.4C-2.6 -1 2.2 -1 2.2 2.4V5.6" stroke="#5a3a24" stroke-width="1.5" fill="none"/>
+  <path d="M0 5.4C3.6 9 4.6 20 3.1 33L-3.1 33C-4.6 20 -3.6 9 0 5.4Z" fill="#2f6f8f"/><path d="M0 6C1.2 14 1.4 24 .9 33M0 6C-1 14 -1.6 24 -1.2 33" stroke="#24566f" stroke-width=".5" fill="none"/><path d="M-3.6 17.6Q0 18.8 3.7 17.6L3.6 19.6Q0 20.8 -3.7 19.6Z" fill="#e8c35a"/>
+  <path d="M-.5 33h1l-.2 5.4h-.6z" fill="#3b2a20"/>${floor ? '<path d="M3.4 30q.9 1.6 0 2.4q-.9 -.8 0 -2.4z" fill="#bfe0f6"/><path d="M-3 25q.7 1.3 0 1.9q-.7 -.6 0 -1.9z" fill="#bfe0f6"/>' : ''}</g>`;
+}
 // おへや（画像版）：背景は Taku さんの部屋の絵。窓ガラスは透明で、うしろにアプリの空と天気を描く
 const RM_BGI = true;
 const RMI_IT = 'img/room/item/';
@@ -2844,7 +2865,7 @@ function rmImgRoom(o) {
   s += '</g></g>';
   // 窓の外の家並み（絵の写真部分）。時間帯で色を変える
   const ot = ph === 'am' ? (gray ? '#c9ccd0' : '#fff3e2') : ph === 'day' ? (gray ? '#bfc4ca' : '') : ph === 'eve' ? (gray ? '#9b8a86' : '#d79a7c') : ph === 'night' ? '#273055' : '#1b2142';
-  s += `<g clip-path="url(#rgG${q})" style="isolation:isolate"><image href="img/room/bg/outside.webp?v=${APP_VER}" x="101.45" y="42.19" width="81.56" height="73.93" preserveAspectRatio="none"/>${ot ? `<rect x="101" y="42" width="82" height="74" fill="${ot}" style="mix-blend-mode:multiply"/>` : ''}${dark ? [[112, 104], [118, 106], [150, 109], [158, 107], [170, 104]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="1.4" fill="#ffd77a" opacity=".85"/>`).join('') : ''}</g>`;
+  s += `<g clip-path="url(#rgG${q})" style="isolation:isolate"><image href="img/room/bg/outside.webp?v=${APP_VER}" x="101.45" y="42.19" width="81.56" height="73.93" preserveAspectRatio="none"/>${wx === 'snow' ? rmSnowman(168, 116.5) : ''}${ot ? `<rect x="101" y="42" width="82" height="74" fill="${ot}" style="mix-blend-mode:multiply"/>` : ''}${dark ? [[112, 104], [118, 106], [150, 109], [158, 107], [170, 104]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="1.4" fill="#ffd77a" opacity=".85"/>`).join('') : ''}</g>`;
   s += `<image href="img/room/bg/room.webp?v=${APP_VER}" x="0" y="0" width="360" height="230" preserveAspectRatio="none"/>`;
   // 時間帯と天気で部屋の色を変える（窓の外は除く）
   const tint = ph === 'am' ? (gray ? '#e4e2de' : '#fff0dc') : ph === 'day' ? (gray ? '#dcdfe4' : '') : ph === 'eve' ? (gray ? '#d9b9a2' : '#f7bf92') : ph === 'night' ? '#7d84ad' : '#5d6491';
@@ -2860,6 +2881,9 @@ function rmImgRoom(o) {
       + `<g stroke="#1d1d1f" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r1 = R * (i % 3 ? .78 : .7), r2 = R * .9; return `<line x1="${(cx + r1 * Math.sin(a)).toFixed(2)}" y1="${(cy - r1 * Math.cos(a)).toFixed(2)}" x2="${(cx + r2 * Math.sin(a)).toFixed(2)}" y2="${(cy - r2 * Math.cos(a)).toFixed(2)}" stroke-width="${i % 3 ? .45 : .65}"/>`; }).join('')}
       <line x1="${cx}" y1="${cy}" x2="${(cx + R * .5 * Math.sin(hh * Math.PI / 180)).toFixed(2)}" y2="${(cy - R * .5 * Math.cos(hh * Math.PI / 180)).toFixed(2)}" stroke-width=".9"/><line x1="${cx}" y1="${cy}" x2="${(cx + R * .74 * Math.sin(mm * Math.PI / 180)).toFixed(2)}" y2="${(cy - R * .74 * Math.cos(mm * Math.PI / 180)).toFixed(2)}" stroke-width=".6"/></g><circle cx="${cx}" cy="${cy}" r=".7" fill="#1d1d1f"/>`; }
   if (own('pic')) s += `<rect x="231" y="27.5" width="28" height="37.3" fill="rgba(0,0,0,.16)"/>` + im('pic', 229.6, 26, 28, 37.3);
+  // 天気の小物：くもり・雨・雷はてるてる坊主、晴れの朝昼は窓辺にサングラス
+  if (wx === 'cloud' || wx === 'fog' || wx === 'rain' || wx === 'thunder') s += rmTeru(121, 42.5, wx === 'rain' || wx === 'thunder');
+  if ((wx === 'sun' || wx === 'partly') && (ph === 'am' || ph === 'day')) s += rmShades(141.5, 125.2);
   const tp = []; trips.slice().reverse().forEach(b => { if (!tp.some(t => t.item === b.item)) tp.unshift(b); });
   tp.slice(-2).forEach((b, i) => { const [x, y, r] = [[260.5, 22, -6], [268, 43, 5]][i], w = 17.6, h = 22; s += `<g transform="rotate(${r} ${x + w / 2} ${y + h / 2})"><rect x="${x + .9}" y="${y + 1}" width="${w}" height="${h}" rx=".6" fill="rgba(0,0,0,.24)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".6" fill="#fbf8f2"/>${im('trip_' + b.item, x + 1.2, y + 1.2, w - 2.4, h - 3.4)}</g>`; });
   // 床のもの（奥から順に）
@@ -2872,6 +2896,8 @@ function rmImgRoom(o) {
   // 机は右の壁ぎわ（扉の前）。ランプは机の右へずらして机を照らす
   if (dsk) Z.push([204, `<path d="M271 194.6L333 208.4L346.5 198.6L286 186.4z" fill="rgba(0,0,0,.13)"/>` + im('desk', 268, 155, 82, 52.92)]);
   if (lamp) Z.push([212, `<ellipse cx="${318 + lx}" cy="213" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/><g transform="translate(${607.2 + lx} 0) scale(-1 1)">${im('lamp', 270.6, 104.1, 66.3, 115)}</g>`]);
+  // 雨の日は傘：机があれば机の前の縁に掛け、なければ右手前に立てかける
+  if (wx === 'rain' || wx === 'thunder') Z.push(dsk ? [206, rmUmb(321.5, 165.4, 0, 1.05, 0)] : [226, rmUmb(339, 189, -11, 1.1, 1)]);
   // 住人（床に立つ位置）
   const dk = [.72, .42, .44, .46][ds.i] * (ds.i ? .86 : 1);
   const A = !ds.i ? ['egg', tbl ? 168 : 206, tbl ? 214 : 204] : ph === 'sleep' ? ['sleep', bd ? 72 : 86, bd ? 184 : 206] : ph === 'am' ? ['stretch', tbl ? 170 : 236, tbl ? 218 : 214] : ph === 'eve' ? ['sit', 168, 184]
@@ -2973,27 +2999,100 @@ function rmScene() {
   const doing2 = !two ? '' : ph === 'sleep' ? 'となりで丸くなって寝ている' : ph === 'am' ? '窓の外をじっと見ている' : ph === 'day' ? 'ひなたで昼寝している' : ph === 'eve' ? 'となりで夕日を見ている' : 'そばでくつろいでいる';
   return { svg: s, ph, doing: `${esc(nm)}は${doing}${two ? `。${esc(nm2)}は${doing2}` : ''}` };
 }
+// お祝いの演出（リュウの誕生・タイガを迎えた日）。見たら health に rm:seen:* を残して同期し、ほかの端末でも二度出さない
+const rmSeen = k => !!get('health', 'rm:seen:' + k);
+const rmSetSeen = k => { if (!rmSeen(k)) put('health', { id: 'rm:seen:' + k, t: 'rmseen', k, at: Date.now() }); };
+let rmCQ = [], rmCOpen = false;
+function rmCeleQ(kind, o = {}) { if (rmCQ.some(c => c.kind === kind)) return; rmCQ.push({ kind, ...o }); if (!rmCOpen) setTimeout(rmCeleNext, 60); }
+function rmCeleNext() {
+  const c = rmCQ.shift();
+  if (!c) return;
+  if (c.kind === 'toast') { toast(c.msg); rmCeleNext(); return; }
+  rmCOpen = true;
+  const cf = rmCfg(), calm = rmCalm(), q = 'rc' + (++rmAid), ds = rmDStage();
+  const conf = calm ? '' : Array.from({ length: 34 }, (_, i) => `<i style="left:${(i * 29 + 7) % 100}%;background:${['#f29b6b', '#ffd76a', '#e8603a', '#7cc6a4', '#8fb7ff', '#f6a8c8'][i % 6]};animation-delay:${(c.kind === 'hatch' ? 2.2 : 1.4) + (i % 9) * .13}s;animation-duration:${2.4 + (i % 5) * .35}s;--r:${(i % 2 ? 1 : -1) * (180 + i * 23)}deg;--x:${(i % 7 - 3) * 14}px"></i>`).join('');
+  const star = (x, y, r, d) => `<path class="rmc-st" style="animation-delay:${d}s" d="M${x} ${y - r}L${x + r * .28} ${y - r * .28}L${x + r} ${y}L${x + r * .28} ${y + r * .28}L${x} ${y + r}L${x - r * .28} ${y + r * .28}L${x - r} ${y}L${x - r * .28} ${y - r * .28}Z" fill="#ffe27a"/>`;
+  let stage, title, sub, lab;
+  if (c.kind === 'hatch') {
+    const egg = 'M0 -46C15 -46 23 -26 23 -15C23 -3 13 2 0 2C-13 2 -23 -3 -23 -15C-23 -26 -15 -46 0 -46Z';
+    const spots = '<ellipse cx="-8" cy="-30" rx="4.6" ry="3" fill="#e2552e" opacity=".85"/><ellipse cx="7" cy="-36" rx="3.4" ry="2.4" fill="#e2552e" opacity=".85"/><ellipse cx="10" cy="-20" rx="4.8" ry="3.4" fill="#e2552e" opacity=".85"/><ellipse cx="-12" cy="-14" rx="3.6" ry="2.6" fill="#e2552e" opacity=".85"/><ellipse cx="1" cy="-9" rx="3" ry="2" fill="#e2552e" opacity=".85"/>';
+    const zig = 'L23 -24L14 -20L8 -27L1 -20L-6 -27L-13 -20L-23 -24';
+    stage = `<svg viewBox="-110 -165 220 185" class="rmc-sv" aria-hidden="true"><defs><radialGradient id="${q}g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff8ea"/><stop offset=".6" stop-color="#ffe2b6"/><stop offset="1" stop-color="#eeb878"/></radialGradient>
+      <clipPath id="${q}t"><path d="M-40 -80H40V-24${zig}Z"/></clipPath><clipPath id="${q}b"><path d="M-40 20H40V-24${zig}Z"/></clipPath>
+      <radialGradient id="${q}f"><stop offset="0" stop-color="#fff6d8"/><stop offset=".5" stop-color="#ffd98a" stop-opacity=".7"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient></defs>
+      <ellipse cx="0" cy="4" rx="62" ry="9" fill="#000" opacity=".16"/>
+      <g class="rmc-baby">${rmRes('d', { ...RM_DST[1], i: 1, pr: 0 }, 'sit', 0, 4, 1.15, '', { card: 1 })}</g>
+      <g transform="translate(0 4) scale(1.35)"><g class="rmc-egg"><path d="${egg}" fill="url(#${q}g)"/>${spots}<ellipse cx="-8" cy="-33" rx="4" ry="8" fill="#fff" opacity=".55" transform="rotate(20 -8 -33)"/>
+        <path class="rmc-ck" style="animation-delay:.55s" d="M-4 -46l3 7 -5 5 6 4 -3 7" stroke="#6e3a1c" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
+        <path class="rmc-ck" style="animation-delay:1.05s" d="M9 -31l-5 4 6 3 -4 6 5 3" stroke="#6e3a1c" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+        <path class="rmc-ck" style="animation-delay:1.5s" d="M-23 -24L-13 -20L-6 -27L1 -20L8 -27L14 -20L23 -24" stroke="#6e3a1c" stroke-width="1.3" fill="none" stroke-linejoin="round"/></g>
+        <g class="rmc-h rmc-ht"><g clip-path="url(#${q}t)"><path d="${egg}" fill="url(#${q}g)"/>${spots}</g></g>
+        <g class="rmc-h rmc-hb"><g clip-path="url(#${q}b)"><path d="${egg}" fill="url(#${q}g)"/>${spots}</g></g></g>
+      <circle class="rmc-fl" cx="0" cy="-40" r="60" fill="url(#${q}f)"/>
+      ${star(-70, -110, 9, 2.4)}${star(74, -96, 7, 2.7)}${star(-54, -40, 6, 3)}${star(62, -30, 8, 2.55)}${star(4, -150, 6, 2.9)}</svg>`;
+    title = `${esc(cf.name)}が生まれました！`;
+    sub = 'これまでに貯めたポイントが100ptに届きました。これから少しずつ大きくなります。' + (c.extra ? `<br>${esc(c.extra)}` : '');
+    lab = `${cf.name}の誕生`;
+  } else {
+    stage = `<svg viewBox="-120 -165 240 185" class="rmc-sv" aria-hidden="true">
+      <ellipse cx="0" cy="4" rx="96" ry="10" fill="#000" opacity=".15"/>
+      <g class="rmc-side">${rmRes('d', ds, ds.i ? 'sit' : 'egg', -66, 4, .8, '', { card: 1, ik: ds.i ? .58 : .5 })}</g>
+      <g class="rmc-baby rmc-tg">${rmRes('t', { ...RM_TST[0], i: 0, pr: 0 }, 'sit', 22, 4, 1.05, '', { card: 1, ik: .78 })}</g>
+      <g class="rmc-box"><g class="rmc-lid"><rect x="-10" y="-62" width="64" height="14" rx="3" fill="#e8603a"/><rect x="16" y="-62" width="12" height="14" fill="#ffd76a"/><path d="M22 -62c-10 -14 -22 -6 -12 0M22 -62c10 -14 22 -6 12 0" stroke="#ffd76a" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+        <rect x="-6" y="-48" width="56" height="50" rx="3" fill="#f07a4e"/><rect x="16" y="-48" width="12" height="50" fill="#ffd76a"/><rect x="-6" y="-48" width="56" height="5" fill="#000" opacity=".12"/></g>
+      ${star(-96, -118, 8, 1.6)}${star(98, -108, 9, 1.9)}${star(-18, -150, 6, 2.1)}${star(84, -40, 6, 1.75)}${star(-100, -50, 6, 2.2)}</svg>`;
+    title = `ようこそ、${esc(cf.name2)}！`;
+    sub = `${esc(cf.name)}に仲間ができました。これからは2匹でいっしょに暮らします。` + (c.extra ? `<br>${esc(c.extra)}` : '');
+    lab = `${cf.name2}を迎えた日`;
+  }
+  const el = document.createElement('div');
+  el.className = 'rmcl ' + (c.kind === 'hatch' ? 'hatch' : 'tiger') + (calm ? ' calm' : '');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', lab);
+  el.innerHTML = `<div class="rmc-cf">${conf}</div><div class="rmc-in"><button class="rmc-sk" type="button">スキップ</button>${stage}<div class="rmc-tx"><h2>${title}</h2><p>${sub}</p><button class="btn pri rmc-ok" type="button">よろしくね！</button></div></div>`;
+  document.body.appendChild(el);
+  const close = () => { if (!el.isConnected) return; el.remove(); document.removeEventListener('keydown', key); rmCOpen = false; setTimeout(rmCeleNext, 200); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  el.querySelector('.rmc-sk').onclick = close; el.querySelector('.rmc-ok').onclick = close;
+  el.addEventListener('click', e => { if (e.target === el && (calm || el.classList.contains('end'))) close(); });
+  setTimeout(() => el.classList.add('end'), calm ? 0 : c.kind === 'hatch' ? 2800 : 2100);
+  el.querySelector('.rmc-ok').focus({ preventScroll: true });
+}
 VIEWS.room = () => {
   loadWx(); loadGym(); rmLoadDiary();
   const { got, bought } = rmTick();
-  if (got.length || bought) S.then = () => toast(bought ? (bought.id === 'tiger' ? `${rmCfg().name2}（トラの赤ちゃん）がやってきました` : `${rmCfg().name}が「${bought.name}」を買いました`) : `${got.map(a => a.name).join('・')} で +${got.reduce((s, a) => s + a.pts, 0)}pt`);
+  if (got.length || (bought && bought.id !== 'tiger')) S.then = () => toast(bought && bought.id !== 'tiger' ? `${rmCfg().name}が「${bought.name}」を買いました` : `${got.map(a => a.name).join('・')} で +${got.reduce((s, a) => s + a.pts, 0)}pt`);
   const c = rmCfg(), t = today(), bal = rmBal(), sc = rmScene(), g = rmGoal(), who = rmWho();
-  // 成長：段階が上がったら知らせる（前回見た段階は端末ごとに覚える）
-  const ds = rmDStage(), ts = rmTStage();
+  // 成長：段階が上がったら知らせる（前回見た段階は端末ごとに覚える）。誕生とタイガを迎えた日は演出で見せる（見たら同期される印を残す）
+  const ds = rmDStage(), ts = rmTStage(), tg = get('health', 'rm:b:tiger');
   let seen = null; try { seen = JSON.parse(localStorage.getItem('hm_rmstg') || 'null'); } catch (e) { }
-  const up = seen && ds.i > seen.d ? (ds.i === 1 ? `${c.name}がたまごから生まれました！` : `${c.name}が「${ds.n}」に成長しました`) : seen && ts && ts.i > (seen.t || 0) ? `${c.name2}が「${ts.n}」に成長しました` : '';
+  const dUp = !!(seen && ds.i > seen.d), tUp = !!(seen && ts && ts.i > (seen.t || 0));
+  let hatch = false, welcome = false;
+  if (ds.i >= 1 && !rmSeen('hatch')) { hatch = !!(seen && seen.d < 1); rmSetSeen('hatch'); }
+  if (tg && !rmSeen('tiger')) { welcome = Date.now() - (tg.at || 0) < 3 * 864e5; rmSetSeen('tiger'); }
   localStorage.setItem('hm_rmstg', JSON.stringify({ d: ds.i, t: ts ? ts.i : 0 }));
-  if (up) S.then = () => toast(up);
+  const dMsg = dUp && ds.i >= 2 ? `${c.name}も「${ds.n}」に成長しました` : '';
+  if (hatch) rmCeleQ('hatch', { extra: dMsg });
+  if (welcome) rmCeleQ('tiger', { extra: hatch ? '' : dMsg });
+  const up = !hatch && !welcome && dUp ? (ds.i === 1 ? `${c.name}がたまごから生まれました！` : `${c.name}が「${ds.n}」に成長しました`) : tUp && !welcome ? `${c.name2}が「${ts.n}」に成長しました` : '';
+  if (up) { if (hatch || welcome) rmCeleQ('toast', { msg: up }); else S.then = () => toast(up); }
   const pose = (w, st) => sc.ph === 'sleep' ? 'sleep' : w === 'd' && !st.i ? 'egg' : w === 'd' && sc.ph === 'am' ? 'stretch' : 'sit';
   const pet = (w, st, nm, list) => { const ps = pose(w, st), k = w === 'd' ? [1.25, 1.15, 1.02, .9][st.i] : [1.1, 1, .9][st.i];
     return `<div class="rmpet"><svg viewBox="-80 -152 160 162" role="img" aria-label="${esc(nm)}（${st.n}）">${rmRes(w, st, ps, 0, 2, k, ps === 'sleep' ? 'rmzz' : ps === 'egg' ? '' : 'rmme', { card: 1 })}${ps === 'sleep' ? rmZzz(w === 'd' ? 26 : 22, w === 'd' ? -108 : -96, .9) : ''}</svg>
     <div class="rmpn"><b>${esc(nm)}</b><span class="rmtag">${st.n}</span></div>
     <div class="rmdots">${list.map((x, i) => `<i class="${i <= st.i ? 'on' : ''}" title="${x.n}"></i>`).join('')}</div>
-    ${st.nx ? `<div class="rmbar"><i style="width:${Math.round(st.pr * 100)}%"></i></div><span class="muted rmnx">${st.i || w === 't' ? `「${st.nx.n}」まで` : '生まれるまで'} あと <b class="num">${st.need}</b>pt</span>` : '<span class="muted rmnx">いちばん大きくなりました</span>'}</div>`; };
+    ${st.nx ? `<div class="rmbar"><i style="width:${Math.round(st.pr * 100)}%"></i></div><span class="muted rmnx">${st.i || w === 't' ? `「${st.nx.n}」まで` : '生まれるまで'} あと <b class="num">${st.need}</b>pt</span>` : '<span class="muted rmnx">いちばん大きくなりました</span>'}${w === 't' ? '<button class="rmrep" data-act="rmReplay" data-k="tiger">迎えた日をもう一度見る</button>' : st.i ? '<button class="rmrep" data-act="rmReplay" data-k="hatch">生まれたときをもう一度見る</button>' : ''}</div>`; };
   const pets = `<div class="card"><div class="pad"><h3 class="rmh">育てる</h3><p class="muted rmnote">これまでに貯めたポイントの合計で育ちます（買い物で使っても減りません）。</p>
     <div class="rmpets">${pet('d', ds, c.name, RM_DST)}${ts ? pet('t', ts, c.name2, RM_TST) : ''}</div></div></div>`;
   const doneX = id => get('health', `rm:x:${t}:${id}`);
   const todayPts = rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0);
+  // 今日の内訳（何で何pt入ったか）
+  const tx = rmX().filter(r => r.d === t).sort((a, b) => (a.at || 0) - (b.at || 0)), sumOf = a => a.reduce((s, r) => s + (+r.p || 0), 0);
+  const txA = tx.filter(r => r.auto), txM = tx.filter(r => !r.auto), spent = sumOf(rmB().filter(b => b.d === t));
+  const hm = at => { const d = new Date(at || 0); return at ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
+  const bdown = `<div class="card"><div class="pad"><h3 class="rmh">今日のポイントの内訳</h3>${tx.length ? `<div class="rmbd">${tx.map(r => `<div class="rmhr"><span><span class="muted num">${hm(r.at)}</span> ${esc(r.name)}<small class="muted">${r.auto ? '記録から自動' : 'タスク'}</small></span><b class="num">+${+r.p || 0}</b></div>`).join('')}
+    <div class="rmhr"><span class="muted">記録から自動（${txA.length}件）</span><b class="num">+${sumOf(txA)}</b></div><div class="rmhr"><span class="muted">タスク（${txM.length}件）</span><b class="num">+${sumOf(txM)}</b></div>
+    <div class="rmhr rmsum"><span>今日の合計</span><b class="num">+${todayPts}pt</b></div>${spent ? `<div class="rmhr"><span class="muted">今日使ったポイント</span><b class="num neg">−${spent}</b></div>` : ''}</div>` : `<p class="muted rmnote">まだありません。タスクをタップしたり、記録を付けたりすると、ここに入ります。</p>`}</div></div>`;
   const row = (id, name, pts, auto) => { const d = doneX(id); return `<button class="rmt ${d ? 'on' : ''}" ${auto ? 'disabled' : `data-act="rmDo" data-id="${esc(id)}"`}><span class="rmck">${d ? IC.check : ''}</span><span class="rmtn">${esc(name)}${auto ? '<small>記録から自動</small>' : ''}</span><b class="num">+${pts}</b></button>`; };
   const hist = [...rmX().map(r => ({ ...r, s: 1 })), ...rmB().map(r => ({ ...r, s: -1 }))].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
   const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const once = i.cat === '家具' || i.cat === 'なかま', own = once && rmOwn(i.id), td = !once && get('health', `rm:b:${i.id}:${t}`);
@@ -3003,6 +3102,7 @@ VIEWS.room = () => {
     <div class="pad"><div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbal"><div><span class="muted">${esc(who)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
     ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>
+  ${bdown}
   ${pets}
   <div class="card"><div class="pad"><h3 class="rmh">今日のタスク</h3><p class="muted rmnote">できたらタップ。ポイントは${esc(who)}のものになります。</p>
     <div class="rmtl">${c.tasks.map(x => row(x.id, x.name, x.pts)).join('')}</div>
@@ -3032,7 +3132,8 @@ Object.assign(ACT, {
     if (ex) { if (rmBal() - ex.p < 0) return toast('もう使ったポイントなので取り消せません'); del('health', k); render(); return; }
     put('health', { id: k, t: 'rmx', d: t, tid: id, name: x.name, p: x.pts, at: Date.now() }); render();
   },
-  rmBuy: el => { const it = RM_SHOP.find(i => i.id === el.dataset.id); if (it && rmBuy(it)) { toast(it.id === 'tiger' ? `${rmCfg().name2}（トラの赤ちゃん）がやってきました` : `「${it.name}」を買いました`); render(); } else toast('ポイントが足りません'); },
+  rmBuy: el => { const it = RM_SHOP.find(i => i.id === el.dataset.id); if (it && rmBuy(it)) { if (it.id !== 'tiger') toast(`「${it.name}」を買いました`); render(); } else toast('ポイントが足りません'); },
+  rmReplay: el => rmCeleQ(el.dataset.k === 'tiger' ? 'tiger' : 'hatch'),
   rmAutoT: el => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', auto: el.checked }); render(); },
   rmEdit: () => rmEditSheet(),
   rmRowDel: el => el.closest('.rmer').remove(),

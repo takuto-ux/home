@@ -600,6 +600,50 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .rmdots{display:flex;gap:6px}.rmdots i{width:8px;height:8px;border-radius:50%;background:var(--line,rgba(127,127,127,.3))}.rmdots i.on{background:#e8603a}
 .rmpet .rmbar{width:100%;max-width:200px}.rmnx{font-size:12px}
 @media (prefers-reduced-motion:reduce){.rmme,.rmzz,.rmegg,.rmzf{animation:none}.rmzf{opacity:.85}}
+.rmcl{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 42%,rgba(255,196,140,.55),rgba(32,22,40,.86) 62%);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:hidden;animation:rmcIn .35s ease-out both}
+.rmc-in{position:relative;width:min(100%,400px);text-align:center;color:#fff}
+.rmc-sv{width:min(82vw,340px);height:auto;stroke:none;overflow:visible;display:block;margin:0 auto}
+.rmc-tx h2{font-size:24px;margin:6px 0 6px;letter-spacing:.02em;text-shadow:0 2px 10px rgba(0,0,0,.25)}
+.rmc-tx p{font-size:14px;line-height:1.6;margin:0 0 16px;opacity:.92}
+.rmc-ok{min-width:160px;justify-content:center}
+.rmc-sk{position:absolute;top:-6px;right:0;background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:99px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+.rmcl.end .rmc-sk{visibility:hidden}
+.rmc-cf{position:absolute;inset:0;pointer-events:none}
+.rmc-cf i{position:absolute;top:-14px;width:8px;height:13px;border-radius:2px;opacity:0;animation-name:rmcCf;animation-timing-function:linear;animation-fill-mode:both}
+.rmc-egg{transform-box:fill-box;transform-origin:50% 100%;animation:rmcShake 1.95s ease-in-out,rmcOut .01s 1.95s forwards}
+.rmc-ck{stroke-dasharray:60;stroke-dashoffset:60;animation:rmcDraw .35s ease-out forwards}
+.rmc-h{opacity:0;transform-box:fill-box;transform-origin:50% 50%}
+.rmc-ht{animation:rmcFlyT .9s 1.95s cubic-bezier(.2,.7,.4,1) both}
+.rmc-hb{animation:rmcFlyB .9s 1.95s ease-in both}
+.rmc-fl{opacity:0;transform-box:fill-box;transform-origin:50% 50%;animation:rmcFlash .9s 1.9s ease-out both}
+.hatch .rmc-baby{transform-box:fill-box;transform-origin:50% 100%;animation:rmcPop .75s 2.05s cubic-bezier(.3,1.5,.5,1) both}
+.hatch .rmc-tx{animation:rmcUp .6s 2.5s ease-out both}
+.rmc-st{transform-box:fill-box;transform-origin:50% 50%;animation:rmcTw 1.7s ease-in-out infinite both}
+.rmc-box{transform-box:fill-box;transform-origin:50% 100%;animation:rmcHop 1.25s ease-in-out,rmcOut .5s 1.5s forwards}
+.rmc-lid{transform-box:fill-box;transform-origin:50% 100%;animation:rmcLid .75s 1.2s cubic-bezier(.2,.7,.4,1) forwards}
+.tiger .rmc-baby{transform-box:fill-box;transform-origin:50% 100%;animation:rmcRise .75s 1.3s cubic-bezier(.3,1.4,.5,1) both}
+.rmc-side{animation:rmcUp .6s .2s ease-out both}
+.tiger .rmc-tx{animation:rmcUp .6s 1.8s ease-out both}
+.rmcl.calm,.rmcl.calm *{animation:none!important}
+.rmcl.calm .rmc-egg,.rmcl.calm .rmc-h,.rmcl.calm .rmc-fl,.rmcl.calm .rmc-box,.rmcl.calm .rmc-st{display:none}
+@keyframes rmcIn{from{opacity:0}}
+@keyframes rmcOut{to{opacity:0}}
+@keyframes rmcShake{0%,20%,38%,100%{transform:rotate(0)}8%{transform:rotate(-4deg)}14%{transform:rotate(4deg)}44%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}56%{transform:rotate(-5deg)}62%{transform:rotate(0)}70%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}80%{transform:rotate(-11deg)}85%{transform:rotate(10deg)}90%{transform:rotate(-7deg)}95%{transform:rotate(4deg)}}
+@keyframes rmcDraw{to{stroke-dashoffset:0}}
+@keyframes rmcFlyT{0%{opacity:0}1%{opacity:1;transform:none}100%{opacity:0;transform:translate(-34px,-58px) rotate(-55deg)}}
+@keyframes rmcFlyB{0%{opacity:0}1%{opacity:1;transform:none}60%{opacity:1}100%{opacity:0;transform:translate(8px,6px) rotate(14deg)}}
+@keyframes rmcFlash{0%{opacity:0;transform:scale(.2)}30%{opacity:1}100%{opacity:0;transform:scale(2.6)}}
+@keyframes rmcPop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+@keyframes rmcUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rmcTw{0%,100%{opacity:0;transform:scale(.2)}50%{opacity:1;transform:scale(1)}}
+@keyframes rmcHop{0%,100%{transform:none}15%{transform:scale(1.08,.9)}30%{transform:translateY(-10px) scale(.96,1.05)}45%{transform:none}60%{transform:scale(1.06,.93)}75%{transform:translateY(-6px)}}
+@keyframes rmcLid{to{opacity:0;transform:translate(34px,-74px) rotate(38deg)}}
+@keyframes rmcRise{from{opacity:0;transform:translateY(26px) scale(.5)}to{opacity:1;transform:none}}
+@keyframes rmcCf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:.85;transform:translate(var(--x),108vh) rotate(var(--r))}}
+.rmbd{display:flex;flex-direction:column;gap:2px}
+.rmbd .rmhr small{margin-left:6px;font-size:11px}
+.rmbd .rmsum{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:700}
+.rmrep{background:none;border:0;color:var(--sub);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:2px}
 .rmst{font-size:14.5px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rmph{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,170,120,.25)}
 .rmbal{display:flex;gap:18px;margin-top:12px}
@@ -654,10 +698,10 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216t"></script>
-<script src="words.js?v=20261216t"></script>
-<script src="toeic.js?v=20261216t"></script>
-<script src="code.js?v=20261216t"></script>
-<script src="app.js?v=20261216t"></script>
+<script src="data.js?v=20261216u"></script>
+<script src="words.js?v=20261216u"></script>
+<script src="toeic.js?v=20261216u"></script>
+<script src="code.js?v=20261216u"></script>
+<script src="app.js?v=20261216u"></script>
 </body>
 </html>
