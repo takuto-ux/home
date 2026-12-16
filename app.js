@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216v';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216w';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -227,6 +227,7 @@ async function sync() {
       if (applyGeoFix()) { changed = true; for (const k of ['travel']) if (Object.keys(PEND[k]).length) merge(k, await api('put', { key: k, recs: PEND[k] })); }
       syncedOnce = true;
       if (syncBuyExp()) changed = true;
+      kkSoon(2000);
       setSync(pendingCount() ? 'wait' : 'ok');
       if (changed) softRender();
       return true;
@@ -662,6 +663,123 @@ function syncBuyExp() {
   });
   return n;
 }
+/* ===== 家計簿アプリへ送る（「買った」にした物だけ。家計簿アプリと同じ Apps Script に、同じやり方で保存する）
+   ・パスワードは家計簿アプリと同じ kk_pass（この端末だけ。ホームの同期には載せない）
+   ・送った記録の対応は shop の 'kk:<支出id>'（t:'kkmap'）に持つ。kid＝家計簿側の id、s＝最後に送った値
+   ・直すときは家計簿側の今の記録を読み、家計簿で手を入れていない項目だけ直す（支払い方法などは家計簿のまま）
+   ・家計簿アプリで消した記録は作り直さない。「戻す」で家計簿側も消す */
+const KK_API = 'https://script.google.com/macros/s/AKfycbxun63HIuJEJAHTD-oKqFPUeA3V8JOKW_i60QUrsazt00p09N9lTzRxSiqHvYXJLqgDGA/exec';
+const KK_CATS = ['食費','外食','日用品','交通費','宿泊費','懇親会','交際費','娯楽','趣味','衣服・美容','医療','通信費','光熱費','家賃','サブスク','教育・書籍','旅行','プレゼント','その他'];
+const KK_CATMAP = { '服・美容': '衣服・美容', '本・学習': '教育・書籍', 'ガジェット': '趣味', 'ファッション': '衣服・美容', '服': '衣服・美容', '美容': '衣服・美容', '本': '教育・書籍' };
+const kkPass = () => localStorage.getItem('kk_pass') || '';
+const kkCfg = () => get('shop', 'kk:cfg');
+const kkOn = () => !!(kkPass() && kkCfg() && kkCfg().on);
+const kkCat = c => KK_CATS.includes(c) ? c : KK_CATMAP[c] || 'その他';
+const kkTag = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return '#h' + h.toString(36); };
+const kkMemo = e => 'ホームの「買った」から' + (e.est ? '・金額は目安' : '') + ' ' + kkTag(e.id);
+const kkWant = e => ({ date: e.d, amount: +e.amt, category: kkCat(e.cat), store: String(e.name || '').slice(0, 200), memo: kkMemo(e) });
+const kkSendable = e => e && !e.del && e.from === 'shop' && /^\d{4}-\d{2}-\d{2}$/.test(e.d || '') && +e.amt > 0 && (kkCfg()?.all || e.d >= (kkCfg()?.since || '9999') || !!get('shop', 'kk:' + e.id)?.kid);
+let kkState = { busy: false, err: '', at: 0 }, kkT;
+async function kkApi(action, data = {}, pw) {
+  let res;
+  try {
+    res = await fetch(KK_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, pass: pw || kkPass(), ...data }) });
+  } catch (e) { throw new Error('通信できませんでした'); }
+  let j; try { j = await res.json(); } catch (e) { throw new Error('家計簿アプリの返事を読めませんでした（' + res.status + '）'); }
+  if (!j.ok) { const er = new Error(j.error || '失敗しました'); if (String(j.error).includes('パスワード')) er.code = 'auth'; throw er; }
+  return j;
+}
+function kkSoon(ms = 1500) { if (!kkOn()) return; clearTimeout(kkT); kkT = setTimeout(kkSync, ms); }
+async function kkSync() {
+  if (!kkOn() || kkState.busy || !navigator.onLine) return;
+  if (pass && !syncedOnce) { kkSoon(4000); return; }   // ホームの同期が済むまで待つ（別の端末で送った分と重ならないように）
+  kkState.busy = true; let n = 0;
+  const months = {};   // 月ごとの家計簿の記録（読むのは1回だけ）
+  const list = async m => months[m] || (months[m] = (await kkApi('list', { month: m })).records || []);
+  try {
+    const xs = exps().filter(kkSendable);
+    for (const e of xs) {
+      const mid = 'kk:' + e.id, mp = get('shop', mid), w = kkWant(e);
+      if (mp && (mp.gone || mp.dup)) continue;
+      if (mp && mp.kid) {
+        const s = mp.s || {};
+        if (['date', 'amount', 'category', 'store', 'memo'].every(k => s[k] === w[k])) continue;
+        const cur = (await list(s.date.slice(0, 7))).find(r => r.id === mp.kid);
+        if (!cur) { put('shop', { ...mp, gone: 1 }); continue; }   // 家計簿アプリで消した → 作り直さない
+        const rec = JSON.parse(JSON.stringify(cur));
+        const same = (a, b) => String(a ?? '') === String(b ?? '');
+        if (same(rec.date, s.date)) rec.date = w.date;
+        if (+rec.amount === +s.amount && !rec.split) { rec.amount = w.amount; if (+rec.myShare === +s.amount) rec.myShare = w.amount; }
+        if (same(rec.category, s.category)) rec.category = w.category;
+        if (same(rec.store, s.store)) rec.store = w.store;
+        if (same(rec.memo, s.memo)) rec.memo = w.memo;
+        await kkApi('save', { record: rec });
+        delete months[String(rec.date).slice(0, 7)];
+        put('shop', { ...mp, s: w }); n++;
+        continue;
+      }
+      // まだ送っていない：同じ印の記録がもうあれば（別の端末が送った）それを使う
+      const tag = kkTag(e.id), mon = w.date.slice(0, 7);
+      let hit = (await list(mon)).find(r => String(r.memo || '').includes(tag));
+      if (!hit && kkCfg()?.all && e.d < (kkCfg()?.since || '')) {
+        // 連携より前の分：同じ日・同じ金額の支出が家計簿にあれば、手で付けた物とみて送らない
+        if ((await list(mon)).some(r => r.type === 'expense' && r.date === w.date && +r.amount === w.amount)) { put('shop', { id: mid, t: 'kkmap', dup: 1 }); continue; }
+      }
+      if (!hit) {
+        const j = await kkApi('save', { record: { date: w.date, type: 'expense', amount: w.amount, myShare: w.amount, method: 'その他', wallet: '', category: w.category, store: w.store, memo: w.memo, items: null, split: null } });
+        delete months[mon];
+        const jid = j.id || (j.record && j.record.id);
+        hit = jid ? { id: jid } : (await list(mon)).find(r => String(r.memo || '').includes(tag));
+        n++;
+      }
+      if (hit && hit.id) put('shop', { id: mid, t: 'kkmap', kid: hit.id, s: w });
+    }
+    // 「戻す」や削除で無くなった支出 → 家計簿側も消す
+    for (const mp of recs('shop').filter(r => r.t === 'kkmap' && r.kid && !r.gone)) {
+      const e = get('shop', mp.id.slice(3));
+      if (e && e.from === 'shop' && +e.amt > 0) continue;
+      const cur = mp.s ? (await list(mp.s.date.slice(0, 7))).find(r => r.id === mp.kid) : null;
+      if (cur) { await kkApi('delete', { id: mp.kid }); delete months[mp.s.date.slice(0, 7)]; n++; }
+      del('shop', mp.id);
+    }
+    recs('shop').filter(r => r.t === 'kkmap' && (r.gone || r.dup) && !exps().some(e => 'kk:' + e.id === r.id)).forEach(r => del('shop', r.id));
+    kkState.err = ''; kkState.at = Date.now();
+  } catch (er) {
+    kkState.err = er.code === 'auth' ? '家計簿アプリのパスワードが変わったようです。入れ直してください' : er.message;
+    if (er.code === 'auth') localStorage.removeItem('kk_pass');
+  } finally { kkState.busy = false; }
+  if (n && route() === 'kakei') softRender();
+  return n;
+}
+function kkCount() { const ms = recs('shop').filter(r => r.t === 'kkmap'); return { sent: ms.filter(r => r.kid && !r.gone).length, wait: exps().filter(e => kkSendable(e) && !get('shop', 'kk:' + e.id)).length }; }
+function kkCard() {
+  const c = kkCfg(), on = kkOn();
+  if (!on) {
+    const why = kkState.err ? `<span style="color:var(--bad,#c33)">${esc(kkState.err)}</span><br>` : c && c.on && !kkPass() ? 'この端末ではまだ家計簿アプリにつながっていません。' : '';
+    return `<div class="card kkc"><b>家計簿アプリに送る</b><p class="muted">${why}買い物ランキングで「買った」にした物を、家計簿アプリにも支出として入れます。家計簿アプリのパスワードで一度つなぐと使えます。</p><button class="btn pri" data-act="kkLink">家計簿アプリとつなぐ</button></div>`;
+  }
+  const k = kkCount(), old = exps().filter(e => e.from === 'shop' && +e.amt > 0 && e.d < (c.since || '') && !c.all).length;
+  return `<div class="card kkc"><b>家計簿アプリに送る：オン</b><p class="muted">送った ${k.sent}件${k.wait ? `・送信待ち ${k.wait}件` : ''}${kkState.err ? `<br><span style="color:var(--bad,#c33)">${esc(kkState.err)}</span>` : ''}</p>
+  <div class="row" style="gap:8px">${kkState.err ? '<button class="btn" data-act="kkNow">もう一度送る</button>' : ''}${old ? `<button class="btn" data-act="kkAll">つなぐ前の${old}件も送る</button>` : ''}<button class="btn" data-act="kkOff">送るのをやめる</button></div></div>`;
+}
+function kkSheet() {
+  openSheet(`<h2>家計簿アプリとつなぐ<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <form id="kkForm" class="box" autocomplete="off">
+    <label for="kkPw">家計簿アプリのパスワード</label><input id="kkPw" name="pw" type="password" autocomplete="current-password" required>
+    <p class="muted" style="margin-top:8px;line-height:1.6">パスワードはこの端末にだけ置きます。つないだ日から「買った」にした物を、支払い方法「その他」で家計簿アプリに入れます。支払い方法は家計簿アプリで直せます。</p>
+    <p class="muted" id="kkErr" style="color:var(--bad,#c33)"></p>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">つなぐ</button></div>
+  </form>`);
+  setTimeout(() => $('#kkPw') && $('#kkPw').focus(), 50);
+}
+async function kkLinkSubmit(f) {
+  const pw = f.elements.pw.value.trim(); if (!pw) return;
+  $('#kkErr').textContent = '確認中…';
+  try { await kkApi('ping', {}, pw); } catch (e) { $('#kkErr').textContent = e.code === 'auth' ? 'パスワードが違うようです' : e.message; return; }
+  localStorage.setItem('kk_pass', pw);
+  const c = kkCfg(); put('shop', { ...(c || {}), id: 'kk:cfg', t: 'kkcfg', on: 1, since: c && c.since ? c.since : today() });
+  kkState.err = ''; closeSheet(); render(); toast('家計簿アプリとつなぎました'); kkSoon(300);
+}
 function monthTotal(m) { const xs = exps().filter(e => ym(e.d || '') === m); return { sum: xs.reduce((a, e) => a + (+e.amt || 0), 0), n: xs.length, noAmt: xs.filter(e => e.amt == null).length }; }
 function expSheet(id) {
   const e = id ? get('shop', id) : null;
@@ -677,7 +795,7 @@ function expSheet(id) {
   </form>`);
 }
 VIEWS.kakei = () => {
-  syncBuyExp();
+  syncBuyExp(); kkSoon();
   const cur = ym(today()), m = S.km || cur;
   const prev = ymd(new Date(pd(m + '-01').getFullYear(), pd(m + '-01').getMonth() - 1, 1)).slice(0, 7);
   const next = ymd(new Date(pd(m + '-01').getFullYear(), pd(m + '-01').getMonth() + 1, 1)).slice(0, 7);
@@ -689,11 +807,12 @@ VIEWS.kakei = () => {
   <div class="card hnav"><button class="icb" data-act="km" data-v="${prev}" aria-label="前の月">‹</button><div class="hd8"><b>${y}年${mo}月</b><span class="muted">${m === cur ? '今月' : ''}</span></div><button class="icb" data-act="km" data-v="${next}" aria-label="次の月"${m >= cur ? ' disabled style="opacity:.3"' : ''}>›</button></div>
   <div class="hero2"><div class="l">TOTAL · ${y}/${mo}</div><h2 class="num">${yen(tot.sum)}</h2><div class="row"><span class="tag">${tot.n}件</span>${tot.noAmt ? `<span class="tag">金額なし ${tot.noAmt}件</span>` : ''}${byCat.slice(0, 3).map(([c, v]) => `<span class="tag">${c} ${yen(v)}</span>`).join('')}</div></div>
   <div class="row" style="margin:12px 16px 0;gap:8px"><a class="btn" href="${KAKEIBO_URL}" target="_blank" rel="noopener">${IC.ext}家計簿アプリ</a></div>
+  ${kkCard()}
   ${pieCard(byCat, byCat.reduce((a, [, v]) => a + v, 0))}
   <div class="sec"><h3>この月の支出</h3><span class="muted">タップで直す</span></div>
   <div class="card">${xs.length ? xs.map(e => `<button class="hrow" data-act="expEdit" data-id="${esc(e.id)}"><b class="num">${md(e.d)}</b><span>${esc(e.name)}${e.from === 'shop' ? ' <span class="tag">買った</span>' : ''} <span class="muted">${esc(e.cat || '')}</span></span><i class="num" style="font-style:normal;font-weight:700">${e.amt == null ? '金額なし' : (e.est ? '約' : '') + yen(e.amt)}</i></button>`).join('') : '<div class="empty">この月の支出はまだありません</div>'}</div>
   ${months.length > 1 ? `<div class="sec"><h3>月ごとの合計</h3></div><div class="card">${months.map(k => `<button class="hrow${k === m ? ' on' : ''}" data-act="km" data-v="${k}"><b class="num">${k.replace('-', '/')}</b><span>${monthTotal(k).n}件</span><i class="num" style="font-style:normal;font-weight:700">${yen(monthTotal(k).sum)}</i></button>`).join('')}</div>` : ''}
-  <p class="muted" style="margin:12px 16px 0;line-height:1.7">買い物ランキングで「買った」にした物は自動でここに入ります（「戻す」で消えます）。ランキングの値段は目安なので、実際の金額に直せます。ここの記録は家計簿アプリには送っていません。</p></div>`;
+  <p class="muted" style="margin:12px 16px 0;line-height:1.7">買い物ランキングで「買った」にした物は自動でここに入ります（「戻す」で消えます）。ランキングの値段は目安なので、実際の金額に直せます。家計簿アプリとつなぐと、ここの「買った」の記録は家計簿アプリにも入り、金額を直すと家計簿アプリも直り、「戻す」で家計簿アプリからも消えます。</p></div>`;
 };
 
 /* ===== 献立の栄養（1人分の推定値。食品成分表の一般的な値から、材料と分量でざっくり出したもの） ===== */
@@ -2411,12 +2530,16 @@ const ACT = {
     put('shop', { ...m, id, bought: on });
     if (on && !get('shop', eid)) { const it = shopItems().find(i => i.id === el.dataset.id) || {}; put('shop', { id: eid, t: 'exp', d: today(), name: (it.name || '') + (it.brand ? `（${it.brand}）` : ''), amt: parseYen(it.price), cat: expCats().includes(it.cat) ? it.cat : 'その他', from: 'shop', ref: el.dataset.id, est: /約|〜|~/.test(it.price || '') ? 1 : 0 }); toast('家計簿に支出として入れました'); }
     if (!on && get('shop', eid)) { del('shop', eid); toast('家計簿から外しました'); }
-    render();
+    kkSoon(); render();
   },
   km: el => { S.km = el.dataset.v; render(); },
   expAdd: () => expSheet(),
   expEdit: el => expSheet(el.dataset.id),
-  expDel: el => { if (!confirm('この支出を消しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('消しました'); },
+  expDel: el => { if (!confirm('この支出を消しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('消しました'); kkSoon(); },
+  kkLink: () => kkSheet(),
+  kkNow: () => { kkState.err = ''; render(); kkSync().then(() => render()); },
+  kkAll: () => { put('shop', { ...kkCfg(), all: 1 }); render(); toast('つなぐ前の分も送ります'); kkSoon(300); },
+  kkOff: () => { if (!confirm('家計簿アプリに送るのをやめますか？（もう送った記録は家計簿アプリに残ります）')) return; put('shop', { ...kkCfg(), on: 0 }); render(); toast('送るのをやめました'); },
   editItem: el => itemSheet(el.dataset.id),
   delItem: el => { if (!confirm('削除しますか？')) return; del('shop', el.dataset.id); closeSheet(); render(); toast('削除しました'); },
   fav: (el, ev) => { ev.preventDefault(); const id = 'fav:' + el.dataset.id, f = get('food', id); put('food', { id, on: !(f && f.on) }); render(); },
@@ -3176,12 +3299,13 @@ document.addEventListener('submit', async e => {
     if (!(p > 0)) return toast('価格を数字で入れてください');
     savePrice(f.dataset.id, p, d); priceSheet(f.dataset.id); render(); toast('価格を記録しました'); return;
   }
+  if (f.id === 'kkForm') { kkLinkSubmit(f); return; }
   if (f.id === 'expForm') {
     const o = Object.fromEntries(new FormData(f)), ex = f.dataset.id ? get('shop', f.dataset.id) : null;
     if (!o.name.trim()) return toast('内容を入れてください');
     const amt = parseYen(o.amt);
     put('shop', { ...(ex || {}), id: ex ? ex.id : uid('exp'), t: 'exp', d: /^\d{4}-\d{2}-\d{2}$/.test(o.d) ? o.d : today(), name: o.name.trim().slice(0, 200), amt, cat: o.cat && (expCats().includes(o.cat) || (ex && ex.cat === o.cat)) ? o.cat : 'その他', memo: o.memo.trim().slice(0, 300), est: ex && ex.amt !== amt ? 0 : (ex ? ex.est : 0), from: ex ? ex.from || 'hand' : 'hand' });
-    S.km = ym(/^\d{4}-\d{2}/.test(o.d) ? o.d : today()); closeSheet(); render(); toast('保存しました');
+    S.km = ym(/^\d{4}-\d{2}/.test(o.d) ? o.d : today()); closeSheet(); render(); toast('保存しました'); kkSoon();
   } else if (f.id === 'itemForm') {
     const o = clean(Object.fromEntries(new FormData(f)));
     if (!o.name) return toast('商品名を入れてください');
