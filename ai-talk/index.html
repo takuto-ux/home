@@ -13,12 +13,12 @@
 :root{
   --bg:#eef3f0;--chat:#e6f1eb;--card:#fff;--line:#dfe7e2;--text:#15211c;--muted:#647770;
   --accent:#004d36;--accent-t:#fff;--lime:#c5d800;--gd:#00301f;--me:#c5d800;--me-t:#00301f;--err:#d63b3b;
-  --c-claude:#C8643C;--c-gemini:#2b6cd4;--c-shiro:#8A8F96;--c-me:#004d36;
+  --c-claude:#C8643C;--c-gemini:#2b6cd4;--c-chatgpt:#10a37f;--c-shiro:#8A8F96;--c-me:#004d36;
   --shadow:0 1px 2px rgba(0,0,0,.08);
 }
 [data-theme=dark]{
   --bg:#07100c;--chat:#0d1612;--card:#111c17;--line:#21302a;--text:#e3ece7;--muted:#8ea39a;
-  --accent:#8fe0b6;--accent-t:#00301f;--me:#c5d800;--me-t:#00301f;--err:#ff6b62;--c-gemini:#6aa5ff;
+  --accent:#8fe0b6;--accent-t:#00301f;--me:#c5d800;--me-t:#00301f;--err:#ff6b62;--c-gemini:#6aa5ff;--c-chatgpt:#3fc9a2;
   --shadow:none;
 }
 *{box-sizing:border-box}
@@ -48,7 +48,7 @@ header button{padding:6px 10px;font-size:13px}
 .row{display:flex;gap:8px;margin:10px 0;align-items:flex-start}
 .row.me{justify-content:flex-end}
 .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
-.av.claude{background:var(--c-claude)}.av.gemini{background:var(--c-gemini)}.av.shiro{background:var(--c-shiro)}
+.av.claude{background:var(--c-claude)}.av.gemini{background:var(--c-gemini)}.av.chatgpt{background:var(--c-chatgpt)}.av.shiro{background:var(--c-shiro)}
 .col{max-width:min(78%,560px);display:flex;flex-direction:column}
 .name{font-size:12px;color:var(--muted);margin:0 0 2px 4px}
 .bub{background:var(--card);padding:9px 12px;border-radius:4px 16px 16px 16px;white-space:pre-wrap;word-break:break-word;box-shadow:var(--shadow)}
@@ -124,7 +124,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="inline"><input id="s-gemini-model" list="gemini-models"><button type="button" id="btn-list-gemini">一覧を取得</button></div>
     <datalist id="gemini-models"></datalist>
   </div>
-  <p class="note">キーはこの端末のブラウザ（localStorage）にだけ置かれ、api.anthropic.com と generativelanguage.googleapis.com 以外には送られません。</p>
+  <h3>ChatGPT（OpenAI）</h3>
+  <div class="field"><label for="s-chatgpt-key">APIキー</label><input id="s-chatgpt-key" type="password" autocomplete="off" placeholder="sk-..."></div>
+  <div class="field"><label for="s-chatgpt-model">モデル</label>
+    <div class="inline"><input id="s-chatgpt-model" list="chatgpt-models"><button type="button" id="btn-list-chatgpt">一覧を取得</button></div>
+    <datalist id="chatgpt-models"><option value="chat-latest"></datalist>
+  </div>
+  <p class="note">キーはこの端末のブラウザ（localStorage）にだけ置かれ、api.anthropic.com・generativelanguage.googleapis.com・api.openai.com 以外には送られません。</p>
   <div class="field"><label><input id="s-save-keys" type="checkbox" style="width:auto"> キーをこの端末に保存する（外すと、ページを閉じると消えます）</label></div>
   <button type="button" class="danger" id="btn-clear-keys">保存したキーを消す</button>
 
@@ -149,21 +155,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 const SPEAKERS = {
   claude:{name:"Claude", av:"C", kind:"ai"},
   gemini:{name:"Gemini", av:"G", kind:"ai"},
+  chatgpt:{name:"ChatGPT", av:"O", kind:"ai"},
   shiro:{name:"シロ", av:"シ", kind:"manual"},
   me:{name:"司会", av:"", kind:"human"},
 };
 const LS_STATE="aiTalk.state", LS_SET="aiTalk.settings", LS_KEYS="aiTalk.keys";
 const DEFAULT_SETTINGS = {
-  claudeModel:"claude-opus-5-5", geminiModel:"gemini-3.8-flash",
+  claudeModel:"claude-opus-5-5", geminiModel:"gemini-3.8-flash", chatgptModel:"chat-latest",
   rounds:3, chars:200, autoShiro:true, saveKeys:true,
-  order:[{id:"claude",on:true},{id:"gemini",on:true},{id:"shiro",on:true}],
+  order:[{id:"claude",on:true},{id:"gemini",on:true},{id:"chatgpt",on:true},{id:"shiro",on:true}],
 };
 const FALLBACK_MODELS = ["claude-opus-5-5","claude-sonnet-5-5","claude-fable-5-2","claude-fable-5-1","claude-opus-5"];
 
 const $ = id => document.getElementById(id);
 const load = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)); return v ?? d; }catch{ return d; } };
 let settings = Object.assign({}, DEFAULT_SETTINGS, load(LS_SET,{}));
-let keys = Object.assign({claude:"",gemini:""}, load(LS_KEYS,{}));
+// 以前に保存した順番に新しい参加者（ChatGPTなど）がいなければ、シロの前に足す
+(function(){ const o=Array.isArray(settings.order)?settings.order.filter(x=>SPEAKERS[x.id]):[];
+  for(const d of DEFAULT_SETTINGS.order){ if(!o.some(x=>x.id===d.id)){ const si=o.findIndex(x=>x.id==="shiro"); o.splice(si<0?o.length:si,0,{...d}); } }
+  settings.order=o; })();
+let keys = Object.assign({claude:"",gemini:"",chatgpt:""}, load(LS_KEYS,{}));
 let state = Object.assign(newState(), load(LS_STATE,{}));
 state.running = false; state.busy = null; // 再読み込み後は止まった状態から
 let abortCtl = null;
@@ -185,7 +196,7 @@ function render(){
   const chat=$("chat"); const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
   let h="";
   if(!state.topic && !state.messages.length){
-    h = `<div class="empty">下の欄に議題を入れて「開始」を押すと、<br>Claude・Gemini・シロが順番に意見を出し合います。<br>途中でいつでもあなたも発言できます。</div>`;
+    h = `<div class="empty">下の欄に議題を入れて「開始」を押すと、<br>Claude・Gemini・ChatGPT・シロが順番に意見を出し合います。<br>途中でいつでもあなたも発言できます。</div>`;
   }
   for(const m of state.messages){
     if(m.who==="sys"){ h+=`<div class="sys"><span>${esc(m.text)}</span></div>`; continue; }
@@ -231,7 +242,7 @@ function transcript(){
   return `【議題】${state.topic}\n\n【これまでの発言】\n` + (lines.length ? lines.join("\n\n") : "（まだありません）");
 }
 function members(){
-  const d={claude:"Claude（AnthropicのAI）",gemini:"Gemini（GoogleのAI）",shiro:"シロ（MetaのパーソナルAI。司会の人の予定や記憶を知っている相棒）"};
+  const d={claude:"Claude（AnthropicのAI）",gemini:"Gemini（GoogleのAI）",chatgpt:"ChatGPT（OpenAIのAI）",shiro:"シロ（MetaのパーソナルAI。司会の人の予定や記憶を知っている相棒）"};
   return order().map(id=>d[id]).concat("司会（人間）").join("、");
 }
 function roundNote(){
@@ -247,7 +258,7 @@ function systemFor(id){
 }
 function userFor(id){ return `${transcript()}\n\n次はあなた（${SPEAKERS[id].name}）の番です。`; }
 function shiroPrompt(){
-  return `シロへ：いまClaude・Geminiたちと話し合いをしています。あなたも参加者の一人として意見をください。\n`+
+  return `シロへ：いまClaude・Gemini・ChatGPTたちと話し合いをしています。あなたも参加者の一人として意見をください。\n`+
     `参加者：${members()}\n${roundNote()}\n\n${transcript()}\n\n`+
     `次はシロの番です。他の参加者の意見に触れながら、${settings.chars}字程度で意見をください。返事は発言の本文だけでお願いします。`;
 }
@@ -282,6 +293,25 @@ async function callGemini(signal){
   if(c?.finishReason==="MAX_TOKENS") text+="…（長さの上限で切れました）";
   return text;
 }
+async function callChatGPT(signal){
+  if(!keys.chatgpt) throw new Error("ChatGPTのAPIキーが未設定です（設定から入れてください）");
+  const model=settings.chatgptModel.trim();
+  const body={model, max_completion_tokens:8000, messages:[{role:"system",content:systemFor("chatgpt")},{role:"user",content:userFor("chatgpt")}]};
+  const res=await fetch("https://api.openai.com/v1/chat/completions",
+    {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+keys.chatgpt},body:JSON.stringify(body),signal});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(`ChatGPT: ${j.error?.message || res.status}`);
+  const c=j.choices?.[0];
+  let text=(typeof c?.message?.content==="string"?c.message.content:"").trim();
+  if(!text) throw new Error("ChatGPTの返事が空でした"+(c?.message?.refusal?`（${c.message.refusal}）`:c?.finish_reason?`（${c.finish_reason}）`:""));
+  if(c?.finish_reason==="length") text+="…（長さの上限で切れました）";
+  return text;
+}
+async function listChatGPTModels(){
+  const res=await fetch("https://api.openai.com/v1/models",{headers:{"authorization":"Bearer "+keys.chatgpt}});
+  const j=await res.json(); if(!res.ok) throw new Error(j.error?.message||res.status);
+  return (j.data||[]).map(m=>m.id).filter(id=>/^(gpt|o\d|chat)/.test(id) && !/(audio|realtime|tts|transcribe|image|embedding|search|moderation)/.test(id)).sort().reverse();
+}
 async function listClaudeModels(){
   const res=await fetch("https://api.anthropic.com/v1/models?limit=100",{headers:{"x-api-key":keys.claude,"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"}});
   const j=await res.json(); if(!res.ok) throw new Error(j.error?.message||res.status);
@@ -313,7 +343,7 @@ async function loop(){
     state.busy=id; render(); setStatus(`${SPEAKERS[id].name}が考えています…`);
     abortCtl=new AbortController();
     try{
-      const text = id==="claude" ? await callClaude(abortCtl.signal) : await callGemini(abortCtl.signal);
+      const text = id==="claude" ? await callClaude(abortCtl.signal) : id==="chatgpt" ? await callChatGPT(abortCtl.signal) : await callGemini(abortCtl.signal);
       state.busy=null; push(id,text); advance(); saveState(); setStatus(state.finished?"話し合いが終わりました":"");
     }catch(e){
       state.busy=null; state.running=false; saveState();
@@ -367,6 +397,7 @@ async function copyText(t,msg){
 function fillSettings(){
   $("s-claude-key").value=keys.claude; $("s-gemini-key").value=keys.gemini;
   $("s-claude-model").value=settings.claudeModel; $("s-gemini-model").value=settings.geminiModel;
+  $("s-chatgpt-key").value=keys.chatgpt; $("s-chatgpt-model").value=settings.chatgptModel;
   $("s-rounds").value=settings.rounds; $("s-chars").value=settings.chars;
   $("s-save-keys").checked=settings.saveKeys; $("s-auto-shiro").checked=settings.autoShiro;
   drawOrder(settings.order.map(o=>({...o})));
@@ -384,9 +415,10 @@ $("s-order").addEventListener("click",e=>{
 });
 $("settings-form").addEventListener("submit",e=>{
   if(e.submitter?.value!=="ok") return;
-  keys.claude=$("s-claude-key").value.trim(); keys.gemini=$("s-gemini-key").value.trim();
+  keys.claude=$("s-claude-key").value.trim(); keys.gemini=$("s-gemini-key").value.trim(); keys.chatgpt=$("s-chatgpt-key").value.trim();
   settings.claudeModel=$("s-claude-model").value.trim()||DEFAULT_SETTINGS.claudeModel;
   settings.geminiModel=$("s-gemini-model").value.trim()||DEFAULT_SETTINGS.geminiModel;
+  settings.chatgptModel=$("s-chatgpt-model").value.trim()||DEFAULT_SETTINGS.chatgptModel;
   settings.rounds=Math.max(1,Math.min(20,parseInt($("s-rounds").value)||3));
   settings.chars=Math.max(50,Math.min(2000,parseInt($("s-chars").value)||200));
   settings.saveKeys=$("s-save-keys").checked; settings.autoShiro=$("s-auto-shiro").checked;
@@ -395,13 +427,14 @@ $("settings-form").addEventListener("submit",e=>{
   saveSettings(); saveKeys(); saveState(); setStatus("設定を保存しました"); render();
 });
 async function fillList(fn, listId, label){
-  keys.claude=$("s-claude-key").value.trim(); keys.gemini=$("s-gemini-key").value.trim();
+  keys.claude=$("s-claude-key").value.trim(); keys.gemini=$("s-gemini-key").value.trim(); keys.chatgpt=$("s-chatgpt-key").value.trim();
   try{ const ids=await fn(); $(listId).innerHTML=ids.map(id=>`<option value="${esc(id)}">`).join(""); alert(`${label}のモデルを${ids.length}件取得しました。欄をクリックすると選べます。`); }
   catch(e){ alert(`${label}の一覧を取れませんでした：${e.message}`); }
 }
 $("btn-list-claude").onclick=()=>fillList(listClaudeModels,"claude-models","Claude");
 $("btn-list-gemini").onclick=()=>fillList(listGeminiModels,"gemini-models","Gemini");
-$("btn-clear-keys").onclick=()=>{ localStorage.removeItem(LS_KEYS); keys={claude:"",gemini:""}; $("s-claude-key").value=""; $("s-gemini-key").value=""; setStatus("保存したキーを消しました"); };
+$("btn-list-chatgpt").onclick=()=>fillList(listChatGPTModels,"chatgpt-models","ChatGPT");
+$("btn-clear-keys").onclick=()=>{ localStorage.removeItem(LS_KEYS); keys={claude:"",gemini:"",chatgpt:""}; $("s-claude-key").value=""; $("s-gemini-key").value=""; $("s-chatgpt-key").value=""; setStatus("保存したキーを消しました"); };
 
 /* ---------- ボタン ---------- */
 $("btn-settings").onclick=()=>{ fillSettings(); $("dlg-settings").showModal(); };
@@ -420,7 +453,7 @@ $("btn-dl-md").onclick=()=>{
   a.download=`AI会議_${(state.topic||"議題").slice(0,20).replace(/[\\/:*?"<>|\s]/g,"_")}.md`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 
-if(!keys.claude && !keys.gemini) setStatus("最初に「設定」でClaudeとGeminiのAPIキーを入れてください");
+if(!keys.claude && !keys.gemini && !keys.chatgpt) setStatus("最初に「設定」でClaude・Gemini・ChatGPTのAPIキーを入れてください");
 else if(state.topic && !state.finished && !state.waiting) setStatus("前回の続きです。「再開」で続きから話し合います");
 render();
 </script>
