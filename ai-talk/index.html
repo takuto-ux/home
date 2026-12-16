@@ -112,11 +112,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <dialog id="dlg-settings"><form method="dialog" class="dlg" id="settings-form">
   <h2>設定</h2>
-  <h3>Claude（Anthropic）</h3>
-  <div class="field"><label for="s-claude-key">APIキー</label><input id="s-claude-key" type="password" autocomplete="off" placeholder="sk-ant-..."></div>
+  <h3>Claude（APIホスト経由）</h3>
+  <div class="field"><label for="s-claude-host">APIホスト（OpenAI互換のベースURL）</label><input id="s-claude-host" type="url" autocomplete="off" placeholder="https://openrouter.ai/api/v1"></div>
+  <div class="field"><label for="s-claude-key">APIキー（APIホストのキー）</label><input id="s-claude-key" type="password" autocomplete="off" placeholder="sk-or-..."></div>
   <div class="field"><label for="s-claude-model">モデル</label>
     <div class="inline"><input id="s-claude-model" list="claude-models"><button type="button" id="btn-list-claude">一覧を取得</button></div>
-    <datalist id="claude-models"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="claude-fable-5-2"></datalist>
+    <datalist id="claude-models"><option value="anthropic/claude-opus-5.5"></datalist>
   </div>
   <h3>Gemini（Google）</h3>
   <div class="field"><label for="s-gemini-key">APIキー</label><input id="s-gemini-key" type="password" autocomplete="off" placeholder="AIza..."></div>
@@ -130,7 +131,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="inline"><input id="s-chatgpt-model" list="chatgpt-models"><button type="button" id="btn-list-chatgpt">一覧を取得</button></div>
     <datalist id="chatgpt-models"><option value="chat-latest"></datalist>
   </div>
-  <p class="note">キーはこの端末のブラウザ（localStorage）にだけ置かれ、api.anthropic.com・generativelanguage.googleapis.com・api.openai.com 以外には送られません。</p>
+  <p class="note">キーはこの端末のブラウザ（localStorage）にだけ置かれ、設定したAPIホスト・generativelanguage.googleapis.com・api.openai.com 以外には送られません。</p>
   <div class="field"><label><input id="s-save-keys" type="checkbox" style="width:auto"> キーをこの端末に保存する（外すと、ページを閉じると消えます）</label></div>
   <button type="button" class="danger" id="btn-clear-keys">保存したキーを消す</button>
 
@@ -161,20 +162,24 @@ const SPEAKERS = {
 };
 const LS_STATE="aiTalk.state", LS_SET="aiTalk.settings", LS_KEYS="aiTalk.keys";
 const DEFAULT_SETTINGS = {
-  claudeModel:"claude-opus-5-5", geminiModel:"gemini-3.8-flash", chatgptModel:"chat-latest",
+  claudeHost:"https://openrouter.ai/api/v1", claudeModel:"anthropic/claude-opus-5.5", geminiModel:"gemini-3.8-flash", chatgptModel:"chat-latest",
   rounds:3, chars:200, autoShiro:true, saveKeys:true,
   order:[{id:"claude",on:true},{id:"gemini",on:true},{id:"chatgpt",on:true},{id:"shiro",on:true}],
 };
-const FALLBACK_MODELS = ["claude-opus-5-5","claude-sonnet-5-5","claude-fable-5-2","claude-fable-5-1","claude-opus-5"];
 
 const $ = id => document.getElementById(id);
 const load = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)); return v ?? d; }catch{ return d; } };
-let settings = Object.assign({}, DEFAULT_SETTINGS, load(LS_SET,{}));
+const savedSet = load(LS_SET,{});
+// 以前のAnthropic直接の設定（claudeHostなし）なら、Claudeのモデル名をAPIホスト用の初期値に戻す
+if(savedSet && !savedSet.claudeHost) delete savedSet.claudeModel;
+let settings = Object.assign({}, DEFAULT_SETTINGS, savedSet);
 // 以前に保存した順番に新しい参加者（ChatGPTなど）がいなければ、シロの前に足す
 (function(){ const o=Array.isArray(settings.order)?settings.order.filter(x=>SPEAKERS[x.id]):[];
   for(const d of DEFAULT_SETTINGS.order){ if(!o.some(x=>x.id===d.id)){ const si=o.findIndex(x=>x.id==="shiro"); o.splice(si<0?o.length:si,0,{...d}); } }
   settings.order=o; })();
 let keys = Object.assign({claude:"",gemini:"",chatgpt:""}, load(LS_KEYS,{}));
+// Anthropic直接用のキー（sk-ant-）はAPIホストには送らない
+if(/^sk-ant-/.test(keys.claude||"")) keys.claude="";
 let state = Object.assign(newState(), load(LS_STATE,{}));
 state.running = false; state.busy = null; // 再読み込み後は止まった状態から
 let abortCtl = null;
@@ -264,19 +269,19 @@ function shiroPrompt(){
 }
 
 /* ---------- API ---------- */
+function claudeBase(){ return (settings.claudeHost||DEFAULT_SETTINGS.claudeHost).trim().replace(/\/+$/,"").replace(/\/chat\/completions$/,""); }
 async function callClaude(signal){
-  if(!keys.claude) throw new Error("ClaudeのAPIキーが未設定です（設定から入れてください）");
-  const model=settings.claudeModel.trim(); const fb=FALLBACK_MODELS.includes(model);
-  const headers={"content-type":"application/json","x-api-key":keys.claude,"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"};
-  const body={model, max_tokens:8000, system:systemFor("claude"), messages:[{role:"user",content:userFor("claude")}]};
-  if(fb){ headers["anthropic-beta"]="server-side-fallback-2026-07-01"; body.fallbacks="default"; }
-  const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers,body:JSON.stringify(body),signal});
+  if(!keys.claude) throw new Error("ClaudeのAPIホストのキーが未設定です（設定から入れてください）");
+  const base=claudeBase(); if(!/^https:\/\//.test(base)) throw new Error("APIホストは https:// で始まるURLにしてください");
+  const body={model:settings.claudeModel.trim(), max_tokens:8000, messages:[{role:"system",content:systemFor("claude")},{role:"user",content:userFor("claude")}]};
+  const res=await fetch(base+"/chat/completions",
+    {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+keys.claude},body:JSON.stringify(body),signal});
   const j=await res.json().catch(()=>({}));
-  if(!res.ok) throw new Error(`Claude: ${j.error?.message || res.status}`);
-  if(j.stop_reason==="refusal") throw new Error("Claudeがこの発言を断りました"+(j.stop_details?.explanation?`（${j.stop_details.explanation}）`:""));
-  let text=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("").trim();
-  if(!text) throw new Error("Claudeの返事が空でした");
-  if(j.stop_reason==="max_tokens") text+="…（長さの上限で切れました）";
+  if(!res.ok || j.error) throw new Error(`Claude: ${j.error?.message || res.status}`);
+  const c=j.choices?.[0];
+  let text=(typeof c?.message?.content==="string"?c.message.content:"").trim();
+  if(!text) throw new Error("Claudeの返事が空でした"+(c?.message?.refusal?`（${c.message.refusal}）`:c?.finish_reason?`（${c.finish_reason}）`:""));
+  if(c?.finish_reason==="length") text+="…（長さの上限で切れました）";
   return text;
 }
 async function callGemini(signal){
@@ -313,9 +318,11 @@ async function listChatGPTModels(){
   return (j.data||[]).map(m=>m.id).filter(id=>/^(gpt|o\d|chat)/.test(id) && !/(audio|realtime|tts|transcribe|image|embedding|search|moderation)/.test(id)).sort().reverse();
 }
 async function listClaudeModels(){
-  const res=await fetch("https://api.anthropic.com/v1/models?limit=100",{headers:{"x-api-key":keys.claude,"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"}});
+  const base=claudeBase(); if(!/^https:\/\//.test(base)) throw new Error("APIホストは https:// で始まるURLにしてください");
+  const res=await fetch(base+"/models",{headers:keys.claude?{"authorization":"Bearer "+keys.claude}:{}});
   const j=await res.json(); if(!res.ok) throw new Error(j.error?.message||res.status);
-  return (j.data||[]).map(m=>m.id);
+  const ids=(j.data||[]).map(m=>m.id); const cl=ids.filter(id=>/claude/i.test(id));
+  return (cl.length?cl:ids).sort();
 }
 async function listGeminiModels(){
   const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",{headers:{"x-goog-api-key":keys.gemini}});
@@ -397,6 +404,7 @@ async function copyText(t,msg){
 function fillSettings(){
   $("s-claude-key").value=keys.claude; $("s-gemini-key").value=keys.gemini;
   $("s-claude-model").value=settings.claudeModel; $("s-gemini-model").value=settings.geminiModel;
+  $("s-claude-host").value=settings.claudeHost;
   $("s-chatgpt-key").value=keys.chatgpt; $("s-chatgpt-model").value=settings.chatgptModel;
   $("s-rounds").value=settings.rounds; $("s-chars").value=settings.chars;
   $("s-save-keys").checked=settings.saveKeys; $("s-auto-shiro").checked=settings.autoShiro;
@@ -417,6 +425,7 @@ $("settings-form").addEventListener("submit",e=>{
   if(e.submitter?.value!=="ok") return;
   keys.claude=$("s-claude-key").value.trim(); keys.gemini=$("s-gemini-key").value.trim(); keys.chatgpt=$("s-chatgpt-key").value.trim();
   settings.claudeModel=$("s-claude-model").value.trim()||DEFAULT_SETTINGS.claudeModel;
+  settings.claudeHost=$("s-claude-host").value.trim()||DEFAULT_SETTINGS.claudeHost;
   settings.geminiModel=$("s-gemini-model").value.trim()||DEFAULT_SETTINGS.geminiModel;
   settings.chatgptModel=$("s-chatgpt-model").value.trim()||DEFAULT_SETTINGS.chatgptModel;
   settings.rounds=Math.max(1,Math.min(20,parseInt($("s-rounds").value)||3));
@@ -427,6 +436,7 @@ $("settings-form").addEventListener("submit",e=>{
   saveSettings(); saveKeys(); saveState(); setStatus("設定を保存しました"); render();
 });
 async function fillList(fn, listId, label){
+  settings.claudeHost=$("s-claude-host").value.trim()||DEFAULT_SETTINGS.claudeHost;
   keys.claude=$("s-claude-key").value.trim(); keys.gemini=$("s-gemini-key").value.trim(); keys.chatgpt=$("s-chatgpt-key").value.trim();
   try{ const ids=await fn(); $(listId).innerHTML=ids.map(id=>`<option value="${esc(id)}">`).join(""); alert(`${label}のモデルを${ids.length}件取得しました。欄をクリックすると選べます。`); }
   catch(e){ alert(`${label}の一覧を取れませんでした：${e.message}`); }
