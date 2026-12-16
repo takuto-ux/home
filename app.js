@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -27,6 +27,10 @@ const norm = s => String(s || '').toLowerCase().replace(/[\s　・\-_]/g, '');
 const P = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
   back: P('<path d="M15 5l-7 7 7 7"/>'),
+  pal: P('<path d="M12 3a9 9 0 100 18c1.2 0 1.8-.9 1.4-2-.4-1.2.4-2 1.6-2H17a4 4 0 004-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>'),
+  gem: P('<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>'),
+  globe: P('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'),
+  pillar: P('<path d="M3 9l9-5 9 5M4 9h16M6 9v8M10 9v8M14 9v8M18 9v8M4 20h16M3 17h18"/>'),
   ext: P('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),
   right: P('<path d="M9 5l7 7-7 7"/>'),
   cal: P('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/>'),
@@ -449,7 +453,7 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: 'おへや', speaker: '話者メモ', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
@@ -477,12 +481,13 @@ VIEWS.home = () => {
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
     (() => { const K = kkPass() ? kkMonth(ym(today())) : null; return '<div class="tilew">' + tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `${pd(today()).getMonth() + 1}月の支出 <b class="num">${K ? ky(K.sum) : kkPass() ? '…' : '—'}</b>`, f: K ? `${K.n}件 · 家計簿アプリから` : kkPass() ? '家計簿アプリから読み込み中' : '家計簿アプリとつなぐと表示', tc: 'rgba(0,112,79,.25)' }) + (K ? kkEye('t') : '') + '</div>'; })(),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
-    (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'MY ROOM', n: 'おへや', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
+    (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
     (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · ITパス · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
+    (() => { const ko = kyKo(today()), w = kyDay(today())[0]; return tile({ r: 'kyoyo', i: IC.pillar, e: 'CULTURE', n: '教養', b: `${esc(ko.n)}（${esc(ko.y)}）<br><span class="muted">${esc(w.t.split(' ').slice(0, 2).join(' '))}…</span>`, f: '名画・鉱物・世界の街かど・花・ことば', tc: 'rgba(150,120,80,.25)' }); })(),
   ];
   // 自分で決めた並び順にして、前半を左の列・後半を右の列に置く
   const byId = {}; T0.forEach(h => { const m = /data-r="([a-z]+)"/.exec(h); if (m) byId[m[1]] = h; });
@@ -666,7 +671,7 @@ function diaOne(label, d) {
   else if (!DIA || DIA.day !== today()) body = `<div class="muted">${esc(diaErr || '読み込み中…')}</div>`;
   else if (!c && !mi) body = '<div class="muted">この日のふりかえりはありません</div>';
   else body = `${c && c.summary ? `<div class="dsm">${esc(c.summary)}</div>` : ''}${c && list(c.did).length ? `<div class="muted">やったこと：${esc(list(c.did).slice(0, 3).join('／'))}</div>` : ''}${mi && mi.th ? `<button class="dph" data-act="diaPhoto" data-v="${d}" aria-label="写真を大きく見る"><img src="${esc(mi.th)}" alt=""></button>` : ''}${mi && mi.text ? `<div class="dmi">${esc(String(mi.text).slice(0, 160))}</div>` : ''}`;
-  return `<div class="dia1"><div class="dl"><b>${label}</b><span class="num">${md(d)}</span></div>${body}</div>`;
+  return `<div class="dia1"><div class="dl"><b>${label}</b><span class="num">${md(d)}</span></div>${body}${typeof kyDiaLine === 'function' ? kyDiaLine(d) : ''}</div>`;
 }
 const diaInner = () => { const t = today(); return `<div class="dlh"><b>${IC.book}ふりかえりを見返す</b><span></span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">日記を書く ›</a></div>
   <div class="dia2">${diaOne('1週間前', addD(t, -7))}${diaOne('1か月前', monthAgo(t))}</div>`; };
@@ -3224,7 +3229,7 @@ function rmImgRoom(o) {
   const OF = id => edit || rmLay()[id] ? rmOff(id) : [0, 0], fg = (id, svg) => { const [dx, dy] = OF(id); return `<g data-f="${id}"${dx || dy ? ` transform="translate(${dx} ${dy})"` : ''}${edit ? ' class="rmdf"' : ''}>${svg}</g>`; };
   const [tdx, tdy] = OF('table'), [ddx, ddy] = OF('desk'), [ldx, ldy] = OF('lamp');
   const im = (f, x, y, w, h, ex = '') => `<image href="${RMI_IT}${f}.webp?v=${APP_VER}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${ex}/>`;
-  let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
+  let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="箱庭（${RM_PHN[ph]}）"><defs>
   <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
   <radialGradient id="rgVig${q}" cx=".5" cy=".45" r=".75"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${dark ? .4 : .16}"/></radialGradient>
   <radialGradient id="rgGlow${q}"><stop offset="0" stop-color="${glowCol}.55)"/><stop offset=".45" stop-color="${glowCol}.2)"/><stop offset="1" stop-color="${glowCol}0)"/></radialGradient>
@@ -3589,7 +3594,7 @@ function rmScene() {
   const fresh = treat && Date.now() - (treat.at || 0) < 90 * 60e3, rd = RMD.day === t && RMD.ok;
   const mode = away || sl || !ds.i ? '' : fresh ? 'eat' : rd ? 'read' : two && sea.some(x => x.id === 'xmas') ? 'santa' : '';
   let s; if (RM_BGI) s = rmImgRoom({ q, ph, own, wx, treat, trips, dark, lamp, gray, P, glowCol, sl, away, mode, sea, bday: bdD || bdT, edit: !!S.rmLay }); else {
-  s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
+  s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="箱庭（${RM_PHN[ph]}）"><defs>
   <linearGradient id="rgW${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.w[0]}"/><stop offset="1" stop-color="${P.w[1]}"/></linearGradient>
   <linearGradient id="rgF${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.fl[1]}"/><stop offset="1" stop-color="${P.fl[0]}"/></linearGradient>
   <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
@@ -3795,8 +3800,8 @@ VIEWS.room = () => {
   const row = (id, name, pts, auto) => { const d = doneX(id); return `<button class="rmt ${d ? 'on' : ''}" ${auto ? 'disabled' : `data-act="rmDo" data-id="${esc(id)}"`}><span class="rmck">${d ? IC.check : ''}</span><span class="rmtn">${esc(name)}${auto ? '<small>記録から自動</small>' : ''}</span><b class="num">+${pts}</b></button>`; };
   const hist = [...rmX().map(r => ({ ...r, s: 1 })), ...rmB().map(r => ({ ...r, s: -1 }))].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
   const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const once = rmOnce(i.cat), own = once && rmOwn(i.id), td = !once && get('health', `rm:b:${i.id}:${t}`), dk = RM_DECO[i.id], use = dk && c[dk.k] === i.id;
-    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own && dk ? (use ? '<span class="rmtag">使っている</span>' : `<button class="btn sm" data-act="rmDeco" data-id="${i.id}">使う</button>`) : own ? `<span class="rmtag">${i.cat === 'なかま' ? 'いっしょに暮らしている' : 'おへやにある'}</span>` : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
-  return `<section>${hd('おへや', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
+    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own && dk ? (use ? '<span class="rmtag">使っている</span>' : `<button class="btn sm" data-act="rmDeco" data-id="${i.id}">使う</button>`) : own ? `<span class="rmtag">${i.cat === 'なかま' ? 'いっしょに暮らしている' : '箱庭にある'}</span>` : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
+  return `<section>${hd('箱庭', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
   <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}">${sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
@@ -3820,7 +3825,7 @@ VIEWS.room = () => {
 };
 function rmEditSheet() {
   const c = rmCfg();
-  openSheet(`<h2>おへやの設定<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  openSheet(`<h2>箱庭の設定<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
   <div class="card" style="margin:0 0 12px"><div class="pad"><div class="f2"><label class="f"><span>ドラゴンの名前</span><input id="rmName" value="${esc(c.name)}" maxlength="12"></label><label class="f"><span>トラの名前${rmOwn('tiger') ? '' : '（まだ来ていない）'}</span><input id="rmName2" value="${esc(c.name2)}" maxlength="12"></label></div></div></div>
   <div class="card" style="margin:0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">自分のタスク</div>
     <div id="rmRows">${c.tasks.map(x => `<div class="rmer" data-id="${esc(x.id)}"><input class="rmen" value="${esc(x.name)}" maxlength="30" aria-label="タスク名"><input class="rmep" type="number" min="1" max="500" inputmode="numeric" value="${x.pts}" aria-label="ポイント"><span class="muted">pt</span><button class="icb" data-act="rmRowDel" aria-label="削除">${IC.trash}</button></div>`).join('')}</div>
@@ -4006,6 +4011,427 @@ document.addEventListener('submit', async e => {
     museSaved(items.length, upd);
   }
 });
+
+/* ===== 教養（日替わり：ことば・名画・鉱物・世界の街かど・今月の花・七十二候）。
+   画像は英語版ウィキペディアの記事の代表画像（自由に使えるものだけ）を Wikimedia Commons から読み、作者とライセンスを出す。
+   お気に入りと「日記に残す」は健康データに ky: で始まるIDで入れる（日付IDではないので他の画面の集計には入らない） ===== */
+// 小倉百人一首（本文はウィキソース「小倉百人一首」の表記。作者・出典もそこから）
+const KY_UTA = `秋の田の かりほの庵の とまをあらみ わが衣手は 露にぬれつつ|天智天皇|後撰集
+春過ぎて 夏来にけらし 白妙の 衣ほすてふ 天の香具山|持統天皇|新古今集
+足引きの 山鳥の尾の しだり尾の ながながし夜を ひとりかもねむ|柿本人麿|拾遺集
+田子の浦に 打出でてみれば 白妙の ふじの高嶺に 雪は降りつつ|山部赤人|新古今集
+奥山に 紅葉ふみ分け なく鹿の 聲きく時ぞ 秋は悲しき|猿丸太夫|古今集
+かさゝぎの 渡せる橋に おく霜の しろきを見れば 夜ぞふけにける|中納言家持|新古今集
+天の原 ふりさけ見れば 春日なる みかさの山に 出でし月かも|阿倍仲麻呂|古今集
+わが庵は 都のたつみ しかぞ住む 世をうぢ山と 人はいふなり|喜撰法師|古今集
+花の色は 移りにけりな 徒に 我が身世にふる ながめせしまに|小野小町|古今集
+これや此の 行くも帰るも 別かれては 知るも知らぬも 逢坂の関|蝉丸|後撰集
+わたの原 八十島かけて 漕ぎ出でぬと 人にはつげよ あまの釣舟|参議篁|古今集
+天つ風 雲のかよひぢ 吹きとぢよ をとめの姿 しばし留めむ|僧正遍昭|古今集
+筑波嶺の 峯より落つる みなの川 戀ぞつもりて 淵となりぬる|陽成院|後撰集
+陸奥の しのぶもぢずり 誰故に みだれ初めにし 我ならなくに|河原左大臣|古今集
+君がため 春の野に出でて 若菜つむ わが衣手に 雪は降りつつ|光孝天皇|古今集
+立別れ いなばの山の 嶺におふる まつとし聞かば 今帰り来む|中納言行平|古今集
+ちはやぶる 神代も聞かず 龍田川 から紅に 水くくるとは|在原業平朝臣|古今集
+住の江の 岸に寄る浪 よるさへや 夢の通ひ路 人目よくらむ|藤原敏行朝臣|古今集
+難波潟 短き葦の ふしのまも あはで此の世を すぐしてよとや|伊勢|新古今集
+侘びぬれば 今はた同じ 難波なる 身をつくしても 逢はむとぞ思ふ|元良親王|後撰集
+今来むと いひしばかりに 長月の 有明の月を 待ち出でつるかな|素性法師|古今集
+吹くからに 秋の草木の しをるれば むべ山風を あらしといふらむ|文屋康秀|古今集
+月見れば 千々に物こそ 悲しけれ わが身ひとつの 秋にはあらねど|大江千里|古今集
+此の度は 幣もとりあへず 手向山 紅葉の錦 神のまにまに|菅家|古今集
+名にしおはば 逢坂山の さねかづら 人にしられで くるよしもがな|三条右大臣|後撰集
+小倉山 峯のもみぢ葉 心あらば 今ひとたびの みゆき待たなむ|貞信公|拾遺集
+みかの原 わきて流るる 泉川 いつみきとてか 戀しかるらむ|中納言兼輔|新古今集
+山里は 冬ぞ寂しさ まさりける 人目も草も かれぬと思へば|源宗行朝臣|古今集
+心あてに 折らばや折らむ 初霜の 置きまどはせる 白菊の花|凡河内躬恒|古今集
+有明の つれなく見えし 別れより 暁ばかり 憂きものはなし|壬生忠岑|古今集
+朝ぼらけ 有明の月と 見るまでに 吉野の里に 降れる白雪|坂上是則|古今集
+山がはに 風のかけたる しがらみは 流れもあへぬ 紅葉なりけり|春道列樹|古今集
+久方の 光のどけき 春の日に しづごころなく 花の散るらむ|紀友則|古今集
+誰をかも 知る人にせむ 高砂の 松も昔の 友ならなくに|藤原興風|古今集
+人はいさ 心もしらず ふるさとは 花ぞ昔の 香ににほひける|紀貫之|古今集
+夏の夜は まだ宵ながら あけぬるを 雲のいづこに 月宿るらむ|清原深養父|古今集
+白露に 風の吹きしく 秋の野は つらぬきとめぬ 玉ぞ散りける|文屋朝康|後撰集
+忘らるる 身をば思はず 誓ひてし 人の命の 惜しくもあるかな|右近|拾遺集
+浅茅生の 小野の篠原 しのぶれど あまりてなどか 人の戀しき|参議等|後撰集
+忍ぶれど 色に出にけり 我が戀は ものや思ふと 人の問ふまで|平兼盛|拾遺集
+戀すてふ わが名はまだき 立ちにけり 人知れずこそ 思ひそめしか|壬生忠見|拾遺集
+契りきな かたみに袖を しぼりつつ 末の松山 浪こさじとは|清原元輔|後拾遺集
+逢ひみての 後の心に くらぶれば 昔はものを 思はざりけり|権中納言敦忠|拾遺集
+逢ふことの 絶えてしなくば なかなかに 人をも身をも 恨みざらまし|中納言朝忠|拾遺集
+哀れとも いふべき人は おもほえで 身のいたづらに なりぬべきかな|謙徳公|拾遺集
+由良の戸を わたる舟人 楫をたえ 行方もしらぬ 戀の道かな|曽根好忠|新古今集
+八重葎 しげれる宿の さびしきに 人こそ見えね 秋はきにけり|恵慶法師|拾遺集
+風をいたみ 岩うつ浪の おのれのみ 砕けてものを 思ふ頃かな|源重之|詞花集
+御垣守 衛士のたく火の 夜はもえ 晝は消えつつ ものをこそ思へ|大中臣能宣朝臣|詞花集
+君がため 惜しからざりし 命さへ 長くもがなと 思ひけるかな|藤原義孝|後拾遺集
+かくとだに えやはいぶきの さしも草 さしも知らじな もゆる思ひを|藤原実方朝臣|後拾遺集
+明けぬれば くるるものとは 知りながら なほ恨めしき 朝ぼらけかな|藤原道信朝臣|後拾遺集
+嘆きつつ 獨りぬる夜の 明くるまは いかに久しき ものとかは知る|右大将道綱母|拾遺集
+忘れじの 行末までは 難ければ 今日を限りの 命ともがな|儀同三司母|新古今集
+瀧の音は たえて久しく なりぬれど 名こそ流れて なほ聞えけれ|大納言公任|千載集
+あらざらむ 此の世のほかの 思ひ出に 今一たびの 逢ふこともがな|和泉式部|後拾遺集
+廻り逢ひて 見しやそれとも わかぬまに 雲がくれにし 夜半の月かな|紫式部|新古今集
+有馬山 ゐなのささ原 風吹けば いでそよ人を 忘れやはする|大貮三位|後拾遺集
+やすらはで 寝なましものを 小夜更けて 傾くまでの 月を見しかな|赤染衛門|後拾遺集
+大江山 いくのの道の 遠ければ まだふみも見ず 天の橋立|小式部内侍|金葉集
+古への 奈良の都の 八重ざくら 今日九重に 匂ひぬるかな|伊勢大輔|詞花集
+夜をこめて 鳥のそら音は はかるとも 世に逢坂の 関はゆるさじ|清少納言|後拾遺集
+今はただ 思ひ絶えなむ とばかりを 人づてならで 言ふよしもがな|左京大夫道雅|後拾遺集
+朝ぼらけ 宇治の川霧 絶えだえに あらはれ渡る 瀬々の網代木|権中納言定頼|千載集
+恨み侘び ほさぬ袖だに あるものを 戀に朽ちなむ 名こそ惜しけれ|相模|後拾遺集
+諸共に あはれと思へ 山ざくら 花よりほかに 知る人もなし|大僧正行尊|金葉集
+春の夜の 夢ばかりなる 手枕に かひなく立たむ 名こそ惜しけれ|周防内侍|千載集
+心にも あらで憂世に ながらへば 戀しかるべき 夜半の月かな|三条院|後拾遺集
+嵐ふく 三室の山の もみぢ葉は 龍田の川の 錦なりけり|能因法師|後拾遺集
+寂しさに 宿を立ち出でて 眺むれば いづくも同じ 秋の夕暮|良暹法師|後拾遺集
+夕されば 門田の稲葉 おとづれて あしのまろやに 秋風ぞ吹く|大納言経信|金葉集
+音に聞く 高師の濱の あだ浪は かけじや袖の ぬれもこそすれ|祐子内親王家紀伊|金葉集
+高砂の 尾の上の桜 咲きにけり 外山の霞 立たずもあらなむ|権中納言匡房|後拾遺集
+うかりける 人を初瀬の 山おろし はげしかれとは 祈らぬものを|源俊頼朝臣|千載集
+契りおきし させもが露を 命にて あはれ今年の 秋も去ぬめり|藤原基俊|千載集
+わたの原 漕ぎ出でて見れば 久方の 雲居にまがふ 沖つ白浪|法性寺入道前関白太政大臣|詞花集
+瀬を早み 岩にせかるる 瀧川の われても末に 逢はむとぞ思ふ|崇徳院|詞花集
+淡路島 かよふ千鳥の 鳴く声に いくよ寝覚めぬ 須磨の関守|源兼昌|金葉集
+秋風に たなびく雲の 絶間より もれ出づる月の 影のさやけさ|左京大夫顕輔|新古今集
+ながからむ 心も知らず 黒髪の みだれて今朝は ものをこそ思へ|待賢門院堀河|千載集
+ほととぎす 鳴きつる方を 眺むれば ただ有明の 月ぞ残れる|後徳大寺左大臣|千載集
+思ひわび さても命は あるものを 憂きに堪へぬは 涙なりけり|道因法師|千載集
+世の中よ 道こそなけれ 思ひ入る 山の奥にも 鹿ぞなくなる|皇太后宮大夫俊成|千載集
+ながらへば また此の頃や しのばれむ 憂しと見し世ぞ 今は戀しき|藤原清輔朝臣|新古今集
+夜もすがら もの思ふ頃は 明けやらで ねやのひまさへ つれなかりけり|俊恵法師|千載集
+嘆けとて 月やはものを 思はする かこち顔なる わが涙かな|西行法師|千載集
+村雨の 露もまだひぬ 槙の葉に 霧立ちのぼる 秋の夕暮|寂蓮法師|新古今集
+難波江の あしのかりねの 一夜ゆゑ みをつくしてや 戀ひわたるべき|皇嘉門院別当|千載集
+玉の緒よ たえなば絶えね ながらへば 忍ぶることの 弱りもぞする|式子内親王|新古今集
+見せばやな 雄島のあまの 袖だにも 濡れにぞ濡れし 色はかはらず|殷富門院大輔|千載集
+きりぎりす なくや霜夜の さむしろに 衣かたしき 獨りかも寝む|後京極摂政前太政大臣|新古今集
+わが袖は 汐干に見えぬ 沖の石の 人こそ知らね 乾く間もなし|二条院讃岐|千載集
+世の中は 常にもがもな 渚こぐ 海士の小舟の 綱手かなしも|鎌倉右大臣|新勅撰集
+みよし野の 山の秋風 小夜更けて 故郷寒く 衣うつなり|参議雅経|新古今集
+おほけなく うき世の民に おほふかな 我が立つ杣に 墨染の袖|前大僧正慈圓|千載集
+花さそふ あらしの庭の 雪ならで ふりゆくものは 我が身なりけり|入道前太政大臣|新勅撰集
+来ぬ人を 松帆の浦の 夕なぎに 焼くや藻塩の 身もこがれつつ|権中納言定家|新勅撰集
+風そよぐ 楢の小川の 夕ぐれは みそぎぞ夏の しるしなりける|従二位家隆|新勅撰集
+人もをし 人もうらめし あぢきなく 世を思ふ故に もの思ふ身は|後鳥羽院|続後撰集
+百敷や 古き軒端の しのぶにも なほあまりある 昔なりけり|順徳院|続後撰集`.split('\n').map((s, i) => { const [t, a, src] = s.split('|'); return { k: 'uta' + (i + 1), t, a, src: `『小倉百人一首』${i + 1}番（${src}）` }; });
+// 名高い古典の書き出し（本文は確かめたものだけ）
+const KY_PROSE = [];
+const KY_WORDS = () => [...KY_PROSE, ...KY_UTA];
+// 名画：[英語版ウィキペディアの記事名, 題, 作者, 年, 所蔵, ひとこと]
+const KY_ART = [
+  ['The Starry Night', '星月夜', 'フィンセント・ファン・ゴッホ', '1889年', 'ニューヨーク近代美術館', '療養していたサン＝レミの病院の窓から見た夜明け前の景色をもとに描いた。うねる空と糸杉が目をひく。'],
+  ['The Great Wave off Kanagawa', '神奈川沖浪裏', '葛飾北斎', '1831年ごろ', '各地の美術館（木版画）', '「富嶽三十六景」の一枚。大波の向こうに小さく富士山が見える。'],
+  ['Girl with a Pearl Earring', '真珠の耳飾りの少女', 'ヨハネス・フェルメール', '1665年ごろ', 'マウリッツハイス美術館（ハーグ）', '特定の人を描いた肖像ではなく、人物の顔を描く習作「トローニー」とされる。'],
+  ['Mona Lisa', 'モナ・リザ', 'レオナルド・ダ・ヴィンチ', '1503〜1519年ごろ', 'ルーヴル美術館（パリ）', '輪郭をぼかして描く「スフマート」という技法で、やわらかな表情を出している。'],
+  ['The Birth of Venus', 'ヴィーナスの誕生', 'サンドロ・ボッティチェリ', '1485年ごろ', 'ウフィツィ美術館（フィレンツェ）', '海から生まれた女神ヴィーナスが、貝に乗って岸へ運ばれる場面。'],
+  ['The Night Watch', '夜警', 'レンブラント・ファン・レイン', '1642年', 'アムステルダム国立美術館', '市民の自警団の集団肖像画。後に表面が暗くなり、夜の場面と思われてこの名で呼ばれるようになった。'],
+  ['Impression, Sunrise', '印象・日の出', 'クロード・モネ', '1872年', 'マルモッタン・モネ美術館（パリ）', 'ル・アーヴルの港の朝。この絵の題から「印象派」という呼び名が生まれた。'],
+  ['A Sunday Afternoon on the Island of La Grande Jatte', 'グランド・ジャット島の日曜日の午後', 'ジョルジュ・スーラ', '1884〜1886年', 'シカゴ美術館', '小さな色の点を並べて描く「点描」で仕上げた大作。'],
+  ['The Hay Wain', '干し草車', 'ジョン・コンスタブル', '1821年', 'ナショナル・ギャラリー（ロンドン）', 'イングランドの田園で、川を渡る荷車を描いた風景画。'],
+  ['Wanderer above the Sea of Fog', '雲海の上の旅人', 'カスパー・ダーヴィト・フリードリヒ', '1818年ごろ', 'ハンブルク美術館', '岩の上に立つ人の後ろ姿と霧の山々。ドイツ・ロマン主義の代表作。'],
+  ['Las Meninas', 'ラス・メニーナス（女官たち）', 'ディエゴ・ベラスケス', '1656年', 'プラド美術館（マドリード）', '王女と侍女たち、そして絵を描く画家自身が描きこまれている。'],
+  ['The Milkmaid (Vermeer)', '牛乳を注ぐ女', 'ヨハネス・フェルメール', '1658年ごろ', 'アムステルダム国立美術館', '窓からの光の中で、台所の女性が牛乳を注ぐ一瞬を描いた。'],
+  ['Café Terrace at Night', '夜のカフェテラス', 'フィンセント・ファン・ゴッホ', '1888年', 'クレラー・ミュラー美術館（オッテルロー）', 'アルルの夜の広場。黒を使わずに夜空を描いた作品として知られる。'],
+  ['Bal du moulin de la Galette', 'ムーラン・ド・ラ・ギャレットの舞踏会', 'ピエール＝オーギュスト・ルノワール', '1876年', 'オルセー美術館（パリ）', 'モンマルトルの屋外のダンスホール。木もれ日が人々の上にゆれる。'],
+  ['The Gleaners', '落穂拾い', 'ジャン＝フランソワ・ミレー', '1857年', 'オルセー美術館（パリ）', '刈り入れの後の畑で、落ちた麦の穂を拾う三人の農婦。'],
+  ['Liberty Leading the People', '民衆を導く自由の女神', 'ウジェーヌ・ドラクロワ', '1830年', 'ルーヴル美術館（パリ）', '1830年のフランス七月革命を題材にした作品。'],
+  ['The Kiss (Klimt)', '接吻', 'グスタフ・クリムト', '1907〜1908年', 'ベルヴェデーレ宮殿（ウィーン）', '金箔を使った「黄金の時代」を代表する作品。'],
+  ['The Scream', '叫び', 'エドヴァルド・ムンク', '1893年', 'ノルウェー国立美術館（オスロ）', '夕焼けの空の下で耳をふさぐ人物。ムンクは同じ題で何点も作っている。'],
+  ['The Fighting Temeraire', '戦艦テメレール号', 'J・M・W・ターナー', '1839年', 'ナショナル・ギャラリー（ロンドン）', '役目を終えた帆船が、蒸気の引き船に引かれて解体へ向かう夕暮れ。'],
+  ['Arnolfini Portrait', 'アルノルフィーニ夫妻像', 'ヤン・ファン・エイク', '1434年', 'ナショナル・ギャラリー（ロンドン）', '奥の丸い鏡に、部屋の中の人物が小さく映りこんでいる。'],
+  ['The Garden of Earthly Delights', '快楽の園', 'ヒエロニムス・ボス', '1490〜1510年ごろ', 'プラド美術館（マドリード）', '三枚つなぎの板絵。ふしぎな生き物や人々がびっしり描かれている。'],
+  ['The School of Athens', 'アテネの学堂', 'ラファエロ・サンティ', '1509〜1511年', 'バチカン宮殿（ローマ）', '中央にプラトンとアリストテレス。古代の学者たちが一堂に集まる壁画。'],
+  ['The Creation of Adam', 'アダムの創造', 'ミケランジェロ・ブオナローティ', '1512年ごろ', 'システィーナ礼拝堂（バチカン）', '天井画の一場面。神とアダムの指先が今にもふれそうになっている。'],
+  ['The Hunters in the Snow', '雪中の狩人', 'ピーテル・ブリューゲル（父）', '1565年', '美術史美術館（ウィーン）', '冬の村へ帰る狩人たちと、凍った池で遊ぶ人々。季節の連作の一枚。'],
+  ['Wheat Field with Cypresses', '糸杉のある麦畑', 'フィンセント・ファン・ゴッホ', '1889年', 'メトロポリタン美術館（ニューヨーク）ほか', 'サン＝レミで描いた夏の麦畑。ゴッホは同じ構図で何点か描いた。'],
+  ['Fine Wind, Clear Morning', '凱風快晴', '葛飾北斎', '1831年ごろ', '各地の美術館（木版画）', '「赤富士」とも呼ばれる「富嶽三十六景」の一枚。'],
+  ['Plum Park in Kameido', '亀戸梅屋舗', '歌川広重', '1857年', '各地の美術館（木版画）', '「名所江戸百景」の一枚。手前に大きく梅の枝を置く大胆な構図。'],
+  ['Sudden Shower over Shin-Ōhashi bridge and Atake', '大はしあたけの夕立', '歌川広重', '1857年', '各地の美術館（木版画）', '「名所江戸百景」の一枚。ゴッホが油絵で模写したことでも知られる。'],
+  ['The Swing (Fragonard)', 'ぶらんこ', 'ジャン・オノレ・フラゴナール', '1767年ごろ', 'ウォレス・コレクション（ロンドン）', 'ロココ時代の作品。ぶらんこから脱げた靴が宙に飛んでいる。'],
+  ['Lady with an Ermine', '白貂を抱く貴婦人', 'レオナルド・ダ・ヴィンチ', '1489〜1491年ごろ', 'チャルトリスキ美術館（クラクフ）', 'ミラノの宮廷の女性が白い小動物を抱く肖像画。'],
+];
+// 鉱物：[記事名, 名前, 化学式, モース硬度, ひとこと]
+const KY_STONE = [
+  ['Quartz', '石英（水晶）', 'SiO₂', '7', '透明でよく結晶したものを水晶と呼ぶ。地球の表面にとても多い鉱物の一つ。'],
+  ['Amethyst', 'アメシスト（紫水晶）', 'SiO₂', '7', '紫色の石英。鉄を少し含み、自然の放射線を受けて紫になるとされる。2月の誕生石。'],
+  ['Malachite', 'マラカイト（孔雀石）', 'Cu₂CO₃(OH)₂', '3.5〜4', '緑のしま模様が特徴の銅の鉱物。昔は砕いて緑の絵の具にした。'],
+  ['Azurite', 'アズライト（藍銅鉱）', 'Cu₃(CO₃)₂(OH)₂', '3.5〜4', '深い青の銅の鉱物。日本画の岩絵の具「群青」の原料。'],
+  ['Fluorite', '蛍石', 'CaF₂', '4', '熱すると光ることから蛍石の名がついた。紫外線を当てると光るものも多い。'],
+  ['Pyrite', '黄鉄鉱', 'FeS₂', '6〜6.5', '金色に光るのでまちがえられやすく、「愚か者の金」とも呼ばれる。'],
+  ['Calcite', '方解石', 'CaCO₃', '3', '透明な結晶を通すと、向こうの文字が二重に見える。石灰岩や大理石のもと。'],
+  ['Garnet', 'ガーネット（ざくろ石）', '種類によって異なる', '6.5〜7.5', '鉱物の仲間の名前。ざくろの実のような赤い粒から名がついた。1月の誕生石。'],
+  ['Emerald', 'エメラルド', 'Be₃Al₂Si₆O₁₈', '7.5〜8', '緑色のベリル。少しのクロムやバナジウムで緑になる。5月の誕生石。'],
+  ['Aquamarine (gem)', 'アクアマリン', 'Be₃Al₂Si₆O₁₈', '7.5〜8', '水色のベリル。名はラテン語の「海の水」から。3月の誕生石。'],
+  ['Ruby', 'ルビー', 'Al₂O₃', '9', '赤いコランダム。クロムを含むと赤くなる。7月の誕生石。'],
+  ['Sapphire', 'サファイア', 'Al₂O₃', '9', '赤以外のコランダムの宝石。青が有名だが、ほかの色もある。9月の誕生石。'],
+  ['Diamond', 'ダイヤモンド', 'C', '10', '炭素だけでできた、天然でいちばん硬い鉱物。4月の誕生石。'],
+  ['Opal', 'オパール', 'SiO₂·nH₂O', '5.5〜6.5', '水を含む石英の仲間。光の当たり方で虹色が浮かぶものがある。10月の誕生石。'],
+  ['Turquoise', 'ターコイズ（トルコ石）', 'CuAl₆(PO₄)₄(OH)₈·4H₂O', '5〜6', '空色の銅の鉱物。トルコを通ってヨーロッパに伝わったのが名の由来。12月の誕生石。'],
+  ['Lapis lazuli', 'ラピスラズリ', 'おもにラズライト', '5〜5.5', '青い岩石。砕いて作る絵の具ウルトラマリンは、フェルメールも使った。'],
+  ['Rhodochrosite', 'インカローズ（菱マンガン鉱）', 'MnCO₃', '3.5〜4', 'ばら色のマンガンの鉱物。アルゼンチンのしま模様のものが有名。'],
+  ['Topaz', 'トパーズ', 'Al₂SiO₄(F,OH)₂', '8', '黄色や青などがある。硬さの目安になるモース硬度8の基準の鉱物。11月の誕生石。'],
+  ['Tourmaline', 'トルマリン', '種類によって異なる', '7〜7.5', '一つの結晶の中で色が変わるものもある。温めると電気をおびる。10月の誕生石。'],
+  ['Jadeite', 'ひすい輝石', 'NaAlSi₂O₆', '6.5〜7', '日本の「国石」に選ばれたひすいのおもな鉱物。新潟県糸魚川が産地として有名。'],
+  ['Labradorite', 'ラブラドライト', '長石の一種', '6〜6.5', '角度を変えると青や金に光る。カナダのラブラドル地方から名がついた。'],
+  ['Gypsum', '石膏', 'CaSO₄·2H₂O', '2', '爪で傷がつくほどやわらかい。焼いて粉にしたものが石膏ボードや型取りに使われる。'],
+  ['Peridot', 'ペリドット', '(Mg,Fe)₂SiO₄', '6.5〜7', 'かんらん石の宝石。オリーブのような緑色。8月の誕生石。'],
+  ['Stibnite', '輝安鉱', 'Sb₂S₃', '2', '剣のような長い結晶。愛媛県の市ノ川鉱山の大きな結晶は世界的に知られる。'],
+  ['Cinnabar', '辰砂', 'HgS', '2〜2.5', '赤い水銀の鉱物。昔は朱色の顔料「朱」の原料にした（毒があるので手にのせない）。'],
+  ['Spinel', 'スピネル', 'MgAl₂O₄', '7.5〜8', '赤いものはルビーとまちがえられてきた。8月の誕生石。'],
+];
+// 今月の花：月ごとに [記事名, 名前, 学名, 科, ひとこと]
+const KY_FLOWER = {
+  1: [['Camellia japonica', 'ヤブツバキ', 'Camellia japonica', 'ツバキ科', '冬から春に赤い花を咲かせる。花は花びらがばらばらにならず、まるごと落ちる。'],
+    ['Narcissus tazetta', 'スイセン', 'Narcissus tazetta', 'ヒガンバナ科', '冬の海岸などに群れて咲き、よい香りがする。'],
+    ['Adonis amurensis', 'フクジュソウ', 'Adonis amurensis', 'キンポウゲ科', '旧正月のころに咲く黄色い花で、「福寿」の名から正月の飾りにされる。']],
+  2: [['Prunus mume', 'ウメ', 'Prunus mume', 'バラ科', '春をつげる花。奈良時代の歌では「花」といえば梅を指すことが多かった。'],
+    ['Chimonanthus praecox', 'ロウバイ', 'Chimonanthus praecox', 'ロウバイ科', '冬に、ろう細工のようなつやのある黄色い花を咲かせる。'],
+    ['Daphne odora', 'ジンチョウゲ', 'Daphne odora', 'ジンチョウゲ科', '早春に強い香りを放つ。秋のキンモクセイ、初夏のクチナシと並ぶ香りの花。']],
+  3: [['Magnolia kobus', 'コブシ', 'Magnolia kobus', 'モクレン科', '葉が出る前に白い花が咲く。昔は田植えの時期の目安にされた。'],
+    ['Viola mandshurica', 'スミレ', 'Viola mandshurica', 'スミレ科', '道ばたに咲く濃い紫の花。花の形が大工道具の「墨入れ」に似るのが名の由来とされる。'],
+    ['Prunus × yedoensis', 'ソメイヨシノ', 'Cerasus × yedoensis', 'バラ科', '江戸時代の終わりごろ、江戸の染井村から広まった桜。']],
+  4: [['Tulip', 'チューリップ', 'Tulipa', 'ユリ科', 'トルコからヨーロッパに広まり、オランダで大流行した。'],
+    ['Kerria japonica', 'ヤマブキ', 'Kerria japonica', 'バラ科', '黄色い花。「山吹色」は金貨の色のたとえにもなった。'],
+    ['Wisteria floribunda', 'フジ', 'Wisteria floribunda', 'マメ科', '房になって垂れ下がる紫の花。古くから和歌や着物の柄に使われてきた。']],
+  5: [['Iris laevigata', 'カキツバタ', 'Iris laevigata', 'アヤメ科', '水辺に咲く青紫の花。尾形光琳の「燕子花図屛風」が有名。'],
+    ['Paeonia lactiflora', 'シャクヤク', 'Paeonia lactiflora', 'ボタン科', '大きな花で、「立てば芍薬、座れば牡丹」の言葉で知られる。'],
+    ['Convallaria majalis', 'スズラン', 'Convallaria majalis', 'キジカクシ科', '鈴のような白い小さな花が並ぶ。全体に毒がある。']],
+  6: [['Hydrangea macrophylla', 'アジサイ', 'Hydrangea macrophylla', 'アジサイ科', '土の性質で色が変わりやすく、酸性の土では青くなりやすい。'],
+    ['Iris ensata', 'ハナショウブ', 'Iris ensata', 'アヤメ科', '梅雨のころに咲く。江戸時代に多くの品種が作られた。'],
+    ['Gardenia jasminoides', 'クチナシ', 'Gardenia jasminoides', 'アカネ科', '甘い香りの白い花。実は黄色の染料や、栗きんとんの色づけに使われる。']],
+  7: [['Nelumbo nucifera', 'ハス', 'Nelumbo nucifera', 'ハス科', '朝に開いて昼に閉じる花。地下の茎がレンコン。'],
+    ['Ipomoea nil', 'アサガオ', 'Ipomoea nil', 'ヒルガオ科', '奈良時代に薬として伝わり、江戸時代に変わった形の品種が流行した。'],
+    ['Lilium auratum', 'ヤマユリ', 'Lilium auratum', 'ユリ科', '日本の山に咲く大きなユリ。強い香りがある。']],
+  8: [['Hibiscus syriacus', 'ムクゲ', 'Hibiscus syriacus', 'アオイ科', '朝に開いて夕方にしぼむ一日花。夏のあいだ次々に咲く。'],
+    ['Lagerstroemia indica', 'サルスベリ', 'Lagerstroemia indica', 'ミソハギ科', 'なめらかな幹から名がついた。夏のあいだ長く咲くので「百日紅」とも書く。'],
+    ['Platycodon grandiflorus', 'キキョウ', 'Platycodon grandiflorus', 'キキョウ科', '秋の七草の一つ。つぼみは紙風船のようにふくらむ。']],
+  9: [['Lycoris radiata', 'ヒガンバナ', 'Lycoris radiata', 'ヒガンバナ科', '秋のお彼岸のころに咲く。花が咲くときには葉がない。'],
+    ['Lespedeza bicolor', 'ヤマハギ', 'Lespedeza bicolor', 'マメ科', '秋の七草の一つ。万葉集でいちばん多く詠まれた植物は萩とされる。'],
+    ['Cosmos bipinnatus', 'コスモス', 'Cosmos bipinnatus', 'キク科', 'メキシコ原産。日本では「秋桜」とも書く。']],
+  10: [['Osmanthus fragrans', 'キンモクセイ', 'Osmanthus fragrans', 'モクセイ科', '小さなオレンジの花から、遠くまで甘い香りが届く。'],
+    ['Chrysanthemum × morifolium', 'キク', 'Chrysanthemum × morifolium', 'キク科', '秋を代表する花。皇室の紋にも使われている。'],
+    ['Gentiana scabra', 'リンドウ', 'Gentiana scabra', 'リンドウ科', '青紫の花。根はとても苦く、昔から胃の薬にされた。']],
+  11: [['Camellia sasanqua', 'サザンカ', 'Camellia sasanqua', 'ツバキ科', '秋の終わりから冬に咲く。ツバキとちがい花びらが一枚ずつ散る。'],
+    ['Acer palmatum', 'イロハモミジ', 'Acer palmatum', 'ムクロジ科', '葉の切れこみを「いろはにほへと」と数えたのが名の由来とされる。'],
+    ['Fatsia japonica', 'ヤツデ', 'Fatsia japonica', 'ウコギ科', '初冬に白い小さな花が丸く集まって咲く。大きな葉は天狗のうちわにたとえられる。']],
+  12: [['Poinsettia', 'ポインセチア', 'Euphorbia pulcherrima', 'トウダイグサ科', '赤く見えるのは花ではなく葉（苞）。本当の花は中心の小さな粒。'],
+    ['Cyclamen persicum', 'シクラメン', 'Cyclamen persicum', 'サクラソウ科', '冬の鉢花の定番。花びらが上にそり返って咲く。'],
+    ['Nandina domestica', 'ナンテン', 'Nandina domestica', 'メギ科', '冬の赤い実。「難を転ずる」に通じるとして縁起木にされてきた。']],
+};
+// 世界の街かど：[記事名, 場所, 国, ひとこと]
+const KY_TOWN = [
+  ['Hallstatt', 'ハルシュタット', 'オーストリア', '湖と山にはさまれた小さな町。古くから岩塩の産地として栄えた。'],
+  ['Cinque Terre', 'チンクエ・テッレ', 'イタリア', '海ぞいの断崖に、色とりどりの家が並ぶ五つの村。'],
+  ['Chefchaouen', 'シャウエン', 'モロッコ', '家の壁や路地が青く塗られた山あいの町。'],
+  ['Dubrovnik', 'ドゥブロヴニク', 'クロアチア', 'オレンジの屋根と城壁に囲まれた旧市街。「アドリア海の真珠」と呼ばれる。'],
+  ['Prague Castle', 'プラハ城', 'チェコ（プラハ）', 'ヴルタヴァ川を見下ろす丘の城。手前には石造りのカレル橋がかかる。'],
+  ['Neuschwanstein Castle', 'ノイシュヴァンシュタイン城', 'ドイツ', 'バイエルン王ルートヴィヒ2世が19世紀に建てた城。'],
+  ['Mont-Saint-Michel', 'モン・サン＝ミシェル', 'フランス', '潮が満ちると海に浮かぶように見える島と修道院。'],
+  ['Bruges', 'ブルージュ', 'ベルギー', '運河がめぐる中世の町並み。「屋根のない美術館」とも呼ばれる。'],
+  ['Grand Canal (Venice)', '大運河', 'イタリア（ヴェネツィア）', 'ヴェネツィアの中心を逆S字に流れる運河。両岸に古い館が並ぶ。'],
+  ['Rothenburg ob der Tauber', 'ローテンブルク', 'ドイツ', '城壁に囲まれた中世の町並みがよく残る町。'],
+  ['Giethoorn', 'ギートホールン', 'オランダ', '道の代わりに水路が通り、舟で行き来する村。'],
+  ['Trullo', 'トゥルッリ（アルベロベッロ）', 'イタリア', 'とんがり屋根の白い石積みの家が並ぶ。'],
+  ['Positano', 'ポジターノ', 'イタリア', 'アマルフィ海岸の斜面に家々が重なるように建つ町。'],
+  ['Český Krumlov', 'チェスキー・クルムロフ', 'チェコ', '川が大きく曲がる内側に、城と古い町並みが残る。'],
+  ['Hallgrímskirkja', 'ハットルグリムス教会', 'アイスランド（レイキャヴィーク）', '溶岩が冷えて固まった柱をイメージした形の教会。'],
+  ['Bryggen', 'ブリッゲン', 'ノルウェー（ベルゲン）', 'ハンザ同盟の商人の木造の倉庫が港に並ぶ。'],
+  ['Pena Palace', 'ペーナ宮殿', 'ポルトガル（シントラ）', '山の上に建つ、赤や黄色の色あざやかな宮殿。'],
+  ['Alhambra', 'アルハンブラ宮殿', 'スペイン（グラナダ）', 'イスラム王朝の宮殿。細かい模様の装飾と中庭が美しい。'],
+  ['Petra', 'ペトラ', 'ヨルダン', '岩山を掘って造った古代の都市。'],
+  ['Machu Picchu', 'マチュ・ピチュ', 'ペルー', 'アンデスの山の尾根に残るインカ帝国の遺跡。'],
+  ['Jiufen', '九份', '台湾', '山の斜面に石段と茶屋が続く、かつての金鉱の町。'],
+  ['Shirakawa-gō', '白川郷', '日本（岐阜県）', '合掌造りの家が集まる山あいの集落。冬は雪に包まれる。'],
+  ['Lake Bled', 'ブレッド湖', 'スロベニア', '湖に浮かぶ小島に教会が建ち、崖の上には古い城がある。'],
+  ['Plitvice Lakes National Park', 'プリトヴィツェ湖群', 'クロアチア', '段々につながる湖と滝が続く国立公園。'],
+  ['Burano', 'ブラーノ島', 'イタリア（ヴェネツィア）', '家ごとにちがう色で塗られた漁師の島。レース編みでも知られる。'],
+  ['Kinderdijk', 'キンデルダイク', 'オランダ', '低い土地から水をくみ上げるための風車が並ぶ。'],
+  ['Moraine Lake', 'モレーン湖', 'カナダ', 'ロッキー山脈の青い氷河湖。'],
+  ['Oia, Greece', 'サントリーニ島（イア）', 'ギリシャ', '火山の島の崖の上に、白い家と青い屋根の教会が並ぶ。'],
+];
+// 二十四節気（立春=315°から）と七十二候（略本暦）。[候, 読み, ひとこと]
+const KY_SEKKI = ['立春', '雨水', '啓蟄', '春分', '清明', '穀雨', '立夏', '小満', '芒種', '夏至', '小暑', '大暑', '立秋', '処暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒'];
+const KY_KO = `東風解凍|はるかぜこおりをとく|春の風が、川や池の氷をとかしはじめる
+黄鶯睍睆|うぐいすなく|山里でうぐいすが鳴きはじめる
+魚上氷|うおこおりをいずる|割れた氷のあいだから魚がはね上がる
+土脉潤起|つちのしょううるおいおこる|雨が降って、土がしっとりしてくる
+霞始靆|かすみはじめてたなびく|春のかすみがたなびきはじめる
+草木萌動|そうもくめばえいずる|草や木が芽を出しはじめる
+蟄虫啓戸|すごもりむしとをひらく|冬ごもりしていた虫が出てくる
+桃始笑|ももはじめてさく|桃の花が咲きはじめる
+菜虫化蝶|なむしちょうとなる|青虫が羽化して、もんしろちょうになる
+雀始巣|すずめはじめてすくう|すずめが巣を作りはじめる
+桜始開|さくらはじめてひらく|桜の花が咲きはじめる
+雷乃発声|かみなりすなわちこえをはっす|遠くで春の雷が鳴りはじめる
+玄鳥至|つばめきたる|南からつばめがやって来る
+鴻雁北|こうがんきたへかえる|雁が北へ帰っていく
+虹始見|にじはじめてあらわる|雨の後に虹が見えはじめる
+葭始生|あしはじめてしょうず|水辺の葦が芽を出しはじめる
+霜止出苗|しもやんでなえいづる|霜が降りなくなり、苗が育つ
+牡丹華|ぼたんはなさく|牡丹の花が咲く
+蛙始鳴|かわずはじめてなく|かえるが鳴きはじめる
+蚯蚓出|みみずいづる|みみずが地上に出てくる
+竹笋生|たけのこしょうず|たけのこが生えてくる
+蚕起食桑|かいこおきてくわをはむ|蚕が桑の葉をさかんに食べる
+紅花栄|べにばなさかう|紅花がいちめんに咲く
+麦秋至|むぎのときいたる|麦が実り、刈り入れの時期になる
+螳螂生|かまきりしょうず|かまきりが卵からかえる
+腐草為蛍|くされたるくさほたるとなる|ほたるが光りながら飛びはじめる
+梅子黄|うめのみきばむ|梅の実が黄色く色づく
+乃東枯|なつかれくさかるる|うつぼぐさ（夏枯草）の花が枯れる
+菖蒲華|あやめはなさく|あやめの花が咲く
+半夏生|はんげしょうず|半夏（からすびしゃく）が生える
+温風至|あつかぜいたる|夏の暑い風が吹いてくる
+蓮始開|はすはじめてひらく|蓮の花が開きはじめる
+鷹乃学習|たかすなわちわざをなす|鷹のひなが飛び方をおぼえる
+桐始結花|きりはじめてはなをむすぶ|桐が実をつけはじめる
+土潤溽暑|つちうるおうてむしあつし|土がしめって、むし暑くなる
+大雨時行|たいうときどきにふる|ときどき夕立のような大雨が降る
+涼風至|すづかぜいたる|涼しい風が吹きはじめる
+寒蝉鳴|ひぐらしなく|ひぐらしが鳴きはじめる
+蒙霧升降|ふかききりまとう|深い霧が立ちこめる
+綿柎開|わたのはなしべひらく|綿の実を包むがくが開く
+天地始粛|てんちはじめてさむし|暑さがようやくおさまってくる
+禾乃登|こくものすなわちみのる|稲などの穀物が実る
+草露白|くさのつゆしろし|草に降りた露が白く光る
+鶺鴒鳴|せきれいなく|せきれいが鳴きはじめる
+玄鳥去|つばめさる|つばめが南へ帰っていく
+雷乃収声|かみなりすなわちこえをおさむ|雷が鳴らなくなる
+蟄虫坏戸|むしかくれてとをふさぐ|虫が土の中にもぐって冬ごもりのしたくをする
+水始涸|みずはじめてかる|田の水を抜いて、稲刈りにそなえる
+鴻雁来|こうがんきたる|雁が北から渡ってくる
+菊花開|きくのはなひらく|菊の花が咲く
+蟋蟀在戸|きりぎりすとにあり|こおろぎが戸口で鳴く
+霜始降|しもはじめてふる|霜が降りはじめる
+霎時施|こさめときどきふる|小雨がときどき降る
+楓蔦黄|もみじつたきばむ|もみじや蔦が色づく
+山茶始開|つばきはじめてひらく|山茶花が咲きはじめる
+地始凍|ちはじめてこおる|大地が凍りはじめる
+金盞香|きんせんかさく|水仙の花が咲く
+虹蔵不見|にじかくれてみえず|虹を見かけなくなる
+朔風払葉|きたかぜこのはをはらう|北風が木の葉を吹きはらう
+橘始黄|たちばなはじめてきばむ|橘の実が黄色く色づく
+閉塞成冬|そらさむくふゆとなる|空が重く閉ざされ、本格的な冬になる
+熊蟄穴|くまあなにこもる|熊が冬ごもりのために穴に入る
+鱖魚群|さけのうおむらがる|鮭が群れになって、生まれた川をさかのぼる
+乃東生|なつかれくさしょうず|うつぼぐさ（夏枯草）が芽を出す
+麋角解|おおしかのつのおつる|大鹿の角が落ちる
+雪下出麦|ゆきわたりてむぎいづる|雪の下で麦が芽を出す
+芹乃栄|せりすなわちさかう|芹がよく育つ
+水泉動|しみずあたたかをふくむ|地中で凍っていた泉が動きはじめる
+雉始雊|きじはじめてなく|雄のきじが鳴きはじめる
+款冬華|ふきのはなさく|ふきのとうがつぼみを出す
+水沢腹堅|さわみずこおりつめる|沢の水が厚く凍る
+鶏始乳|にわとりはじめてとやにつく|にわとりが卵を産みはじめる`.split('\n').map(s => s.split('|'));
+
+// その日の項目（d は 'YYYY-MM-DD'）。毎日ずらして、同じものが続かないようにする
+const kyN = d => dayNo(d) + 20000;
+const kyPick = (a, d, s = 0) => a[(kyN(d) * 7 + s) % a.length];
+// 太陽の黄経（簡易式。日付の境目は1日ずれることがある）
+function kySunLon(dt) {
+  const n = (dt.getTime() / 864e5 + 2440587.5) - 2451545, L = (280.46 + .9856474 * n) % 360, g = (357.528 + .9856003 * n) * Math.PI / 180;
+  return ((L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) % 360 + 360) % 360;
+}
+function kyKo(d) {
+  const at = s => kySunLon(new Date(pd(s).getTime() + 12 * 3600e3)), lon = at(d), i = Math.floor((((lon - 315) % 360) + 360) % 360 / 5);
+  let a = d, b = d; for (let k = 0; k < 8 && Math.floor((((at(addD(a, -1)) - 315) % 360) + 360) % 360 / 5) === i; k++) a = addD(a, -1);
+  for (let k = 0; k < 8 && Math.floor((((at(addD(b, 1)) - 315) % 360) + 360) % 360 / 5) === i; k++) b = addD(b, 1);
+  const [n, y, x] = KY_KO[i]; return { i, n, y, x, sekki: KY_SEKKI[Math.floor(i / 3)], pos: ['初候', '次候', '末候'][i % 3], from: a, to: b };
+}
+function kyDay(d) {
+  const W = KY_WORDS(), w = W[(kyN(d) * 37) % W.length], m = pd(d).getMonth() + 1, ko = kyKo(d);
+  const [ae, at, aa, ay, am, ax] = kyPick(KY_ART, d, 3), [se, sn, sf, sh, sx] = kyPick(KY_STONE, d, 5), [fe, fn, fs, ff, fx] = kyPick(KY_FLOWER[m], d), [te, tn, tc, tx] = kyPick(KY_TOWN, d, 11);
+  return [
+    { k: 'w:' + w.k, cat: 'word', l: '今日のことば', ic: 'book', t: w.t, sub: `${w.a}　${w.src}`, x: '' },
+    (KYAU[ae] = aa, null) || { k: 'a:' + ae, cat: 'art', l: '世界の名画', ic: 'pal', en: ae, t: at, sub: `${aa}（${ay}）`, meta: am, x: ax },
+    { k: 's:' + se, cat: 'stone', l: '今日の鉱物', ic: 'gem', en: se, t: sn, sub: `${sf} ・ モース硬度 ${sh}`, x: sx },
+    { k: 't:' + te, cat: 'town', l: '世界の街かど', ic: 'globe', en: te, t: tn, sub: tc, x: tx },
+    { k: 'f:' + fe, cat: 'flower', l: `${m}月の花`, ic: 'leaf', en: fe, t: fn, sub: `${fs}（${ff}）`, x: fx },
+    { k: 'k:' + ko.n, cat: 'ko', l: '七十二候', ic: 'cal', t: `${ko.n}（${ko.y}）`, sub: `${ko.sekki}の${ko.pos}　${md(ko.from)}〜${md(ko.to)}ごろ`, x: ko.x },
+  ];
+}
+/* 画像：英語版ウィキペディアの記事の代表画像（自由なライセンスのものだけ返る）→ Commons で作者とライセンスを読む。端末に覚えておく */
+let KYI = {}; try { KYI = JSON.parse(localStorage.getItem('hm_kyimg') || '{}'); } catch (e) { }
+const kyBusy = {};
+const kyTxt = h => { const e = document.createElement('div'); e.innerHTML = String(h || ''); return (e.textContent || '').replace(/\s+/g, ' ').trim(); };
+async function kyImgLoad(en) {
+  const c = KYI[en]; if ((c && (c.u || Date.now() - c.at < 864e5)) || kyBusy[en]) return; kyBusy[en] = 1;
+  try {
+    const j = await (await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=900&titles=' + encodeURIComponent(en))).json();
+    const p = Object.values((j.query || {}).pages || {})[0] || {};
+    let r = { at: Date.now() };
+    if (p.pageimage && p.thumbnail) {
+      const k = await (await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata|url&iiextmetadatafilter=Artist|LicenseShortName&titles=' + encodeURIComponent('File:' + p.pageimage))).json();
+      const q = Object.values((k.query || {}).pages || {})[0] || {}, ii = (q.imageinfo || [])[0], em = (ii && ii.extmetadata) || {};
+      const lic = kyTxt((em.LicenseShortName || {}).value), art = kyTxt((em.Artist || {}).value).replace(/^No machine-readable author provided\.\s*/i, '').replace(/\s*assumed \(based on copyright claims\)\.?/i, '').replace(/\s*\[\d+\]/g, '').replace(/^User:/, '');
+      if (ii && /public domain|^pd|cc0|cc[ -]by/i.test(lic)) r = { at: Date.now(), u: p.thumbnail.source, w: p.thumbnail.width, h: p.thumbnail.height, a: art.slice(0, 60) || '作者不明', l: lic, p: ii.descriptionurl };
+    }
+    KYI[en] = r; localStorage.setItem('hm_kyimg', JSON.stringify(KYI));
+  } catch (e) { } finally { delete kyBusy[en]; if (route() === 'kyoyo') { document.querySelectorAll('[data-kyimg]').forEach(x => { if (x.dataset.kyimg === en) x.outerHTML = kyImgHtml(en); }); } }
+}
+const KYAU = {}; // 名画は作者名をアプリ側の表記で出す（ライセンスはファイルページのまま）
+function kyImgHtml(en) {
+  const c = KYI[en];
+  if (!c || !c.u) return `<div class="kyim none" data-kyimg="${esc(en)}">${c ? '画像を読み込めませんでした' : '画像を読み込み中…'}</div>`;
+  return `<div class="kyim" data-kyimg="${esc(en)}"><img src="${esc(c.u)}" alt="" loading="lazy" style="aspect-ratio:${c.w}/${c.h}" onerror="this.parentNode.classList.add('none');this.remove()"><a class="kycr" href="${esc(c.p)}" target="_blank" rel="noopener">${esc(KYAU[en] || c.a)} / ${esc(c.l)}</a></div>`;
+}
+/* お気に入り（ky:fav:<キー>）と日記（ky:day:<日付>）。健康データに入れて同期する */
+const kyId = k => 'ky:fav:' + k;
+const kyFav = k => { const r = get('health', kyId(k)); return !!(r && !r.del); };
+const kyDayRec = d => { const r = get('health', 'ky:day:' + d); return r && !r.del && Array.isArray(r.its) ? r : null; };
+const kyInDia = (d, k) => { const r = kyDayRec(d); return !!(r && r.its.some(x => x.k === k)); };
+const kySnap = it => ({ k: it.k, cat: it.cat, l: it.l.replace(/^\d+月の花$/, '今月の花'), t: it.t, sub: it.sub });
+function kyCard(it, d) {
+  if (it.en) kyImgLoad(it.en);
+  const fav = kyFav(it.k), dia = kyInDia(d, it.k);
+  return `<article class="card kyc kc-${it.cat}"><div class="kyl">${IC[it.ic] || ''}<span>${esc(it.l)}</span></div>
+    ${it.en ? kyImgHtml(it.en) : ''}
+    <h3 class="kyt${it.cat === 'word' ? ' uta' : ''}">${it.cat === 'word' ? kyUtaHtml(it.t) : esc(it.t)}</h3>
+    <div class="kys">${esc(it.sub)}</div>${it.meta ? `<div class="kys">${esc(it.meta)}</div>` : ''}
+    ${it.x ? `<p class="kyx">${esc(it.x)}</p>` : ''}
+    <div class="kyb"><button class="kbt ${fav ? 'on' : ''}" data-act="kyFav" data-k="${esc(it.k)}" aria-pressed="${fav}">${IC.star}${fav ? 'お気に入り済み' : 'お気に入り'}</button>
+    <button class="kbt ${dia ? 'on' : ''}" data-act="kyDia" data-k="${esc(it.k)}" aria-pressed="${dia}">${IC.book}${dia ? '日記に残しました' : '日記に残す'}</button></div></article>`;
+}
+const kyD = () => { const o = S.kyOff || 0; return addD(today(), o); };
+VIEWS.kyoyo = () => {
+  const d = kyD(), ko = kyKo(d), its = kyDay(d), tab = S.kyTab || 'today';
+  const favs = recs('health').filter(r => /^ky:fav:/.test(r.id) && !r.del && r.it).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const days = recs('health').filter(r => /^ky:day:/.test(r.id) && !r.del && Array.isArray(r.its) && r.its.length).sort((a, b) => b.id.localeCompare(a.id));
+  const row = (x, extra = '') => `<div class="kyr"><span class="kyrl">${esc(x.l)}</span><b>${esc(x.t)}</b><small>${esc(x.sub || '')}</small>${extra}</div>`;
+  const body = tab === 'fav' ? `<div class="card">${favs.length ? favs.map(r => row(r.it, `<button class="lnk" data-act="kyFav" data-k="${esc(r.it.k)}">外す</button>`)).join('') : '<div class="empty">「お気に入り」を押したものがここに並びます。</div>'}</div>`
+    : tab === 'dia' ? (days.length ? days.map(r => `<div class="sec" style="margin:10px 2px 6px"><h3>${md(r.id.slice(7))}</h3></div><div class="card">${r.its.map(x => row(x)).join('')}</div>`).join('') : '<div class="card"><div class="empty">「日記に残す」を押したものが、日付ごとに並びます。ホームの「ふりかえりを見返す」にも出ます。</div></div>')
+      : `<div class="kynav"><button class="icb" data-act="kyOff" data-v="-1" aria-label="前の日">${IC.back}</button><div><b>${md(d)}</b><span>${esc(ko.sekki)} ・ ${esc(ko.n)}</span></div><button class="icb" data-act="kyOff" data-v="1" aria-label="次の日" ${d >= today() ? 'disabled' : ''}>${IC.right}</button></div>
+        ${d !== today() ? '<div class="kyback"><button class="lnk" data-act="kyOff" data-v="0">今日に戻る</button></div>' : ''}
+        <div class="kygrid">${its.map(it => kyCard(it, d)).join('')}</div>
+        <p class="foot" style="text-align:left">画像：英語版ウィキペディアの記事の画像（Wikimedia Commons）。各画像の下に作者とライセンスを出し、押すと元のページを開きます。歌：『小倉百人一首』（本文はウィキソースの表記）。七十二候の日付は計算による目安です。</p>`;
+  return hd('教養') + `<div class="page ky">
+    <div class="chips">${[['today', '今日'], ['fav', `お気に入り ${favs.length}`], ['dia', `日記に残したもの ${days.length}`]].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="kyTab" data-v="${k}">${l}</button>`).join('')}</div>
+    ${body}</div>`;
+};
+function kyFind(k) { for (let o = 0; o > -400; o--) { const d = addD(kyD(), o), it = kyDay(d).find(x => x.k === k); if (it) return it; } return null; }
+Object.assign(ACT, {
+  kyTab: a => { S.kyTab = a.dataset.v; render(); },
+  kyOff: a => { const v = +a.dataset.v; S.kyOff = v === 0 ? 0 : Math.min(0, (S.kyOff || 0) + v); render(); },
+  kyFav: a => {
+    const k = a.dataset.k, id = kyId(k);
+    if (kyFav(k)) { del('health', id); toast('お気に入りから外しました'); }
+    else { const it = kyDay(kyD()).find(x => x.k === k) || kyFind(k); if (!it) return; put('health', { id, t: 'kyfav', it: kySnap(it), at: Date.now() }); toast('お気に入りに入れました'); }
+    render();
+  },
+  kyDia: a => {
+    const k = a.dataset.k, d = kyD(), it = kyDay(d).find(x => x.k === k); if (!it) return;
+    const r = kyDayRec(d), its = r ? r.its.slice() : [], i = its.findIndex(x => x.k === k);
+    if (i >= 0) its.splice(i, 1); else its.push(kySnap(it));
+    put('health', { id: 'ky:day:' + d, t: 'kyday', its, at: Date.now() });
+    toast(i >= 0 ? '日記から外しました' : `${md(d)}の日記に残しました`); render();
+  },
+});
+// ふりかえりを見返す：その日に残した教養
+const kyDiaLine = d => { const r = kyDayRec(d); return r && r.its.length ? `<div class="muted kydl">${IC.book}教養：${esc(r.its.map(x => x.t.split(' ')[0].replace(/（.*$/, '')).join('／'))}</div>` : ''; };
+
+const kyUtaHtml = t => { const p = t.split(' '); return p.length === 5 ? `${esc(p.slice(0, 3).join(' '))}<br>${esc(p.slice(3).join(' '))}` : esc(t); };
 
 /* ===== 新しい版が出ていたら読み直す（ホーム画面のアプリが古いページのまま再開されるのを防ぐ） ===== */
 async function checkVersion() {
