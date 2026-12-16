@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216p';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2810,6 +2810,70 @@ function rmRes(who, st, pose, x, y, k, cls, o = {}) {
   return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
 }
 
+// おへや（画像版）：背景は Taku さんの部屋の絵。窓ガラスは透明で、うしろにアプリの空と天気を描く
+const RM_BGI = true;
+const RMI_IT = 'img/room/item/';
+function rmImgRoom(o) {
+  const { q, ph, own, wx, treat, trips, dark, lamp, gray, P, glowCol } = o;
+  const tbl = own('table'), ds = rmDStage(), two = own('tiger'), ts = two ? rmTStage() : null;
+  const im = (f, x, y, w, h, ex = '') => `<image href="${RMI_IT}${f}.webp?v=${APP_VER}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${ex}/>`;
+  let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
+  <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
+  <radialGradient id="rgVig${q}" cx=".5" cy=".45" r=".75"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${dark ? .4 : .16}"/></radialGradient>
+  <radialGradient id="rgGlow${q}"><stop offset="0" stop-color="${glowCol}.55)"/><stop offset=".45" stop-color="${glowCol}.2)"/><stop offset="1" stop-color="${glowCol}0)"/></radialGradient>
+  <radialGradient id="rgSun${q}"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <clipPath id="rgG${q}"><rect x="101" y="42" width="82" height="74"/></clipPath>
+  <clipPath id="rgR${q}"><path clip-rule="evenodd" d="M0 0h360v230H0zM102.6 43.2h29v71.6h-29zM134.8 43.2h47v71.6h-47z"/></clipPath>
+  </defs>`;
+  // 窓の外（旧レイアウトの窓 70..154 x 32..110 を、絵の窓 101..184 x 40..118 に合わせる）
+  s += `<g clip-path="url(#rgG${q})"><g transform="translate(101 40) scale(1.0 1.0) translate(-70 -32)"><rect x="60" y="20" width="104" height="100" fill="url(#rgS${q})"/>`;
+  if (!gray) s += ph === 'am' ? '<circle cx="92" cy="54" r="10" fill="#fff2b8"/><circle cx="92" cy="54" r="16" fill="#fff2b8" opacity=".3"/>' : ph === 'day' ? '<circle cx="138" cy="46" r="9" fill="#fff8d6"/><circle cx="138" cy="46" r="16" fill="#fff8d6" opacity=".35"/>' : ph === 'eve' ? '<circle cx="120" cy="88" r="12" fill="#ffb26b"/><circle cx="120" cy="88" r="20" fill="#ffb26b" opacity=".3"/>' : '<circle cx="134" cy="48" r="7" fill="#f4f1dc"/><circle cx="131" cy="46" r="6.4" fill="' + P.sk[0] + '"/><circle cx="84" cy="44" r=".9" fill="#fff"/><circle cx="100" cy="58" r=".7" fill="#fff"/><circle cx="118" cy="40" r=".8" fill="#fff"/>';
+  if (gray || wx === 'partly') s += `<ellipse cx="94" cy="56" rx="18" ry="6" fill="#fff" opacity="${dark ? .15 : .8}"/><ellipse cx="128" cy="68" rx="14" ry="5" fill="#fff" opacity="${dark ? .12 : .7}"/><ellipse cx="110" cy="48" rx="12" ry="4" fill="#fff" opacity="${dark ? .1 : .6}"/>`;
+  if (wx === 'rain' || wx === 'thunder') s += Array.from({ length: 16 }, (_, i) => `<line x1="${68 + i * 6}" y1="${34 + (i % 4) * 18}" x2="${65 + i * 6}" y2="${44 + (i % 4) * 18}" stroke="#d2e2f4" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>`).join('');
+  if (wx === 'snow') s += Array.from({ length: 16 }, (_, i) => `<circle cx="${68 + i * 6}" cy="${36 + (i % 4) * 19}" r="1.5" fill="#fff"/>`).join('');
+  s += '</g></g>';
+  // 窓の外の家並み（絵の写真部分）。時間帯で色を変える
+  const ot = ph === 'am' ? (gray ? '#c9ccd0' : '#fff3e2') : ph === 'day' ? (gray ? '#bfc4ca' : '') : ph === 'eve' ? (gray ? '#9b8a86' : '#d79a7c') : ph === 'night' ? '#273055' : '#1b2142';
+  s += `<g clip-path="url(#rgG${q})" style="isolation:isolate"><image href="img/room/bg/outside.webp?v=${APP_VER}" x="101.45" y="42.19" width="81.56" height="73.93" preserveAspectRatio="none"/>${ot ? `<rect x="101" y="42" width="82" height="74" fill="${ot}" style="mix-blend-mode:multiply"/>` : ''}${dark ? [[112, 104], [118, 106], [150, 109], [158, 107], [170, 104]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="1.4" fill="#ffd77a" opacity=".85"/>`).join('') : ''}</g>`;
+  s += `<image href="img/room/bg/room.webp?v=${APP_VER}" x="0" y="0" width="360" height="230" preserveAspectRatio="none"/>`;
+  // 時間帯と天気で部屋の色を変える（窓の外は除く）
+  const tint = ph === 'am' ? (gray ? '#e4e2de' : '#fff0dc') : ph === 'day' ? (gray ? '#dcdfe4' : '') : ph === 'eve' ? (gray ? '#d9b9a2' : '#f7bf92') : ph === 'night' ? '#7d84ad' : '#5d6491';
+  if (tint) s += `<rect width="360" height="230" fill="${tint}" style="mix-blend-mode:multiply" clip-path="url(#rgR${q})"/>`;
+  if (ph !== 'day' || gray) s += `<ellipse cx="212" cy="192" rx="52" ry="17" fill="url(#rgSun${q})" clip-path="url(#rgR${q})"/><ellipse cx="160" cy="80" rx="70" ry="60" fill="url(#rgSun${q})" opacity=".5" clip-path="url(#rgR${q})"/>`;
+  // 壁のもの
+  if (own('curtain')) s += `<path d="M74 31.6h138" stroke="#1f2024" stroke-width="1.6" stroke-linecap="round"/><circle cx="74" cy="31.6" r="1.4" fill="#1f2024"/><circle cx="212" cy="31.6" r="1.4" fill="#1f2024"/>`
+    + im('curtain', 78, 32.5, 28, 105) + `<g transform="translate(388 0) scale(-1 1)">${im('curtain', 180, 32.5, 28, 105)}</g>`;
+  if (own('clock')) { const n = new Date(), hh = (n.getHours() % 12 + n.getMinutes() / 60) * 30, mm = n.getMinutes() * 6, cx = 142, cy = 22, R = 7.6;
+    // 時計の絵：文字盤の中心は画像の (171.8,179.3)/360、半径 162/360
+    const k = 2 * R / 360 * (180 / 162), x0 = cx - 171.8 * k, y0 = cy - 179.3 * k;
+    s += `<ellipse cx="${cx + .8}" cy="${cy + 1.2}" rx="${R * 1.12}" ry="${R * 1.12}" fill="rgba(0,0,0,.14)"/>` + im('clock', x0.toFixed(2), y0.toFixed(2), (360 * k).toFixed(2), (360 * k).toFixed(2))
+      + `<g stroke="#1d1d1f" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r1 = R * (i % 3 ? .78 : .7), r2 = R * .9; return `<line x1="${(cx + r1 * Math.sin(a)).toFixed(2)}" y1="${(cy - r1 * Math.cos(a)).toFixed(2)}" x2="${(cx + r2 * Math.sin(a)).toFixed(2)}" y2="${(cy - r2 * Math.cos(a)).toFixed(2)}" stroke-width="${i % 3 ? .45 : .65}"/>`; }).join('')}
+      <line x1="${cx}" y1="${cy}" x2="${(cx + R * .5 * Math.sin(hh * Math.PI / 180)).toFixed(2)}" y2="${(cy - R * .5 * Math.cos(hh * Math.PI / 180)).toFixed(2)}" stroke-width=".9"/><line x1="${cx}" y1="${cy}" x2="${(cx + R * .74 * Math.sin(mm * Math.PI / 180)).toFixed(2)}" y2="${(cy - R * .74 * Math.cos(mm * Math.PI / 180)).toFixed(2)}" stroke-width=".6"/></g><circle cx="${cx}" cy="${cy}" r=".7" fill="#1d1d1f"/>`; }
+  if (own('pic')) s += `<rect x="231" y="27.5" width="28" height="37.3" fill="rgba(0,0,0,.16)"/>` + im('pic', 229.6, 26, 28, 37.3);
+  trips.slice(-3).forEach((b, i) => { s += `<g transform="rotate(${i % 2 ? 7 : -6} ${270 + i * 6} ${36 + i * 8})"><rect x="${262 + i * 6}" y="${30 + i * 8}" width="17" height="12" fill="#fff"/><rect x="${263.5 + i * 6}" y="${31.5 + i * 8}" width="14" height="9" fill="${b.item === 'sea' ? '#4fa6d6' : '#d9845a'}"/></g>`; });
+  // 床のもの（奥から順に）
+  const Z = [];
+  if (own('rug')) s += im('rug', 174, 182.5, 124, 35, ' opacity=".97"');
+  if (own('shelf')) Z.push([178, `<ellipse cx="247" cy="178.5" rx="38" ry="3" fill="rgba(0,0,0,.25)"/>` + im('shelf', 212, 73, 69.5, 105)]);
+  if (own('plant')) Z.push([180, `<ellipse cx="199" cy="178.6" rx="15" ry="2.4" fill="rgba(0,0,0,.22)"/>` + im('plant', 175.5, 118.5, 47, 60.3)]);
+  if (tbl) Z.push([208, `<ellipse cx="236" cy="206" rx="44" ry="5" fill="rgba(0,0,0,.2)"/>` + im('table', 188, 149, 96, 59.4)]);
+  if (lamp) Z.push([212, `<ellipse cx="318" cy="213" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/><g transform="translate(607.2 0) scale(-1 1)">${im('lamp', 270.6, 104.1, 66.3, 115)}</g>`]);
+  // 住人（床に立つ位置）
+  const dk = [.5, .42, .44, .46][ds.i] * .86;
+  const A = !ds.i ? ['egg', tbl ? 168 : 206, tbl ? 214 : 204] : ph === 'sleep' ? ['sleep', 86, 206] : ph === 'am' ? ['stretch', tbl ? 170 : 236, tbl ? 218 : 214] : ph === 'eve' ? ['sit', 168, 184]
+    : ['sit', tbl ? 172 : 214, tbl ? 214 : 200, { book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
+  const B = ph === 'sleep' ? ['sleep', 138, 218] : ph === 'am' ? ['sit', 140, 214] : ph === 'eve' ? ['sit', 196, 190] : ph === 'day' ? ['sleep', 122, 218] : ['lie', 140, 208];
+  const cub = rmRes('d', ds, A[0], A[1], A[2], dk, A[0] === 'sleep' ? 'rmzz' : A[0] === 'egg' ? '' : 'rmme', A[3] || {});
+  if (ts) Z.push([B[2] + .4, rmRes('t', ts, B[0], B[1], B[2], [.4, .43, .46][ts.i] * .86, B[0] === 'sleep' ? 'rmzz' : 'rmme') + (B[0] === 'sleep' ? rmZzz(B[1] + 12 * rmIK('t', ts), B[2] - 86 * rmIK('t', ts), 1) : '')]);
+  if (treat) Z.push([tbl ? 209 : 199, `<g transform="translate(${tbl ? 214 : 250} ${tbl ? 176 : 204})">${treat.item === 'ramen' ? '<ellipse cx="0" cy="2" rx="11" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-10 -4h20a10 8 0 01-20 0z" fill="#20242c"/><path d="M-9 -4h18" stroke="#c5d800" stroke-width="1.2"/><path d="M-6 -5c3 -6 6 2 9 -4M1 -5c2 -5 5 1 7 -3" stroke="#f5e1a0" stroke-width="1.6" fill="none"/>' : treat.item === 'cake' ? '<ellipse cx="0" cy="3" rx="10" ry="2.4" fill="rgba(0,0,0,.2)"/><path d="M-8 3h16v-9l-16 3z" fill="#fff3d6"/><path d="M-8 -3l16 -3v3l-16 3z" fill="#e2778e"/><circle cx="3" cy="-8" r="2.4" fill="#d83a45"/>' : '<ellipse cx="0" cy="3" rx="9" ry="2.2" fill="rgba(0,0,0,.2)"/><path d="M-7 3h14l-3 -10h-8z" fill="#f2cf63"/><path d="M-4 -7h8l-1 -3h-6z" fill="#7a3f1e"/>'}</g>`]);
+  const cy0 = +(/translate\([\d.]+ ([\d.]+)\)/.exec(cub) || [0, 0])[1];
+  Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' && ds.i ? cub + rmZzz(A[1] + 22 * rmIK('d', ds), A[2] - 96 * rmIK('d', ds), 1.1) : cub]);
+  Z.sort((a, b) => a[0] - b[0]).forEach(z => { s += z[1]; });
+  if (dark) s += `<rect width="360" height="230" fill="rgba(6,10,28,${ph === 'sleep' ? (lamp ? .26 : .36) : (lamp ? .06 : .18)})"/>`;
+  if (dark) s += lamp ? `<ellipse cx="284" cy="142" rx="90" ry="70" fill="url(#rgGlow${q})" style="mix-blend-mode:screen"/><ellipse cx="282" cy="204" rx="70" ry="18" fill="url(#rgGlow${q})" opacity=".7" style="mix-blend-mode:screen"/>`
+    : `<ellipse cx="180" cy="22" rx="${ph === 'sleep' ? 36 : 120}" ry="${ph === 'sleep' ? 26 : 90}" fill="url(#rgGlow${q})" opacity="${ph === 'sleep' ? .35 : .85}" style="mix-blend-mode:screen"/>`;
+  return s + `<rect width="360" height="230" fill="url(#rgVig${q})"/></svg>`;
+}
 let rmSeq = 0;
 function rmScene() {
   const q = 'r' + (++rmSeq); rmQ = q;
@@ -2825,7 +2889,9 @@ function rmScene() {
     sleep: { w: ['#2b3149', '#1f2438'], sd: '#1a1f31', ce: '#22283d', fl: ['#3c2c22', '#241912'], sk: ['#070c22', '#18224a'] },
   }[ph];
   const glowCol = lamp ? 'rgba(255,196,120,' : 'rgba(255,230,170,';
-  let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
+  const tbl = own('table'), two = own('tiger'), ds = rmDStage();
+  let s; if (RM_BGI) s = rmImgRoom({ q, ph, own, wx, treat, trips, dark, lamp, gray, P, glowCol }); else {
+  s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
   <linearGradient id="rgW${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.w[0]}"/><stop offset="1" stop-color="${P.w[1]}"/></linearGradient>
   <linearGradient id="rgF${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.fl[1]}"/><stop offset="1" stop-color="${P.fl[0]}"/></linearGradient>
   <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
@@ -2881,6 +2947,7 @@ function rmScene() {
   if (dark) s += lamp ? `<ellipse cx="318" cy="130" rx="120" ry="95" fill="url(#rgGlow${q})"/><ellipse cx="300" cy="200" rx="90" ry="24" fill="url(#rgGlow${q})" opacity=".7"/>` : `<ellipse cx="180" cy="40" rx="${ph === 'sleep' ? 40 : 110}" ry="${ph === 'sleep' ? 30 : 80}" fill="url(#rgGlow${q})" opacity="${ph === 'sleep' ? .3 : .8}"/>`;
   if (false) { const m = /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.-]+)/.exec(cub); if (m) { const [cx, cy, sc] = [+m[1], +m[2], Math.abs(+m[3])]; const ey = cy + (-47.6) * sc; s += `<circle cx="${cx - 6.5 * sc}" cy="${ey}" r="1.4" fill="#ffe27a" opacity=".55"/><circle cx="${cx + 6.5 * sc}" cy="${ey}" r="1.4" fill="#ffe27a" opacity=".55"/>`; } }
   s += '<rect width="360" height="230" fill="url(#rgVig${q})"/></svg>';
+  }
   const c0 = rmCfg(), nm = c0.name, nm2 = c0.name2, rain = wx === 'rain' || wx === 'thunder', snow = wx === 'snow';
   const doing = !ds.i ? (ds.pr > .45 ? 'たまごの中。ときどきコトコト動いている' : 'たまごの中で眠っている') : ph === 'sleep' ? `${own('bed') ? 'ふかふかのベッドで' : 'うすい布団で'}翼にくるまって寝ている`
     : treat && (ph === 'night' || ph === 'day') ? `${treat.name}を食べてごきげん`

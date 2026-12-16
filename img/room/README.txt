@@ -22,3 +22,9 @@
 部品は /home/claude/anim の spec.py と build.py で、上のPNGから作り直せます。
 同じ名前のPNGを差し替えたら、app.js の RM_ANIM のその行を消すか、部品を作り直して位置を合わせてください
 （位置がずれたまま動くと、目や羽がずれて見えます）。
+
+部屋と家具（Takuさんの画像を切り抜いたもの）:
+  bg/room.webp     部屋全体の背景（窓ガラスは透明。外の空はアプリが描く）
+  bg/outside.webp  窓の外の家並み（空を抜いたもの）
+  item/<id>.webp   お買い物の家具（rug, plant, curtain, lamp, clock, table, pic, shelf）
+  画像のない家具（ふかふかベッドなど）はアプリの絵のまま。時計の針はアプリが今の時刻で描く。
