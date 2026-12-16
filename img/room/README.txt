@@ -30,3 +30,12 @@
   item/trip_<id>.webp  おでかけのはがき（sea, onsen）。白い縁と影はアプリが付ける
   ベッドは下のラグごと切り抜き、背景の布団を隠す位置に置く。時計の針はアプリが今の時刻で描く。
   机（desk）は左右反転ずみで、右の壁ぎわ（扉の前）に置く。机があるとフロアランプは右へ30ずれて机を照らす。
+
+季節の飾り・2匹の絵（Takuさんの画像の背景を抜いたもの）:
+  season/<id>.webp  xmas kadomatsu sakura koinobori summer halloween valentine hina tanabata tsukimi setsubun whiteday mothersday
+                    時期は app.js の rmSeason（置く場所 corner=左の角／sill=窓台／win=窓ガラス／sky=窓の外の空）。
+                    同じ時期に重なったときは、置く場所が違えば両方出す（例：5/3〜5/5 はこいのぼりと母の日）。
+  duo/read.webp     ふりかえりを書いた日の「いっしょに日記を読む」姿
+  duo/eat.webp      プリンを食べる姿（ごちそうの演出とお部屋）
+  duo/santa.webp    12/1〜12/25 の起きている時間の2匹
+  mask/wall.png, floor.png  壁・床の色替え用の明るさマスク（白いところだけ色が乗る）

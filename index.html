@@ -600,6 +600,31 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .rmdots{display:flex;gap:6px}.rmdots i{width:8px;height:8px;border-radius:50%;background:var(--line,rgba(127,127,127,.3))}.rmdots i.on{background:#e8603a}
 .rmpet .rmbar{width:100%;max-width:200px}.rmnx{font-size:12px}
 @media (prefers-reduced-motion:reduce){.rmme,.rmzz,.rmegg,.rmzf{animation:none}.rmzf{opacity:.85}}
+.rmscene{position:relative}
+.rmpk{cursor:pointer}.rmpk.hop{animation:rmhop .7s cubic-bezier(.3,1.4,.5,1)}.rmpk.wig{animation:rmwig .6s ease-in-out;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes rmhop{0%,100%{transform:translateY(0)}35%{transform:translateY(-12px)}60%{transform:translateY(0)}78%{transform:translateY(-3px)}}
+@keyframes rmwig{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}75%{transform:rotate(-2deg)}}
+.rmbub{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#2a2320;font:700 13px/1.25 system-ui,sans-serif;padding:5px 10px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.22);white-space:nowrap;pointer-events:none;animation:rmbub 1.7s ease-out forwards;z-index:2}
+.rmbub::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
+@keyframes rmbub{0%{opacity:0;margin-top:6px}12%{opacity:1;margin-top:0}80%{opacity:1}100%{opacity:0;margin-top:-6px}}
+.rmfly{position:fixed;z-index:96;transform:translate(-50%,-100%);font:800 15px/1 system-ui,sans-serif;color:#e8603a;text-shadow:0 1px 0 #fff,0 0 6px rgba(255,255,255,.9);pointer-events:none;animation:rmfly 1.4s ease-out forwards}
+.rmfly.calm{animation:rmflyc 1.4s ease-out forwards}
+@keyframes rmfly{0%{opacity:0;margin-top:4px}15%{opacity:1}100%{opacity:0;margin-top:-34px}}
+@keyframes rmflyc{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
+.rmtools{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:6px 0 2px;font-size:12px}.rmtools .lnk{font-size:13px}
+.rmlay{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:8px;border-radius:12px;background:var(--soft);font-size:13px}
+.rmedit .rmsvg{touch-action:none}.rmedit .rmpk{pointer-events:none;opacity:.55}
+.rmdf{cursor:grab;outline:none}.rmdf:hover,.rmdf.drag{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #e8603a)}.rmdf.drag{cursor:grabbing}
+.rmout{background:#fff1d6;color:#9a5a10}
+.rmc-hrt{opacity:0;transform-box:fill-box;transform-origin:50% 50%;animation:rmcHrt 2.2s ease-out infinite}
+@keyframes rmcHrt{0%{opacity:0;translate:0 10px;scale:.6}20%{opacity:1}100%{opacity:0;translate:0 -40px;scale:1.1}}
+.rmc-eat .rmc-eat,.rmc-eat{transform-box:fill-box;transform-origin:50% 100%}
+.rmcl.rmc-eat .rmc-eat,.rmcl.rmc-bd .rmc-eat{animation:rmcMunch 1.1s ease-in-out 3}
+@keyframes rmcMunch{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+.rmc-fire{transform-box:fill-box;transform-origin:50% 100%;animation:rmcFire .5s ease-in-out infinite alternate}
+@keyframes rmcFire{to{transform:scale(.8,1.15)}}
+.rmcl.rmc-eat .rmc-tx,.rmcl.rmc-bd .rmc-tx{animation:rmcUp .5s .3s ease-out both}
+@media (prefers-reduced-motion:reduce){.rmpk.hop,.rmpk.wig,.rmc-hrt,.rmc-fire{animation:none}}
 .rmcl{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 42%,rgba(255,196,140,.55),rgba(32,22,40,.86) 62%);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:hidden;animation:rmcIn .35s ease-out both}
 .rmc-in{position:relative;width:min(100%,400px);text-align:center;color:#fff}
 .rmc-sv{width:min(82vw,340px);height:auto;stroke:none;overflow:visible;display:block;margin:0 auto}
@@ -680,6 +705,37 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 #expForm label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 #expForm input,#expForm select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
 a.hrow{color:inherit;text-decoration:none}.kkc b{font-size:15px}.kkc p{margin:6px 0 10px;font-size:13px;line-height:1.6}
+/* 家計簿の金額を隠す */
+.kkeye{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+.kkeye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero2 .kkeye{position:absolute;top:14px;right:14px}
+.tilew{position:relative;display:flex;flex-direction:column}
+.tilew>.tile{flex:1}
+.kkeye.t{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-color:var(--line);background:var(--glass);color:var(--sub)}
+.kkamt{display:inline-block;transition:filter .2s}
+body.hideAmt .kkamt{filter:blur(7px);user-select:none}
+@media (prefers-reduced-motion:reduce){.kkamt{transition:none}}
+/* 買い物の予算上限 */
+.bud{margin-top:12px;padding:14px 16px}
+.bud .bh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bud .bv{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}
+.bud .bv b{font-size:18px}
+.bud .bl{font-weight:800;color:#0b7a52}
+.bud.near .bl{color:#c77700}
+.bud.over .bl{color:var(--bad,#c33)}
+.bud .bbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.bud .bbar i{display:block;height:100%;border-radius:99px;background:#0b7a52}
+.bud.near .bbar i{background:#e8a317}
+.bud.over .bbar i{background:var(--bad,#c33)}
+.bud p{margin:8px 0 0;font-size:12px;line-height:1.6}
+.tag.over{background:rgba(204,51,51,.12);color:var(--bad,#c33);font-weight:700}
+/* 旅行の地図：行きたい場所の番号ピン */
+.wpinw{background:none;border:0}
+.wpin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--cc,#0b7a52);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:grid;place-items:center}
+.wpin span{transform:rotate(45deg);color:#fff;font-weight:800;font-size:13px;line-height:1;font-variant-numeric:tabular-nums}
+.pl.wp .m{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+.wpn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--cc,#0b7a52);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.wpn.no{background:var(--line);color:var(--sub)}
 </style>
 </head>
 <body>
@@ -699,10 +755,10 @@ a.hrow{color:inherit;text-decoration:none}.kkc b{font-size:15px}.kkc p{margin:6p
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216x"></script>
-<script src="words.js?v=20261216x"></script>
-<script src="toeic.js?v=20261216x"></script>
-<script src="code.js?v=20261216x"></script>
-<script src="app.js?v=20261216x"></script>
+<script src="data.js?v=20261216y"></script>
+<script src="words.js?v=20261216y"></script>
+<script src="toeic.js?v=20261216y"></script>
+<script src="code.js?v=20261216y"></script>
+<script src="app.js?v=20261216y"></script>
 </body>
 </html>
