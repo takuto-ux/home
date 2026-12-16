@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216q';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216r';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2696,12 +2696,22 @@ function rmDragonArt(stage, pose, o = {}) {
   const ao = `<ellipse cx="0" cy="${neckY + 3}" rx="${18 * G.hs}" ry="4.6" fill="#5a0e08" opacity=".38" filter="url(#${p}b1)"/>`;
   return `<g>${rmDefs(p, 'd')}${glow}${rmShadow(p, lie ? 46 : 32 * bs)}${dgTail(p, G, lie)}${wings}${body}${lie ? '' : ao}${paws}${head}${book}</g>`;
 }
+// たまごのゆれ：数秒おきに、根元を支点にコトコト。ふ化（ポイント100）が近いほど大きく、回数も増える
+let rmEggT0 = -(Math.random() * 3).toFixed(1);
+function rmEggWob(pr) {
+  if (rmCalm()) return '';
+  const a = 3 + pr * 6, b = pr > .75;
+  const K = [[0, 0], [.16, 0], [.19, -a * .6], [.22, a * .6], [.25, 0], [.52, 0], [.55, -a], [.59, a], [.63, -a * .55], [.67, a * .3], [.7, 0]];
+  if (b) K.push([.84, 0], [.86, a * .8], [.89, -a * .8], [.92, a * .4], [.95, 0]);
+  K.push([1, 0]);
+  return `<animateTransform attributeName="transform" type="rotate" values="${K.map(k => `${+k[1].toFixed(2)} 0 2`).join(';')}" keyTimes="${K.map(k => k[0]).join(';')}" calcMode="spline" keySplines="${Array(K.length - 1).fill('.42 0 .58 1').join(';')}" dur="${b ? 5.3 : 6.7}s" begin="${rmEggT0}s" repeatCount="indefinite"/>`;
+}
 function rmEggArt(p, o) {
   const pr = o.pr || 0, crack = pr > .45, spots = [[-8, -30, 4.6, 3], [7, -36, 3.4, 2.4], [10, -20, 4.8, 3.4], [-12, -14, 3.6, 2.6], [1, -9, 3, 2], [-3, -40, 2.4, 1.8]];
   const egg = 'M0 -46C15 -46 23 -26 23 -15C23 -3 13 2 0 2C-13 2 -23 -3 -23 -15C-23 -26 -15 -46 0 -46Z';
   return `<g>${rmDefs(p, 'd')}${crack ? `<circle cx="0" cy="-22" r="40" fill="url(#${p}gl)" opacity="${.3 + pr * .5}"/>` : ''}${rmShadow(p, 30)}
   <ellipse cx="0" cy="-2" rx="30" ry="9" fill="url(#${p}cu)"/><path d="M-30 -2Q0 10 30 -2" stroke="#e8b04a" stroke-width="1.4" fill="none"/><circle cx="-29" cy="1" r="2.2" fill="#e8b04a"/><circle cx="29" cy="1" r="2.2" fill="#e8b04a"/>
-  <g class="rmegg"><path d="${egg}" fill="url(#${p}eg)"/>${spots.map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#e2552e" opacity=".85" transform="rotate(${x * 2} ${x} ${y})"/>`).join('')}
+  <g>${rmEggWob(pr)}<path d="${egg}" fill="url(#${p}eg)"/>${spots.map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#e2552e" opacity=".85" transform="rotate(${x * 2} ${x} ${y})"/>`).join('')}
   <path d="${egg}" fill="url(#${p}sc)" opacity=".12"/><ellipse cx="-8" cy="-32" rx="5" ry="9" fill="#fff" opacity=".6" filter="url(#${p}b1)" transform="rotate(20 -8 -32)"/>
   ${crack ? `<path d="M-6 -44l3 6 -4 5 5 4 -3 6" stroke="#6e3a1c" stroke-width="1.1" fill="none" stroke-linejoin="round"/>${pr > .75 ? '<path d="M8 -30l-4 4 5 3 -3 5" stroke="#6e3a1c" stroke-width="1" fill="none"/>' : ''}` : ''}</g></g>`;
 }
@@ -2806,7 +2816,7 @@ function rmRes(who, st, pose, x, y, k, cls, o = {}) {
   // その姿勢の画像がなければ、同じ段階のおすわり画像で代用（寝ている絵だけは描いた絵のまま）
   let nm = rmImgName(who, st, p), u = rmImg(nm);
   if (!u && p !== 'sit' && p !== 'sleep' && (who === 't' || st.i)) { nm = rmImgName(who, st, 'sit'); u = rmImg(nm); }
-  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/>${rmAnimImg(nm, u, who)}`, x, y, o.ik || rmIK(who, st, o.card), cls);
+  if (u) return rmPut(`<ellipse cx="0" cy="1" rx="46" ry="7" fill="#000" opacity=".14"/><ellipse cx="0" cy="1" rx="30" ry="4" fill="#000" opacity=".12"/>${who === 'd' && !st.i ? `<g>${rmEggWob(st.pr || 0)}${rmAnimImg(nm, u, who)}</g>` : rmAnimImg(nm, u, who)}`, x, y, o.ik || rmIK(who, st, o.card), cls);
   return rmPut(who === 'd' ? rmDragonArt(st.i, pose, { ...o, pr: st.pr }) : rmTigerArt(st.i, pose, o), x, y, k, cls);
 }
 
@@ -2861,7 +2871,7 @@ function rmImgRoom(o) {
   if (tbl) Z.push([208, `<ellipse cx="236" cy="206" rx="44" ry="5" fill="rgba(0,0,0,.2)"/>` + im('table', 188, 149, 96, 59.4)]);
   if (lamp) Z.push([212, `<ellipse cx="318" cy="213" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/><g transform="translate(607.2 0) scale(-1 1)">${im('lamp', 270.6, 104.1, 66.3, 115)}</g>`]);
   // 住人（床に立つ位置）
-  const dk = [.5, .42, .44, .46][ds.i] * .86;
+  const dk = [.72, .42, .44, .46][ds.i] * (ds.i ? .86 : 1);
   const A = !ds.i ? ['egg', tbl ? 168 : 206, tbl ? 214 : 204] : ph === 'sleep' ? ['sleep', bd ? 72 : 86, bd ? 184 : 206] : ph === 'am' ? ['stretch', tbl ? 170 : 236, tbl ? 218 : 214] : ph === 'eve' ? ['sit', 168, 184]
     : ['sit', tbl ? 172 : 214, tbl ? 214 : 200, { book: ph === 'night' && own('shelf'), glow: ph === 'night' }];
   const B = ph === 'sleep' ? ['sleep', bd ? 120 : 138, bd ? 188 : 218] : ph === 'am' ? ['sit', bd ? 132 : 140, bd ? 186 : 214] : ph === 'eve' ? ['sit', 196, 190] : ph === 'day' ? ['sleep', bd ? 114 : 122, bd ? 188 : 218] : ['lie', bd ? 132 : 140, bd ? 188 : 208];
