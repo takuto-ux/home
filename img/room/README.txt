@@ -39,3 +39,12 @@
   duo/eat.webp      プリンを食べる姿（ごちそうの演出とお部屋）
   duo/santa.webp    12/1〜12/25 の起きている時間の2匹
   mask/wall.png, floor.png  壁・床の色替え用の明るさマスク（白いところだけ色が乗る）
+
+置くと自動で使う画像（なければアプリが描いた代わりの絵で動く）:
+  <dragon|tiger>_<baby|child|young>_sit_<spring|summer|autumn|winter|santa>.png
+                    季節の服を着た座り姿。560×560・背景透明・今の *_sit.png と同じ位置と大きさ。
+                    santa は 12/1〜12/25、spring 3〜5月、summer 6〜8月、autumn 9〜11月、winter それ以外。
+  bg/outside_<spring|summer|autumn|winter>.webp
+                    季節の窓の外。270×245・空は透明・今の outside.webp と同じ構図。
+  dragon_<baby|child|young>_cheer.png
+                    締切のお祝いでばんざいする姿。560×560・背景透明。

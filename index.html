@@ -736,6 +736,36 @@ body.hideAmt .kkamt{filter:blur(7px);user-select:none}
 .pl.wp .m{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
 .wpn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--cc,#0b7a52);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
 .wpn.no{background:var(--line);color:var(--sub)}
+
+/* 今日のひとこと・カードの並び替え */
+.hq{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;max-width:1148px;width:calc(100% - 32px);margin:8px auto 0;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);font-size:13.5px;line-height:1.55}
+.hq .hqk{font-size:11px;font-weight:700;color:var(--acc);letter-spacing:.06em;flex:none}.hq .hqt{flex:1 1 200px;color:var(--ink)}.hq small{font-size:11px}
+.hord{position:relative;z-index:2;max-width:1148px;width:calc(100% - 32px);margin:8px auto -2px;display:flex;justify-content:flex-end}.hord .lnk{display:inline-flex;align-items:center;gap:4px;font-size:12.5px}.hord svg{width:14px;height:14px}
+.ordl{padding:4px 0}.ordr{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 14px;border-bottom:1px solid var(--line)}.ordr:last-child{border-bottom:0}.ordr b{flex:1;font-size:14px}.ordn{width:20px;color:var(--sub);font-size:12px}.ordr .icb:disabled{opacity:.25}
+/* セール終了日 */
+.tag.sale{background:rgba(232,96,58,.14);color:#c4471f;font-weight:700}.tag.sale.r{background:#e8603a;color:#fff}
+/* 料理カードの買い物リスト */
+.rbuy{margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.rbh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.rbh b{display:inline-flex;align-items:center;gap:5px;font-size:13.5px}.rbh svg{width:15px;height:15px}.rbn{margin-left:auto;font-size:12px}
+.rbi{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 2px;border-bottom:1px dashed var(--line);font-size:13.5px;color:var(--ink);background:none}
+.rbi small{margin-left:auto;font-size:10.5px}.rbi .rck{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--sub);display:grid;place-items:center}.rbi .rck svg{width:12px;height:12px;opacity:0}
+.rbi.on .rck{background:var(--acc);border-color:var(--acc);color:#fff}.rbi.on .rck svg{opacity:1}.rbi.on span:not(.rck){text-decoration:line-through;color:var(--sub)}
+.rbs{font-size:12.5px;margin-top:8px;line-height:1.6}.rba{margin-top:8px;gap:12px;align-items:center}.rbp{font-size:11px;margin-top:6px}
+/* おへや：BGM・成長アルバム */
+.rmbgm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 2px;font-size:12px}.rmbgm .chip{padding:4px 11px;font-size:12px}.rmbgm .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.rmah{font-weight:700;font-size:13px;margin:12px 0 6px}
+.rmag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rma{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 8px;border-radius:14px;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+.rma svg{width:100%;max-width:110px;height:auto;stroke:none}.rma b{font-size:12px}.rma small{font-size:11px}
+.rma.lock svg{filter:brightness(0) opacity(.16)}.rma.lock b{color:var(--sub)}
+.rmalbig svg{display:block;width:100%;max-width:300px;height:auto;margin:0 auto;stroke:none;border-radius:18px;background:radial-gradient(circle at 50% 62%,rgba(255,186,130,.32),rgba(255,186,130,0) 66%)}
+.rmcl.rmc-dl .rmc-eat{animation:rmcHop .7s ease-in-out 4;transform-box:fill-box;transform-origin:50% 100%}
+.rmcl.rmc-dl .rmc-tx{animation:rmcUp .5s .3s ease-out both}
+.rmc-fg{transform-box:fill-box;transform-origin:0 50%;animation:rmcFlag 1.2s ease-in-out infinite}
+@keyframes rmcHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-14px)}60%{transform:translateY(-14px) scale(1.02)}}
+@keyframes rmcFlag{0%,100%{transform:skewY(0)}50%{transform:skewY(-6deg)}}
+.rmcl.calm .rmc-eat,.rmcl.calm .rmc-fg{animation:none}
+@media (prefers-reduced-motion:reduce){.rmc-fg,.rmcl.rmc-dl .rmc-eat{animation:none}}
 </style>
 </head>
 <body>
@@ -755,10 +785,10 @@ body.hideAmt .kkamt{filter:blur(7px);user-select:none}
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261216y"></script>
-<script src="words.js?v=20261216y"></script>
-<script src="toeic.js?v=20261216y"></script>
-<script src="code.js?v=20261216y"></script>
-<script src="app.js?v=20261216y"></script>
+<script src="data.js?v=20261216z"></script>
+<script src="words.js?v=20261216z"></script>
+<script src="toeic.js?v=20261216z"></script>
+<script src="code.js?v=20261216z"></script>
+<script src="app.js?v=20261216z"></script>
 </body>
 </html>
