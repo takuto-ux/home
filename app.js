@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261216s';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261216t';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2544,7 +2544,7 @@ const RM_TASKS = [['m1', '15分の読書', 20], ['m2', '30分の散歩', 20], ['
 const RM_SHOP = [
   { id: 'rug', cat: '家具', name: 'まるいラグ', p: 150 }, { id: 'plant', cat: '家具', name: '観葉植物', p: 120 }, { id: 'curtain', cat: '家具', name: 'カーテン', p: 180 },
   { id: 'lamp', cat: '家具', name: 'フロアランプ', p: 200 }, { id: 'clock', cat: '家具', name: 'かべ時計', p: 200 }, { id: 'table', cat: '家具', name: 'ローテーブル', p: 250 },
-  { id: 'pic', cat: '家具', name: '絵', p: 250 }, { id: 'shelf', cat: '家具', name: '本棚', p: 300 }, { id: 'bed', cat: '家具', name: 'ふかふかベッド', p: 600 },
+  { id: 'pic', cat: '家具', name: '絵', p: 250 }, { id: 'shelf', cat: '家具', name: '本棚', p: 300 }, { id: 'desk', cat: '家具', name: 'モダンな机', p: 400 }, { id: 'bed', cat: '家具', name: 'ふかふかベッド', p: 600 },
   { id: 'pudding', cat: 'ごちそう', name: 'プリン', p: 40 }, { id: 'ramen', cat: 'ごちそう', name: 'ラーメン', p: 60 }, { id: 'cake', cat: 'ごちそう', name: 'ケーキ', p: 80 },
   { id: 'tiger', cat: 'なかま', name: 'トラの赤ちゃんを迎える', p: 1000 },
   { id: 'sea', cat: 'おでかけ', name: '海へ日帰り', p: 800 }, { id: 'onsen', cat: 'おでかけ', name: '温泉旅行', p: 1200 },
@@ -2566,7 +2566,7 @@ const rmB = () => recs('health').filter(r => r.t === 'rmb');
 const rmBal = () => rmX().reduce((s, r) => s + (+r.p || 0), 0) - rmB().reduce((s, r) => s + (+r.p || 0), 0);
 const rmOwn = id => !!get('health', 'rm:b:' + id);
 const rmWho = () => { const c = rmCfg(); return rmOwn('tiger') ? `${c.name}と${c.name2}` : c.name; };
-const RM_ORDER = ['rug', 'plant', 'curtain', 'lamp', 'clock', 'tiger', 'table', 'pic', 'shelf', 'bed'];
+const RM_ORDER = ['rug', 'plant', 'curtain', 'lamp', 'clock', 'tiger', 'table', 'pic', 'shelf', 'desk', 'bed'];
 const rmGoal = () => RM_ORDER.map(id => RM_SHOP.find(i => i.id === id)).find(i => !rmOwn(i.id)) || RM_SHOP.filter(i => i.cat === 'おでかけ')[rmB().filter(b => b.cat === 'おでかけ').length % 2];
 function rmBuy(it, auto) {
   const t = today(), id = 'rm:b:' + it.id + (it.cat === '家具' || it.cat === 'なかま' ? '' : ':' + t);
@@ -2825,7 +2825,7 @@ const RM_BGI = true;
 const RMI_IT = 'img/room/item/';
 function rmImgRoom(o) {
   const { q, ph, own, wx, treat, trips, dark, lamp, gray, P, glowCol } = o;
-  const tbl = own('table'), bd = own('bed'), ds = rmDStage(), two = own('tiger'), ts = two ? rmTStage() : null;
+  const tbl = own('table'), bd = own('bed'), dsk = own('desk'), lx = dsk ? 30 : 0, ds = rmDStage(), two = own('tiger'), ts = two ? rmTStage() : null;
   const im = (f, x, y, w, h, ex = '') => `<image href="${RMI_IT}${f}.webp?v=${APP_VER}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${ex}/>`;
   let s = `<svg class="rmsvg" viewBox="0 0 360 230" role="img" aria-label="おへや（${RM_PHN[ph]}）"><defs>
   <linearGradient id="rgS${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sk[0]}"/><stop offset="1" stop-color="${P.sk[1]}"/></linearGradient>
@@ -2869,7 +2869,9 @@ function rmImgRoom(o) {
   if (own('shelf')) Z.push([178, `<ellipse cx="247" cy="178.5" rx="38" ry="3" fill="rgba(0,0,0,.25)"/>` + im('shelf', 212, 73, 69.5, 105)]);
   if (own('plant')) Z.push([180, `<ellipse cx="199" cy="178.6" rx="15" ry="2.4" fill="rgba(0,0,0,.22)"/>` + im('plant', 175.5, 118.5, 47, 60.3)]);
   if (tbl) Z.push([208, `<ellipse cx="236" cy="206" rx="44" ry="5" fill="rgba(0,0,0,.2)"/>` + im('table', 188, 149, 96, 59.4)]);
-  if (lamp) Z.push([212, `<ellipse cx="318" cy="213" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/><g transform="translate(607.2 0) scale(-1 1)">${im('lamp', 270.6, 104.1, 66.3, 115)}</g>`]);
+  // 机は右の壁ぎわ（扉の前）。ランプは机の右へずらして机を照らす
+  if (dsk) Z.push([204, `<path d="M271 194.6L333 208.4L346.5 198.6L286 186.4z" fill="rgba(0,0,0,.13)"/>` + im('desk', 268, 155, 82, 52.92)]);
+  if (lamp) Z.push([212, `<ellipse cx="${318 + lx}" cy="213" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/><g transform="translate(${607.2 + lx} 0) scale(-1 1)">${im('lamp', 270.6, 104.1, 66.3, 115)}</g>`]);
   // 住人（床に立つ位置）
   const dk = [.72, .42, .44, .46][ds.i] * (ds.i ? .86 : 1);
   const A = !ds.i ? ['egg', tbl ? 168 : 206, tbl ? 214 : 204] : ph === 'sleep' ? ['sleep', bd ? 72 : 86, bd ? 184 : 206] : ph === 'am' ? ['stretch', tbl ? 170 : 236, tbl ? 218 : 214] : ph === 'eve' ? ['sit', 168, 184]
@@ -2883,7 +2885,7 @@ function rmImgRoom(o) {
   Z.push([ph === 'sleep' && ds.i ? 300 : cy0 + .5, ph === 'sleep' && ds.i ? cub + rmZzz(A[1] + 22 * rmIK('d', ds), A[2] - 96 * rmIK('d', ds), 1.1) : cub]);
   Z.sort((a, b) => a[0] - b[0]).forEach(z => { s += z[1]; });
   if (dark) s += `<rect width="360" height="230" fill="rgba(6,10,28,${ph === 'sleep' ? (lamp ? .26 : .36) : (lamp ? .06 : .18)})"/>`;
-  if (dark) s += lamp ? `<ellipse cx="284" cy="142" rx="90" ry="70" fill="url(#rgGlow${q})" style="mix-blend-mode:screen"/><ellipse cx="282" cy="204" rx="70" ry="18" fill="url(#rgGlow${q})" opacity=".7" style="mix-blend-mode:screen"/>`
+  if (dark) s += lamp ? `<ellipse cx="${284 + lx}" cy="142" rx="90" ry="70" fill="url(#rgGlow${q})" style="mix-blend-mode:screen"/><ellipse cx="${282 + lx}" cy="204" rx="70" ry="18" fill="url(#rgGlow${q})" opacity=".7" style="mix-blend-mode:screen"/>`
     : `<ellipse cx="180" cy="22" rx="${ph === 'sleep' ? 36 : 120}" ry="${ph === 'sleep' ? 26 : 90}" fill="url(#rgGlow${q})" opacity="${ph === 'sleep' ? .35 : .85}" style="mix-blend-mode:screen"/>`;
   return s + `<rect width="360" height="230" fill="url(#rgVig${q})"/></svg>`;
 }
