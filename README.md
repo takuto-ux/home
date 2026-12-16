@@ -21,7 +21,7 @@ https://takuto-ux.github.io/home/
 - 箱庭のBGMはアプリが音を作って鳴らす（オルゴール・夜のピアノは自作の旋律、雨の音は作った雑音。音源ファイルなし）。
 - 教養（`#kyoyo`）：日付ごとに、百人一首・名画・鉱物・世界の街かど・今月の花・七十二候を1つずつ出す（中身は app.js の `KY_*`）。お気に入りは健康データの `ky:fav:<キー>`、「日記に残す」は `ky:day:<日付>`（`its` に控え）。日記アプリには書かず、ホームの「ふりかえり」の日記欄に「教養：…」として出す。
 - 教養の画像は開いたときに英語版 Wikipedia／Wikimedia Commons から読み（パブリックドメインか CC のものだけ）、作者とライセンスを画像の下に出してファイルページへリンクする。読み込んだ結果は端末の `hm_kyimg` に控える（同期しない）。七十二候は略本暦（ja.wikipedia「七十二候」の一覧）に合わせた。
-- AI会議室（`ai-talk/`）：Claude・Gemini・ChatGPT・シロが議題を話し合う1ページのアプリ（Claude は OpenAI互換のAPIホスト〔初期値 OpenRouter〕経由。キーの送り先は設定したAPIホスト・generativelanguage.googleapis.com・api.openai.com のみ）。APIキーは端末のブラウザ（localStorage の `aiTalk.keys`）にだけ置き、ホームの同期には載せない。会話と設定も端末だけ（`aiTalk.state`／`aiTalk.settings`）。テーマはホームの `hm_theme` に合わせる。
+- AI会議室（`ai-talk/`）：Claude・Gemini・ChatGPT・シロが議題を話し合う1ページのアプリ（Claude は「APIホスト経由〔初期値 OpenRouter、OpenAI互換〕」か「Anthropic直接〔api.anthropic.com〕」を設定で切り替え、キーは別々に保存して選んだ方にだけ送る。ほかの送り先は generativelanguage.googleapis.com・api.openai.com のみ）。APIキーは端末のブラウザ（localStorage の `aiTalk.keys`）にだけ置き、ホームの同期には載せない。会話と設定も端末だけ（`aiTalk.state`／`aiTalk.settings`）。テーマはホームの `hm_theme` に合わせる。
 - 12/1〜12/25 は「オルゴール」（記録の値は `box` のまま）が「クリスマス」になり、著作権の切れた古い曲（ジングルベル、きよしこの夜、ひいらぎかざろう、もろびとこぞりて、We Wish You a Merry Christmas）の旋律をアプリが音にして順に鳴らす（app.js の `RM_XSONG`・`rmXmas`）。
 
 ## Apps Script の更新
