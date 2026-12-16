@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -27,6 +27,7 @@ const norm = s => String(s || '').toLowerCase().replace(/[\s　・\-_]/g, '');
 const P = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
   back: P('<path d="M15 5l-7 7 7 7"/>'),
+  chat2: P('<path d="M4 5h11a2 2 0 012 2v6a2 2 0 01-2 2H9l-4 3v-3H4a2 2 0 01-2-2V7a2 2 0 012-2z"/><path d="M19 9h1a2 2 0 012 2v6a2 2 0 01-2 2h-1v3l-4-3h-3"/>'),
   pal: P('<path d="M12 3a9 9 0 100 18c1.2 0 1.8-.9 1.4-2-.4-1.2.4-2 1.6-2H17a4 4 0 004-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>'),
   gem: P('<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>'),
   globe: P('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'),
@@ -446,14 +447,14 @@ function tick() {
 setInterval(tick, 1000);
 
 function tile(o) {
-  const attrs = o.href ? `href="${o.href}" target="_blank" rel="noopener"` : `href="#${o.r}"`;
+  const attrs = o.href ? (o.same ? `href="${o.href}"` : `href="${o.href}" target="_blank" rel="noopener"`) : `href="#${o.r}"`;
   return `<a class="tile ${o.cls || ''}" data-r="${o.r}" ${attrs} style="--tc:${o.tc || 'rgba(197,216,0,.3)'}" aria-label="${esc(o.n)}">
     <div class="th"><div class="ti">${o.i}</div><div><div class="te">${o.e}</div><div class="tn">${esc(o.n)}</div></div></div>
     <div class="tb">${o.b}</div>
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', aitalk: 'AI会議室', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
@@ -483,6 +484,7 @@ VIEWS.home = () => {
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
     (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
+    tile({ r: 'aitalk', href: 'ai-talk/', same: 1, i: IC.chat2, e: 'AI TALK', n: 'AI会議室', b: 'ClaudeとGemini、シロが議題について話し合う', f: 'APIキーはこの端末だけに保存', tc: 'rgba(43,108,212,.2)' }),
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
