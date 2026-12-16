@@ -14,7 +14,7 @@ async function kyImgLoad(en) {
       if (ii && /public domain|^pd|cc0|cc[ -]by/i.test(lic)) r = { at: Date.now(), u: p.thumbnail.source, w: p.thumbnail.width, h: p.thumbnail.height, a: art.slice(0, 60) || '作者不明', l: lic, p: ii.descriptionurl };
     }
     KYI[en] = r; localStorage.setItem('hm_kyimg', JSON.stringify(KYI));
-  } catch (e) { } finally { delete kyBusy[en]; if (route() === 'kyoyo') { document.querySelectorAll('[data-kyimg]').forEach(x => { if (x.dataset.kyimg === en) x.outerHTML = kyImgHtml(en); }); } }
+  } catch (e) { window.lastErr=String(e); console.log(en,e) } finally { delete kyBusy[en]; if (route() === 'kyoyo') { document.querySelectorAll('[data-kyimg]').forEach(x => { if (x.dataset.kyimg === en) x.outerHTML = kyImgHtml(en); }); } }
 }
-let ok=0,bad=[];(async()=>{for(const [c,en,ja] of L){await kyImgLoad(en);const r=KYI[en];const f=document.createElement('figure');if(r&&r.u){ok++;f.innerHTML='<img src="'+r.u+'"><figcaption>'+c+' '+ja+'<br>'+r.a+' / '+r.l+'</figcaption>';}else{bad.push(c+':'+en);f.className='bad';f.innerHTML='<figcaption>'+c+' '+ja+' '+en+'<br>NG</figcaption>';}g.appendChild(f);s.textContent='OK '+ok+'/'+L.length+' NG: '+bad.join(', ');}s.textContent='DONE OK '+ok+'/'+L.length+' NG: '+bad.join(', ');})();
+let ok=0,bad=[];(async()=>{const st=+(location.hash.slice(1)||0);for(const [c,en,ja] of L.slice(st)){await kyImgLoad(en);await new Promise(r=>setTimeout(r,1200));const r=KYI[en];const f=document.createElement('figure');if(r&&r.u){ok++;f.innerHTML='<img src="'+r.u+'"><figcaption>'+c+' '+ja+'<br>'+r.a+' / '+r.l+'</figcaption>';}else{bad.push(c+':'+en);f.className='bad';f.innerHTML='<figcaption>'+c+' '+ja+' '+en+'<br>NG</figcaption>';}g.appendChild(f);s.textContent='OK '+ok+'/'+L.length+' NG: '+bad.join(', ');}s.textContent='DONE OK '+ok+'/'+L.length+' NG: '+bad.join(', ');})();
 </script>
