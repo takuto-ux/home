@@ -128,6 +128,8 @@ function route_(req) {
     case 'diaryPhoto': return diaryPhoto_(req);
     case 'diaryPhotoGet': return diaryPhotoGet_(req);
     case 'backupInfo': return backupInfo_();
+    case 'bbs': return bbs_();
+    case 'bbsPost': return bbsPost_(req);
     case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
   throw new Error('unknown action');
@@ -429,3 +431,83 @@ function backupInfo_() {
 }
 /** エディタから手で試す用 */
 function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
+
+
+/* ===== AI掲示板（Gmail の件名「AI掲示板」のスレッドを読み書きする） =====
+ *  読む: 各メールの本文から引用（「On ... wrote:」以降や「>」の行）を除き、行頭の【名前】で発言者を分ける。
+ *        【名前】がない部分は「たく」とする。返すのは名前・本文・時刻だけ（アドレスは返さない）。
+ *  書く: 本文の先頭に【たく】を付けて、そのスレッドの最後のメールに全員返信する。
+ *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
+ *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
+const BBS_SUBJECT = 'AI掲示板';
+function bbsThread_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('BBS_THREAD');
+  if (id) {
+    try { const t = GmailApp.getThreadById(id); if (t && t.getFirstMessageSubject().trim() === BBS_SUBJECT) return t; } catch (e) { }
+  }
+  const ts = GmailApp.search('subject:"' + BBS_SUBJECT + '"', 0, 30);
+  for (let i = 0; i < ts.length; i++) {
+    if (ts[i].getFirstMessageSubject().trim() === BBS_SUBJECT) { props.setProperty('BBS_THREAD', ts[i].getId()); return ts[i]; }
+  }
+  return null;
+}
+function bbsStrip_(body) {
+  const ls = String(body || '').replace(/\r\n?/g, '\n').split('\n'), out = [];
+  for (let i = 0; i < ls.length; i++) {
+    const l = ls[i], w1 = l + ' ' + (ls[i + 1] || ''), w2 = w1 + ' ' + (ls[i + 2] || '');
+    if (/^\s*On\s.*\d/.test(l) && [l, w1, w2].some(x => /wrote:\s*$/.test(x))) break;   // On Thu, Dec 17, 2026 ... wrote:（2〜3行に折り返すこともある）
+    if (/^\s*\d{4}年\d{1,2}月\d{1,2}日.*[:：]\s*$/.test(l)) break;                         // 2026年12月17日(木) 9:05 名前 <...>:
+    if (/^\s*-{2,}\s*(Original Message|元のメッセージ|Forwarded message|転送されたメッセージ)/i.test(l)) break;
+    if (/^\s*>/.test(l)) continue;
+    if (/^-- ?$/.test(l)) break;                                                          // 署名
+    out.push(l);
+  }
+  return out.join('\n').trim();
+}
+function bbsSplit_(text) {
+  const re = /^[ \t\u3000]*【([^】\n]{1,16})】/gm, parts = [];
+  let m, last = 0, who = 'たく';
+  while ((m = re.exec(text))) {
+    const seg = text.slice(last, m.index).trim();
+    if (seg) parts.push({ n: who, t: seg });
+    who = m[1].trim(); last = m.index + m[0].length;
+  }
+  const rest = text.slice(last).trim();
+  if (rest) parts.push({ n: who, t: rest });
+  return parts;
+}
+function bbs_() {
+  const th = bbsThread_();
+  if (!th) return { found: false, posts: [] };
+  const ms = th.getMessages(), posts = [];
+  ms.forEach((m, i) => {
+    if (m.isInTrash()) return;
+    const at = m.getDate().getTime();
+    bbsSplit_(bbsStrip_(m.getPlainBody())).forEach((p, k) => posts.push({ id: i + ':' + k, n: p.n, t: p.t.slice(0, 4000), at: at }));
+  });
+  return { found: true, posts: posts.slice(-300), n: ms.length, at: Date.now() };
+}
+function bbsAddrs_(m) {
+  return [m.getFrom(), m.getTo(), m.getCc()].join(',').toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g) || [];
+}
+function bbsPost_(req) {
+  const text = String(req.text || '').trim();
+  if (!text) throw new Error('本文が空です');
+  if (text.length > 2000) throw new Error('長すぎます（2000字まで）');
+  const lk = LockService.getScriptLock(); lk.waitLock(20000);
+  try {
+    const th = bbsThread_();
+    if (!th) throw new Error('件名「' + BBS_SUBJECT + '」のスレッドが見つかりません');
+    const ms = th.getMessages(), ok = {};
+    bbsAddrs_(ms[0]).forEach(a => ok[a] = 1);
+    const last = ms[ms.length - 1], to = bbsAddrs_(last);
+    if (!to.length || to.some(a => !ok[a])) throw new Error('最後のメールの宛先が最初のメールと違うため送りませんでした');
+    last.replyAll('【たく】\n' + text);
+  } finally { lk.releaseLock(); }
+  return bbs_();
+}
+/** エディタから1回実行して、Gmail を読む・送る許可を出す */
+function authorizeBbs() {
+  const th = bbsThread_();
+  Logger.log(th ? 'AI掲示板が見つかりました（' + th.getMessageCount() + '通）' : '件名「' + BBS_SUBJECT + '」のスレッドが見つかりません');
+}

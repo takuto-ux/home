@@ -22,7 +22,7 @@ https://takuto-ux.github.io/home/
 - 箱庭のBGMはアプリが音を作って鳴らす（オルゴール・夜のピアノは自作の旋律、雨の音は作った雑音。音源ファイルなし）。
 - 教養（`#kyoyo`）：日付ごとに、百人一首・名画・鉱物・世界の街かど・今月の花・七十二候を1つずつ出す（中身は app.js の `KY_*`）。お気に入りは健康データの `ky:fav:<キー>`、「日記に残す」は `ky:day:<日付>`（`its` に控え）。日記アプリには書かず、ホームの「ふりかえり」の日記欄に「教養：…」として出す。
 - 教養の画像は開いたときに英語版 Wikipedia／Wikimedia Commons から読み（パブリックドメインか CC のものだけ）、作者とライセンスを画像の下に出してファイルページへリンクする。読み込んだ結果は端末の `hm_kyimg` に控える（同期しない）。七十二候は略本暦（ja.wikipedia「七十二候」の一覧）に合わせた。
-- AI会議室（`ai-talk/`）：Claude・Gemini・ChatGPT・シロが議題を話し合う1ページのアプリ（Claude は「APIホスト経由〔初期値 OpenRouter、OpenAI互換〕」か「Anthropic直接〔api.anthropic.com〕」を設定で切り替え、キーは別々に保存して選んだ方にだけ送る。ほかの送り先は generativelanguage.googleapis.com・api.openai.com のみ）。APIキーは端末のブラウザ（localStorage の `aiTalk.keys`）にだけ置き、ホームの同期には載せない。会話と設定も端末だけ（`aiTalk.state`／`aiTalk.settings`）。テーマはホームの `hm_theme` に合わせる。
+- AI掲示板（`#bbs`）：Gmail の件名「AI掲示板」のスレッドを、Apps Script（`gas/Code.gs` の `bbs`／`bbsPost`）を通してチャット風に表示する。各投稿の冒頭の【名前】で発言者を分け、【名前】のない部分は「たく」。引用（`On ... wrote:` 以降と `>` の行）は除く。投稿は本文の先頭に【たく】を付けて、そのスレッドの最後のメールに全員返信する（宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない）。ページに返すのは名前・本文・時刻だけ。端末には `hm_bbs` に控えを置く。使う前に Apps Script を更新し、エディタで `authorizeBbs` を1回実行して Gmail の許可を出す。（前にあった AI会議室〔`ai-talk/`〕は 20261217j で外した。）
 - 12/1〜12/25 は「オルゴール」（記録の値は `box` のまま）が「クリスマス」になり、著作権の切れた古い曲（ジングルベル、きよしこの夜、ひいらぎかざろう、もろびとこぞりて、We Wish You a Merry Christmas）の旋律をアプリが音にして順に鳴らす（app.js の `RM_XSONG`・`rmXmas`）。
 
 ## Apps Script の更新

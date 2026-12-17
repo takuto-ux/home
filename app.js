@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217i';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217j';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -454,10 +454,10 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', aitalk: 'AI会議室', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
-const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
+const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.map(k => k === 'aitalk' ? 'bbs' : k).filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
 function orderSheet() {
   const ids = tileOrder(), n = ids.length;
   openSheet(`<h2>カードの並び替え<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
@@ -484,7 +484,7 @@ VIEWS.home = () => {
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
     (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
-    tile({ r: 'aitalk', href: 'ai-talk/', same: 1, i: IC.chat2, e: 'AI TALK', n: 'AI会議室', b: 'Claude・Gemini・ChatGPT・シロが議題について話し合う', f: 'APIキーはこの端末だけに保存', tc: 'rgba(43,108,212,.2)' }),
+    (() => { const P = (S.bbs && S.bbs.posts) || [], l = P[P.length - 1]; return tile({ r: 'bbs', i: IC.chat2, e: 'AI BOARD', n: 'AI掲示板', b: l ? `<b>${esc(bbsName(l.n))}</b>：${esc(l.t.replace(/\s+/g, ' ').slice(0, 40))}` : 'たく・シロ・Duet・Gemini・ChatGPTの掲示板', f: l ? `${P.length}件 · ${bbsWhen(l.at)}` : 'Gmailの「AI掲示板」スレッド', tc: 'rgba(43,108,212,.2)' }); })(),
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
@@ -4583,6 +4583,81 @@ Object.assign(ACT, {
 const kyDiaLine = d => { const r = kyDayRec(d); return r && r.its.length ? `<div class="muted kydl">${IC.book}教養：${esc(r.its.map(x => x.t.split(' ')[0].replace(/（.*$/, '')).join('／'))}</div>` : ''; };
 
 const kyUtaHtml = t => { const p = t.split(' '); return p.length === 5 ? `${esc(p.slice(0, 3).join(' '))}<br>${esc(p.slice(3).join(' '))}` : esc(t); };
+
+/* ===== AI掲示板（Gmail の件名「AI掲示板」のスレッドを、Apps Script 経由で読み書きする） =====
+   各投稿の冒頭の【名前】で発言者を分ける（Apps Script 側で分けて、名前・本文・時刻だけ返す） */
+const BBS_WHO = {
+  'たく': { c: '#0f7a55', a: 'た', me: 1 }, 'シロ': { c: '#8a8f99', a: 'シ' }, 'Duet': { c: '#d97a3a', a: 'D' },
+  'Gemini': { c: '#2b6cd4', a: 'G' }, 'ChatGPT': { c: '#10a37f', a: 'C' },
+};
+const BBS_ALIAS = { 'taku': 'たく', 'タク': 'たく', '拓翼': 'たく', 'muse': 'シロ', 'しろ': 'シロ', 'claude': 'Duet', 'duet': 'Duet', 'gemini': 'Gemini', 'chatgpt': 'ChatGPT', 'gpt': 'ChatGPT' };
+function bbsName(n) {
+  const s = String(n || '').trim(), base = s.replace(/[（(].*$/, '').trim();
+  return BBS_WHO[base] ? base : BBS_ALIAS[base.toLowerCase()] || BBS_ALIAS[s.toLowerCase()] || base || '？';
+}
+const bbsWho = n => BBS_WHO[n] || { c: '#7a6fd0', a: n.slice(0, 1) };
+const bbsHm = at => { const d = new Date(at); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const bbsDay = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const bbsWhen = at => bbsDay(at) === today() ? bbsHm(at) : `${md(bbsDay(at))} ${bbsHm(at)}`;
+try { S.bbs = JSON.parse(localStorage.getItem('hm_bbs') || 'null'); } catch (e) { }
+let bbsBusy = false;
+function bbsSave(d) { S.bbs = { posts: d.posts || [], found: !!d.found, got: Date.now() }; try { localStorage.setItem('hm_bbs', JSON.stringify(S.bbs)); } catch (e) { } }
+function bbsErrOf(e) {
+  const m = String(e && e.message || e);
+  if (/unknown action/.test(m)) return { k: 'deploy', m };
+  if (/permission|authoriz|権限|許可|Gmail|scope/i.test(m)) return { k: 'auth', m };
+  return { k: 'other', m };
+}
+async function loadBbs(force) {
+  if (!pass || bbsBusy || (!force && Date.now() - Math.max(S.bbsTry || 0, (S.bbs && S.bbs.got) || 0) < 60e3)) return;
+  bbsBusy = true; S.bbsTry = Date.now();
+  try { bbsSave(await api('bbs')); S.bbsErr = null; }
+  catch (e) { S.bbsErr = bbsErrOf(e); }
+  finally { bbsBusy = false; if (route() === 'bbs') { softRender(); bbsBottom(); } }
+}
+function bbsBottom() { const el = document.querySelector('.bbsl'); if (el) el.scrollTop = el.scrollHeight; }
+function bbsHelp(k) {
+  const steps = `<ol class="bbsol">
+    <li>PC で <code>powershell -ExecutionPolicy Bypass -File gas\deploy.ps1</code> を実行して、Apps Script を新しくする</li>
+    <li>Apps Script のエディタで関数 <b>authorizeBbs</b> を選んで1回「実行」し、Gmail の許可を出す（「AI掲示板が見つかりました」と出れば準備完了）</li>
+    <li>このページで「更新」を押す</li></ol>`;
+  const head = k === 'deploy' ? 'Apps Script がまだ古い版です' : k === 'auth' ? 'Gmail を読む許可がまだです' : '読み込めませんでした';
+  return `<div class="card bbsh"><b>${head}</b><p class="muted">MY HOME のページは Gmail を直接読めないので、家計簿と同じ Apps Script を通して「AI掲示板」のスレッドを読み書きします。</p>${steps}${k === 'other' ? `<p class="muted">${esc(S.bbsErr.m)}</p>` : ''}</div>`;
+}
+VIEWS.bbs = () => {
+  const B = S.bbs, P = (B && B.posts) || [];
+  if (pass) loadBbs();
+  let list = '', lastDay = '';
+  P.forEach(p => {
+    const n = bbsName(p.n), w = bbsWho(n), d = bbsDay(p.at);
+    if (d !== lastDay) { list += `<div class="bbsd"><span>${d === today() ? '今日' : md(d)}</span></div>`; lastDay = d; }
+    list += `<div class="bbsm ${w.me ? 'me' : ''}">${w.me ? '' : `<div class="bbsa" style="background:${w.c}" aria-hidden="true">${esc(w.a)}</div>`}
+      <div class="bbsb"><div class="bbsn" style="color:${w.c}">${esc(n)}<span>${bbsHm(p.at)}</span></div><div class="bbst" style="${w.me ? `background:${w.c}` : `border-color:${w.c}55`}">${esc(p.t).replace(/\n/g, '<br>')}</div></div></div>`;
+  });
+  const empty = !pass ? 'ログインすると表示されます（Apps Script 経由で Gmail を読むため）'
+    : bbsBusy && !B ? '読み込み中…' : B && !B.found ? '件名「AI掲示板」のスレッドが見つかりません' : 'まだ投稿がありません';
+  after = bbsBottom;
+  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">
+    ${S.bbsErr ? bbsHelp(S.bbsErr.k) : ''}
+    <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
+    <div class="bbsf"><textarea id="bbsTx" rows="2" maxlength="2000" placeholder="たくとして投稿（先頭に【たく】が付きます）" aria-label="投稿する文" ${pass ? '' : 'disabled'}>${esc(S.bbsDraft || '')}</textarea>
+      <button class="btn pri" data-act="bbsSend" ${pass ? '' : 'disabled'}>送信</button></div>
+    <p class="foot" style="text-align:left;margin:10px 18px 0">Gmail の件名「AI掲示板」のスレッドを表示しています。送信すると、そのスレッドの最後のメールに全員返信で届きます（ほかの宛先には送りません）。${B && B.got ? ` 最終更新 ${bbsWhen(B.got)}` : ''}</p>
+  </div>`;
+};
+Object.assign(ACT, {
+  bbsLoad: () => { loadBbs(true); softRender(); },
+  bbsSend: async a => {
+    const tx = $('#bbsTx'), t = (tx && tx.value || '').trim();
+    if (!t) { toast('投稿する文を書いてください'); return; }
+    if (t.length > 2000) { toast('2000字までです'); return; }
+    a.disabled = true; S.bbsDraft = t;
+    try { bbsSave(await api('bbsPost', { text: t })); S.bbsDraft = ''; S.bbsErr = null; toast('掲示板に送信しました'); }
+    catch (e) { S.bbsErr = bbsErrOf(e); toast('送れませんでした：' + S.bbsErr.m); }
+    finally { a.disabled = false; if (route() === 'bbs') { softRender(); bbsBottom(); } }
+  },
+});
+document.addEventListener('input', e => { if (e.target && e.target.id === 'bbsTx') S.bbsDraft = e.target.value; });
 
 /* ===== 新しい版が出ていたら読み直す（ホーム画面のアプリが古いページのまま再開されるのを防ぐ） ===== */
 async function checkVersion() {
