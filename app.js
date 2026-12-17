@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zg';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zh';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -333,7 +333,8 @@ const WX_LOC = { oya: { n: '小山', full: '栃木県小山市', lat: 36.3127, l
 const wxLoc = s => { const w = pd(s).getDay(); return w === 0 || w === 1 ? 'oya' : 'och'; };
 const WX_URL = k => `https://api.open-meteo.com/v1/forecast?latitude=${WX_LOC[k].lat}&longitude=${WX_LOC[k].lon}`
   + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m'
-  + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=3';
+  + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=3'
+  + '&hourly=temperature_2m,weather_code,precipitation_probability';
 try { S.wx = JSON.parse(localStorage.getItem('hm_wx2') || 'null'); } catch (e) { }
 let wxBusy = false;
 async function loadWx(force) {
@@ -382,8 +383,15 @@ function nowWx() {
   const w = wxDay(); if (!w) return '';
   return `${WXI[w.ic]}<span style="opacity:.85">${esc(w.tx)}</span><span class="num">${w.now != null ? `いま${rnd(w.now)}°` : `${rnd(w.hi)}°/${rnd(w.lo)}°`}</span>`;
 }
+/* 3時間ごとの天気（これからの18時間）。時計カードは「詳しく」の役 */
+function wxHrHtml() {
+  const L = wxLoc(today()), hr = S.wx && S.wx.d && (S.wx.d[L] || {}).hourly; if (!hr || !hr.time) return '';
+  const n = new Date(), k = `${ymd(n)}T${String(n.getHours()).padStart(2, '0')}:00`, i0 = hr.time.indexOf(k); if (i0 < 0) return '';
+  const xs = []; for (let i = i0; i < hr.time.length && xs.length < 6; i += 3) xs.push(i);
+  return `<div class="wxh" aria-label="3時間ごとの天気">${xs.map(i => { const [ic] = WMO((hr.weather_code || [])[i]); return `<div><small class="num">${+hr.time[i].slice(11, 13)}時</small>${WXI[ic] || ''}<b class="num">${rnd((hr.temperature_2m || [])[i])}°</b><small class="num">${rnd((hr.precipitation_probability || [])[i])}%</small></div>`; }).join('')}</div>`;
+}
 function updWx() {
-  const a = $('#wxBox'); if (a) a.innerHTML = wxHtml();
+  const a = $('#wxBox'); if (a) a.innerHTML = wxHtml() + wxHrHtml();
   const b = $('#nowWx'); if (b) { const h = nowWx(); b.innerHTML = h; b.classList.toggle('hidden', !h); }
   const c = $('#wxAt'); if (c) c.innerHTML = wxAtHtml();
   const l = $('#wxLoc'); if (l) l.textContent = WX_LOC[wxLoc(today())].full;
@@ -408,7 +416,7 @@ async function loadNews(cat, force) {
     if (!r || !Array.isArray(r.items)) throw new Error('ニュースの形式が違います');
     S.news[cat] = r; S.newsE[cat] = ''; S.newsErr = '';
     localStorage.setItem('hm_news', JSON.stringify(S.news));
-  } catch (e) { S.newsE[cat] = 'ニュースを取得できませんでした（' + e.message + '）'; }
+  } catch (e) { const m = String(e && e.message || e); S.newsE[cat] = /bad cat|unknown action/.test(m) ? 'Apps Script が古い版のため読めません（PCで更新が必要）' : 'ニュースを取得できませんでした（' + m + '）'; errLog('ニュース（' + cat + '）', m); }
   finally { delete S.newsBusy[cat]; }
   if (route() === 'news' || route() === 'home') softRender();
 }
@@ -443,27 +451,27 @@ const HQ = [['千里の道も一歩から', '老子'], ['継続は力なり', '�
   ['時は金なり', 'フランクリン'], ['思い立ったが吉日', 'ことわざ'], ['雨垂れ石を穿つ', 'ことわざ'], ['井の中の蛙大海を知らず', 'ことわざ'], ['人事を尽くして天命を待つ', 'ことわざ'], ['十人十色', 'ことわざ'],
   ['早起きは三文の徳', 'ことわざ'], ['急いては事を仕損じる', 'ことわざ'], ['実るほど頭を垂れる稲穂かな', 'ことわざ'], ['転ばぬ先の杖', 'ことわざ']];
 function wxToday() {
-  if (!S.wx || !S.wx.d) return null;
-  const t = today(), dl = (S.wx.d[wxLoc(t)] || {}).daily || {}, j = (dl.time || []).indexOf(t);
-  if (j < 0) return null;
-  return { ic: WMO((dl.weather_code || [])[j])[0], hi: (dl.temperature_2m_max || [])[j], lo: (dl.temperature_2m_min || [])[j], pr: (dl.precipitation_probability_max || [])[j] };
+  return wxDay(today());   // 時計・天気カード・今日のまとめと同じ元（S.wx の今日の予報）
 }
 /* 今日の予定・天気・締切・習慣から、具体的な行動を2つまで（例「傘を持って8:10に家を出る。英単語があと10個」） */
+let HQ_GO = null;   // ひとことに合わせた「始める」ボタン [文字, 行き先]
 function hqAct(n = new Date()) {
-  const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], w = wxToday();
+  const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], G = [], w = wxToday();
+  const go = (x, l, u) => { A.push(x); G.push(l ? [l, u] : null); };
   const rain = !!w && (w.ic === 'rain' || w.ic === 'thunder' || w.pr >= 50), snow = !!w && w.ic === 'snow';
   let p = null; try { p = depTarget(n); } catch (e) { }
   if (h < 19) {
-    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; A.push(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`); }
-    else if ((rain || snow) && h < 17) A.push(rain ? '出かけるときは傘を持つ' : '出かけるときは足もとに気をつける');
+    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; go(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`, '出発時刻を見る', '@' + p.d); }
+    else if ((rain || snow) && h < 17) go(rain ? '出かけるときは傘を持つ' : '出かけるときは足もとに気をつける');
     const dl = DL && DL.up ? DL.up.filter(x => x.d === t) : [];
-    if (dl.length) A.push(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`);
-    if (w && w.lo != null && w.lo <= 3 && h < 12) A.push('一枚多めに着ていく');
-    if (w && w.hi >= 30) A.push('こまめに水を飲む');
-  } else if (p && p.d === addD(t, 1) && p.tr) A.push(`明日は${tmJp(p.leave)}に家を出る${h >= 22 ? '。早めに寝る' : ''}`);
-  try { const ws = wordStats(), left = ws.todayTotal - ws.todayDone; if (left > 0 && h >= 6 && !habOk('a_words', t)) A.push(`英単語があと${left}個`); } catch (e) { }
-  if (h >= 17 && !habOk('a_steps', t)) { const st = hv(get('health', t) || {}).st; if (st > 0 && st < 8000) A.push(`あと${(8000 - st).toLocaleString()}歩で8,000歩`); }
-  if (h >= 20 && !habOk('a_diary', t)) A.push('ふりかえりを書く');
+    if (dl.length) go(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`, '締切を開く', SCHEDULE_URL);
+    if (w && w.lo != null && w.lo <= 3 && h < 12) go('一枚多めに着ていく');
+    if (w && w.hi >= 30) go('こまめに水を飲む');
+  } else if (p && p.d === addD(t, 1) && p.tr) go(`明日は${tmJp(p.leave)}に家を出る${h >= 22 ? '。早めに寝る' : ''}`, '出発時刻を見る', '@' + p.d);
+  try { const ws = wordStats(), left = ws.todayTotal - ws.todayDone; if (left > 0 && h >= 6 && !habOk('a_words', t)) go(`英単語があと${left}個`, '英単語を始める', '#words'); } catch (e) { }
+  if (h >= 17 && !habOk('a_steps', t)) { const st = hv(get('health', t) || {}).st; if (st > 0 && st < 8000) go(`あと${(8000 - st).toLocaleString()}歩で8,000歩`); }
+  if (h >= 20 && !habOk('a_diary', t)) go('ふりかえりを書く', 'ふりかえりを書く', SCHEDULE_URL);
+  HQ_GO = G.slice(0, 2).find(Boolean) || null;
   return A.slice(0, 2).join('。');
 }
 function quoteOfDay(n = new Date()) {
@@ -480,7 +488,9 @@ function quoteOfDay(n = new Date()) {
   }
   const q = HQ[dn % HQ.length]; return { t: q[0], k: q[1] };
 }
-const hqHtml = () => { const q = quoteOfDay(); return `<div class="hq${q.act ? ' act' : ''}" id="hq" data-ht="home"><span class="hqk">今日のひとこと</span><span class="hqt">${esc(q.t)}</span>${q.k && q.k !== '天気' ? `<small class="muted">${esc(q.k)}</small>` : ''}${typeof hqVidBtn === 'function' ? hqVidBtn() : ''}</div>`; };
+const hqGoBtn = ([l, u]) => u[0] === '@' ? `<button class="hqv hqgo" data-act="depOpen" data-v="${u.slice(1)}">${IC.clock}<span>${esc(l)}</span></button>` : `<a class="hqv hqgo" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${IC.right}<span>${esc(l)}</span></a>`;
+/* ひとことがやることのときは、右のボタンをそのやることに直結させる（動画は今日のまとめの天気の行へ） */
+const hqHtml = () => { const q = quoteOfDay(), g = q.act ? HQ_GO : null; return `<div class="hq${q.act ? ' act' : ''}" id="hq" data-ht="home"><span class="hqk">今日のひとこと</span><span class="hqt">${esc(q.t)}</span>${q.k && q.k !== '天気' ? `<small class="muted">${esc(q.k)}</small>` : ''}${g ? hqGoBtn(g) : q.act ? '' : typeof hqVidBtn === 'function' ? hqVidBtn() : ''}</div>`; };
 function orbSvg() {
   let ticks = '';
   for (let i = 0; i < 60; i++) {
@@ -538,7 +548,8 @@ function orderSheet() {
 }
 const HTABS = [['home', 'ホーム', 'house'], ['apps', 'アプリ', 'grid'], ['feed', 'ニュース', 'news']];
 VIEWS.home = () => {
-  loadWx(); loadNews('top'); if (S.htab === 'feed') loadNews('it'); loadDl(); loadTi(); loadDia(); rmLoadDiary(); syncBuyExp(); loadBk();
+  loadWx(); loadNews('top'); if (S.htab === 'feed' || (window.matchMedia && matchMedia('(min-width:980px)').matches)) loadNews('it'); loadDl(); loadTi(); loadDia(); rmLoadDiary(); syncBuyExp(); loadBk();
+  if (pass && Date.now() - (BBS.got || 0) > 10 * 60e3) setTimeout(() => loadBbs(), 0);   // AI掲示板カードも10分ごとに読み直す
   const wt = wordStats(), tv = recs('travel');
   const top = shopItems().filter(i => i.for === S.shopFor)[0];
   const rcp = todayRecipe();
@@ -554,7 +565,7 @@ VIEWS.home = () => {
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
     (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
-    (() => { const P = (S.bbs && S.bbs.posts) || [], l = P[P.length - 1]; return tile({ r: 'bbs', i: IC.chat2, e: 'AI BOARD', n: 'AI掲示板', b: l ? `<b>${esc(bbsName(l.n))}</b>：${esc(l.t.replace(/\s+/g, ' ').slice(0, 40))}` : 'たく・シロ・Duet・Gemini・ChatGPTの掲示板', f: l ? `${P.length}件 · ${bbsWhen(l.at)}` : 'Gmailの「AI掲示板」スレッド', tc: 'rgba(43,108,212,.2)' }); })(),
+    bbsTile(),
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (!pass ? 'ログインすると表示' : (S.newsE || {}).top ? '読み込めませんでした' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
@@ -573,7 +584,7 @@ VIEWS.home = () => {
     <div class="col" data-ht="apps">${L.join('')}</div>
     <div class="core" data-ht="home"><div class="orbwrap">
       <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
-      <div id="wxBox">${wxHtml()}</div>
+      <div id="wxBox">${wxHtml()}${wxHrHtml()}</div>
       ${trHtml()}
       <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt">${wxAtHtml()}</span></div>
       <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
@@ -4876,7 +4887,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zg =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zh =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.sun = IC.sun || WXI.sun;
@@ -5025,6 +5036,7 @@ function secItems() {
 }
 function secHtml() {
   const L = secItems();
+  if (!L.length) return `<!--hx0--><div class="hx0l">${IC.list}<b>秘書メモ</b><span>今日は急ぎのことはありません</span></div>`;
   return hxHead('list', '秘書メモ（今日やること）') + `<div class="pad hxp">${L.length ? L.map(([ic, tx, u, c]) => { const in1 = `${IC[ic] || ''}<span>${esc(tx)}</span>${IC.right}`; return u[0] === '#' && !VIEWS[u.slice(1)] ? `<button class="secr ${c || ''}" data-act="hxJump" data-v="${u.slice(1)}">${in1}</button>` : `<a class="secr ${c || ''}" href="${u}" ${/^https?:/.test(u) ? 'target="_blank" rel="noopener"' : ''}>${in1}</a>`; }).join('')
     : '<div class="muted">今日は急ぎのことはありません。</div>'}<div class="muted hxs">締切・★・電車・体重・習慣・メモ・献立から、決まったルールで並べています</div></div>`;
 }
@@ -5306,7 +5318,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zg：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zh：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5528,7 +5540,7 @@ function shSheet() {
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="shSave">${IC.check}保存</button></div></div></div>`);
 }
 
-/* 今日のまとめ：天気・電車・出発・予定を1枚に（もとの天気・運行情報・出発時刻のカードはそのまま） 20261217zg */
+/* 今日のまとめ：天気・電車・出発・予定を1枚に（もとの天気・運行情報・出発時刻のカードはそのまま） 20261217zh */
 function todHtml() {
   const t = today(), n = new Date(), L = wxLoc(t), wd = wxDay(t);
   const row = (ic, k, v, u, c = '', st = '') => { const in1 = `${ic}<span class="tdk">${k}</span><span class="tdv">${v}${st}</span>`;
@@ -5546,10 +5558,18 @@ function todHtml() {
     const es = (DL.ev || []).filter(e => e.d === t), dn = (DL.up || []).filter(x => x.d === t).length;
     ev = (es.length ? es.slice(0, 2).map(e => `${e.tm ? `<b class="num">${e.tm}</b> ` : ''}${esc(e.t)}`).join('、') + (es.length > 2 ? ` ほか${es.length - 2}件` : '') : '予定はありません') + (dn ? `・締切 ${dn}件` : '');
   }
+  // 直近の予定（このあと・明日以降でいちばん近いもの）と、まだのこと
+  const nowHm = n.toTimeString().slice(0, 5), nx = DL && pass ? ((DL.ev || []).filter(e => e.d > t || (e.d === t && e.tm && e.tm > nowHm)).sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || '')))[0]) : null;
+  const nxv = nx ? `${nx.d === t ? 'このあと ' : nx.d === addD(t, 1) ? '明日 ' : md(nx.d) + ' '}${nx.tm ? `<b class="num">${nx.tm}</b> ` : ''}${esc(nx.t)}` : '';
+  let td = { T: [] }; try { td = todoNow(t); } catch (e) { }
+  const tdv = td.T.length ? td.T.slice(0, 3).map(x => esc(String(x[1]).replace(/ \d+\/\d+$/, ''))).join('・') + (td.T.length > 3 ? ` ほか${td.T.length - 3}` : '') + `<small class="muted">あと${td.T.length}つ</small>` : '今日の分はぜんぶできました';
+  const vid = hqAct(n) && typeof hqVidBtn === 'function' ? hqVidBtn() : '';
   return hxHead('list', '今日のまとめ', `<span class="muted num">${md(t)}</span>`) + `<div class="tdl">`
-    + row(wic, '天気', wv, '', '', S.wx ? upSt(S.wx.at, S.wxErr && wxOld() ? '更新できませんでした' : '', 'wxRetry') : '')
+    + (vid ? `<div class="tdr tdw">${wic}<span class="tdk">天気</span><span class="tdv">${wv}${S.wx ? upSt(S.wx.at, S.wxErr && wxOld() ? '更新できませんでした' : '', 'wxRetry') : ''}</span>${vid}</div>` : row(wic, '天気', wv, '', '', S.wx ? upSt(S.wx.at, S.wxErr && wxOld() ? '更新できませんでした' : '', 'wxRetry') : ''))
     + (tr ? row(IC.train, '電車', esc(tr.tx), NORIKAE_URL, tr.cls === 'bad' ? 'bad' : '', TI && TI.err && !(TI.data && TI.data.ok) ? upSt(0, '読めませんでした') : tr.tm ? `<small class="muted num tdt">${esc(tr.tm)}</small>` : '') : '')
-    + row(IC.clock, '出発', dv, '@' + p.d, late ? 'bad' : '') + row(IC.cal, '予定', ev, SCHEDULE_URL, '', DL && pass ? upSt(DL.at, dlErr ? '読めませんでした' : '') : '') + `</div>`
+    + row(IC.clock, '出発', dv, '@' + p.d, late ? 'bad' : '') + row(IC.cal, '予定', ev, SCHEDULE_URL, '', DL && pass ? upSt(DL.at, dlErr ? '読めませんでした' : '') : '')
+    + (nxv ? row(IC.flag, '次の予定', nxv, SCHEDULE_URL) : '')
+    + row(IC.check, 'まだ', tdv, '', td.T.length ? '' : 'ok') + `</div>`
     + (S.wx && S.wxErr && wxOld() || (DL && dlErr) ? `<div class="tdf">${S.wx && S.wxErr && wxOld() ? `<button class="lnk" data-act="wxRetry">天気をもう一度</button>` : ''}${DL && dlErr ? `<button class="lnk" data-act="dlRef">予定をもう一度</button>` : ''}</div>` : '');
 }
 const HX2_W = { today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
@@ -5671,7 +5691,18 @@ async function loadBbs(force) {
   bbsBusy = true; S.bbsTry = Date.now();
   try { bbsSave(await api('bbs', { topic: S.bbsTopic || '' })); S.bbsErr = null; }
   catch (e) { S.bbsErr = bbsErrOf(e); if (/その議題/.test(S.bbsErr.m)) { S.bbsTopic = ''; S.bbsTry = 0; } }
-  finally { bbsBusy = false; if (route() === 'bbs') { softRender(); bbsBottom(); } }
+  finally { bbsBusy = false; if (route() === 'bbs') { softRender(); bbsBottom(); } else { const el = document.getElementById('bbsTile'); if (el) el.outerHTML = bbsTile(); } }
+}
+/* ホームの AI掲示板カード：最新の議題・最終同期の時刻・更新ボタン・Gmailで開く。止まっている理由も出す */
+function bbsTile() {
+  const P = (S.bbs && S.bbs.posts) || [], l = P[P.length - 1], cur = (bbsCur() && (BBS.topics.find(t => t.id === (S.bbsTopic || (BBS.topics[0] || {}).id)) || {})) || {}, nw = BBS.topics[0];
+  const e = S.bbsErr, why = BBS.old || (e && e.k === 'deploy') ? 'PCでApps Scriptの更新待ち' : e && e.k === 'auth' ? 'Gmailの許可が必要です' : e ? '読めませんでした' : '';
+  const b = !pass ? 'ログインすると表示します' : why === 'PCでApps Scriptの更新待ち' ? '新しい議題を読むには、PCでApps Scriptを更新してください（git pull → gas\\deploy.ps1 → authorizeBbs）'
+    : l ? `${BBS.topics.length > 1 && cur.name ? `<small class="muted">${esc(cur.name)}</small> ` : ''}<b>${esc(bbsName(l.n))}</b>：${esc(l.t.replace(/\s+/g, ' ').slice(0, 40))}` + (nw && cur.id && nw.id !== cur.id ? `<small class="muted">（新しい投稿：${esc(nw.name)}）</small>` : '') : 'たく・シロ・Duet・Gemini・ChatGPTの掲示板';
+  const f = !pass ? 'Gmailの「AI掲示板」スレッド' : (why ? why + (BBS.got ? `（最終同期 ${upAt(BBS.got)}）` : '') : BBS.got ? `${P.length}件 · 最終同期 ${upAt(BBS.got)}` : bbsBusy ? '読み込み中…' : 'まだ読んでいません');
+  const id = cur.id || (nw && nw.id) || '';
+  return `<div class="tilew" id="bbsTile">${tile({ r: 'bbs', i: IC.chat2, e: 'AI BOARD', n: 'AI掲示板', b, f, cls: why ? 'twarn' : '', tc: 'rgba(43,108,212,.2)' })}
+    ${pass ? `<div class="tbtn"><button class="icb" data-act="bbsHome" aria-label="AI掲示板を更新">${IC.ref}</button>${id ? `<a class="icb" href="https://mail.google.com/mail/#all/${esc(id)}" target="_blank" rel="noopener" aria-label="Gmailでスレッドを開く">${IC.ext}</a>` : ''}</div>` : ''}</div>`;
 }
 function bbsBottom() { const el = document.querySelector('.bbsl'); if (el) el.scrollTop = el.scrollHeight; }
 function bbsHelp(k) {
@@ -5709,6 +5740,7 @@ VIEWS.bbs = () => {
 };
 Object.assign(ACT, {
   bbsLoad: () => { loadBbs(true); softRender(); },
+  bbsHome: () => { loadBbs(true); toast('AI掲示板を読み込み直しています'); const el = document.getElementById('bbsTile'); if (el) el.outerHTML = bbsTile(); },
   bbsTopic: a => { S.bbsTopic = a.dataset.v; S.bbsErr = null; try { localStorage.setItem('hm_bbst', S.bbsTopic); } catch (e) { } render(); loadBbs(!bbsCur()); bbsBottom(); },
   bbsSend: async a => {
     const tx = $('#bbsTx'), t = (tx && tx.value || '').trim();
@@ -5750,6 +5782,7 @@ async function forceUpdate() {
 }
 checkVersion();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+setInterval(() => { if (document.visibilityState === 'visible') checkVersion(); }, 30 * 60e3);   // 開いたままの画面も古い版のまま残さない
 
 /* ===== 起動 ===== */
 $('#loginBtn').onclick = doLogin;
