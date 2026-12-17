@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217p';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -3831,6 +3831,31 @@ function rmScene() {
 const rmSeen = k => !!get('health', 'rm:seen:' + k);
 const rmSetSeen = k => { if (!rmSeen(k)) put('health', { id: 'rm:seen:' + k, t: 'rmseen', k, at: Date.now() }); };
 let rmCQ = [], rmCOpen = false;
+/* よちりゅうの動画（Museで作った8秒・音つき。背景込みの場面）。お祝い（締切・リュウの誕生日）で1回流し、12/1〜12/25は「動画を見る」で全画面で見られる。
+   iPhoneは音つきの自動再生ができないので、お祝いでは音なしで始めて「音を出す」で音を入れる。動画の間はBGMを止め、閉じたらもとにもどす */
+const RM_VID = 'img/room/video/yochiryu_xmas';
+const rmVidSrc = () => `${RM_VID}.mp4?v=${APP_VER}`, rmVidPoster = () => `${RM_VID}.webp?v=${APP_VER}`;
+function rmVidWire(box, sound) {
+  const v = box && box.querySelector('video'); if (!v) return () => {};
+  const bg = !!BG, b = box.querySelector('.rmv-snd');
+  const loud = () => { v.muted = false; rmBgmStop(); if (b) b.hidden = true; };
+  if (sound) loud(); else v.muted = true;
+  if (b) b.onclick = e => { e.stopPropagation(); loud(); if (v.ended) v.currentTime = 0; const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  v.addEventListener('ended', () => { if (b && !v.muted) { b.hidden = false; b.textContent = 'もう一度見る'; } else if (b) b.textContent = '音を出してもう一度'; });
+  if (!rmCalm() || sound) { const p = v.play && v.play(); if (p && p.catch) p.catch(() => { v.controls = true; }); }
+  return () => { try { v.pause(); } catch (e) { } if (bg && !BG && route() === 'room' && rmCfg().bgm && rmCfg().bgm !== 'off') rmBgmStart(); };
+}
+const rmVidHtml = (cls, full) => `<div class="rmv ${cls}"><video src="${rmVidSrc()}" poster="${rmVidPoster()}" playsinline preload="auto" ${full ? 'controls' : 'muted'}${rmCalm() && !full ? ' controls' : ''} aria-label="よちりゅうの動画"></video>${full ? '' : '<button class="rmv-snd" type="button">音を出す</button>'}</div>`;
+function rmVidOpen() {
+  const el = document.createElement('div'); el.className = 'rmvd'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'よちりゅうの動画');
+  el.innerHTML = `<div class="rmvd-in"><button class="rmc-sk rmvd-x" type="button">閉じる</button>${rmVidHtml('full', 1)}</div>`;
+  document.body.appendChild(el);
+  const stop = rmVidWire(el, 1), key = e => { if (e.key === 'Escape') close(); };
+  const close = () => { if (!el.isConnected) return; stop(); el.remove(); document.removeEventListener('keydown', key); };
+  document.addEventListener('keydown', key);
+  el.querySelector('.rmvd-x').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+  el.querySelector('.rmvd-x').focus({ preventScroll: true });
+}
 function rmCeleQ(kind, o = {}) { if (rmCQ.some(c => c.kind === kind)) return; rmCQ.push({ kind, ...o }); if (!rmCOpen) setTimeout(rmCeleNext, 60); }
 function rmCeleNext() {
   const c = rmCQ.shift();
@@ -3905,12 +3930,15 @@ function rmCeleNext() {
     sub = `${esc(cf.name)}に仲間ができました。これからは2匹でいっしょに暮らします。` + (c.extra ? `<br>${esc(c.extra)}` : '');
     lab = `${cf.name2}を迎えた日`;
   }
+  const vid = c.kind === 'dl' || (c.kind === 'bd' && c.w !== 't');
+  if (vid) { stage = rmVidHtml('cele'); c.noConf = 1; }
   const el = document.createElement('div');
   el.className = 'rmcl ' + (c.kind === 'hatch' ? 'hatch' : c.kind === 'tiger' ? 'tiger' : 'rmc-' + c.kind) + (calm ? ' calm' : '');
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', lab);
   el.innerHTML = `<div class="rmc-cf">${c.noConf ? '' : conf}</div><div class="rmc-in"><button class="rmc-sk" type="button">スキップ</button>${stage}<div class="rmc-tx"><h2>${title}</h2><p>${sub}</p><button class="btn pri rmc-ok" type="button">${okTx}</button></div></div>`;
   document.body.appendChild(el);
-  const close = () => { if (!el.isConnected) return; el.remove(); document.removeEventListener('keydown', key); rmCOpen = false; setTimeout(rmCeleNext, 200); };
+  const vstop = vid ? rmVidWire(el) : () => {};
+  const close = () => { if (!el.isConnected) return; vstop(); el.remove(); document.removeEventListener('keydown', key); rmCOpen = false; setTimeout(rmCeleNext, 200); };
   const key = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', key);
   el.querySelector('.rmc-sk').onclick = close; el.querySelector('.rmc-ok').onclick = close;
@@ -3991,7 +4019,7 @@ VIEWS.room = () => {
   <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}">${sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
-    <div class="rmtools"><button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><button class="lnk" data-act="rmFsea" aria-pressed="${c.fsea !== false}">季節の家具：${c.fsea !== false ? RM_FSEAN[rmWinSea()] : 'オフ'}</button><span class="muted">${sc.away ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
+    <div class="rmtools">${rmXmas() ? '<button class="btn sm pri rmvbtn" data-act="rmVid">動画を見る</button>' : ''}<button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><button class="lnk" data-act="rmFsea" aria-pressed="${c.fsea !== false}">季節の家具：${c.fsea !== false ? RM_FSEAN[rmWinSea()] : 'オフ'}</button><span class="muted">${sc.away ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
     <div class="rmbal"><div><span class="muted">${esc(who)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
     ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>
   ${night}
@@ -4757,6 +4785,7 @@ Object.assign(ACT, {
   widHide: el => { const c = widCfg(), k = el.dataset.k, hide = c.hide.includes(k) ? c.hide.filter(x => x !== k) : [...c.hide, k]; put('health', { id: 'cfg:wid', ids: c.ids, hide }); widSheet(); render(); },
   widReset: () => { if (get('health', 'cfg:wid')) del('health', 'cfg:wid'); widSheet(); render(); toast('はじめの並びにもどしました'); },
   dlTab: el => { const i = Math.max(0, Math.min(2, +el.dataset.v | 0)), s = $('.dlsl'); S.dlTab = i; dlMark(i); if (s) { if (s.scrollTo) s.scrollTo({ left: i * s.clientWidth, behavior: 'smooth' }); else s.scrollLeft = i * s.clientWidth; } },
+  rmVid: () => rmVidOpen(),
   newsRetry: el => { loadNews(el.dataset.v, true); toast('読み込み直しています'); softRender(); },
 });
 
