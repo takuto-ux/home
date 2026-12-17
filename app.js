@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zd';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217ze';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -381,6 +381,7 @@ function updWx() {
   const c = $('#wxAt'); if (c) c.innerHTML = wxAtHtml();
   const l = $('#wxLoc'); if (l) l.textContent = WX_LOC[wxLoc(today())].full;
   const hq = $('#hq'); if (hq) hq.outerHTML = hqHtml();
+  if (typeof todHtml === 'function') hxFill($('#todBox'), todHtml());
 }
 
 /* ===== ニュース（NHK などの RSS を Apps Script 経由で） ===== */
@@ -438,7 +439,26 @@ function wxToday() {
   if (j < 0) return null;
   return { ic: WMO((dl.weather_code || [])[j])[0], hi: (dl.temperature_2m_max || [])[j], lo: (dl.temperature_2m_min || [])[j], pr: (dl.precipitation_probability_max || [])[j] };
 }
+/* 今日の予定・天気・締切・習慣から、具体的な行動を2つまで（例「傘を持って8:10に家を出る。英単語があと10個」） */
+function hqAct(n = new Date()) {
+  const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], w = wxToday();
+  const rain = !!w && (w.ic === 'rain' || w.ic === 'thunder' || w.pr >= 50), snow = !!w && w.ic === 'snow';
+  let p = null; try { p = depTarget(n); } catch (e) { }
+  if (h < 19) {
+    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; A.push(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`); }
+    else if ((rain || snow) && h < 17) A.push(rain ? '出かけるときは傘を持つ' : '出かけるときは足もとに気をつける');
+    const dl = DL && DL.up ? DL.up.filter(x => x.d === t) : [];
+    if (dl.length) A.push(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`);
+    if (w && w.lo != null && w.lo <= 3 && h < 12) A.push('一枚多めに着ていく');
+    if (w && w.hi >= 30) A.push('こまめに水を飲む');
+  } else if (p && p.d === addD(t, 1) && p.tr) A.push(`明日は${tmJp(p.leave)}に家を出る${h >= 22 ? '。早めに寝る' : ''}`);
+  try { const ws = wordStats(), left = ws.todayTotal - ws.todayDone; if (left > 0 && h >= 6) A.push(`英単語があと${left}個`); } catch (e) { }
+  if (h >= 17) { const st = hv(get('health', t) || {}).st; if (st > 0 && st < 8000) A.push(`あと${(8000 - st).toLocaleString()}歩で8,000歩`); }
+  if (h >= 20 && !(RMD.day === t && RMD.ok)) A.push('ふりかえりを書く');
+  return A.slice(0, 2).join('。');
+}
 function quoteOfDay(n = new Date()) {
+  const act = hqAct(n); if (act) return { t: act, k: '', act: 1 };
   const w = wxToday(), h = n.getHours(), dn = dayNo(ymd(n));
   if (w) {
     const out = h < 19; // 夜は「出かける」話をしない
@@ -451,7 +471,7 @@ function quoteOfDay(n = new Date()) {
   }
   const q = HQ[dn % HQ.length]; return { t: q[0], k: q[1] };
 }
-const hqHtml = () => { const q = quoteOfDay(); return `<div class="hq" id="hq" data-ht="home"><span class="hqk">今日のひとこと</span><span class="hqt">${esc(q.t)}</span>${q.k && q.k !== '天気' ? `<small class="muted">${esc(q.k)}</small>` : ''}${typeof hqVidBtn === 'function' ? hqVidBtn() : ''}</div>`; };
+const hqHtml = () => { const q = quoteOfDay(); return `<div class="hq${q.act ? ' act' : ''}" id="hq" data-ht="home"><span class="hqk">今日のひとこと</span><span class="hqt">${esc(q.t)}</span>${q.k && q.k !== '天気' ? `<small class="muted">${esc(q.k)}</small>` : ''}${typeof hqVidBtn === 'function' ? hqVidBtn() : ''}</div>`; };
 function orbSvg() {
   let ticks = '';
   for (let i = 0; i < 60; i++) {
@@ -564,7 +584,7 @@ VIEWS.home = () => {
       review: () => pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '',
       bk: () => `<div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>`,
       wrem: () => `<div data-ht="home">${wremHtml()}</div>`,
-      dl: () => `<div class="dlbox" id="dlBox" data-ht="home">${dlHtml()}</div>`,
+      dl: () => { const h = dlHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="dlBox" data-ht="home">${h}</div>`; },
       anniv: () => `<div data-ht="home">${annivHtml()}</div>`,
       dia: () => `<div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>`,
       ...HX_W, ...HX2_W,
@@ -641,15 +661,17 @@ function dlHtml() {
     <div class="row"><input type="password" id="schPwIn" placeholder="スケジュールのパスワード" autocomplete="current-password"><button class="btn sm pri" data-act="schPw">保存</button></div></div>`;
   if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? (dlErr === 'ログインすると表示します' ? ` <button class="lnk" data-act="toLogin">ログイン</button>` : ` <button class="lnk" data-act="dlRef">もう一度</button>`) : ''}</div>`;
   const old = DL.day !== t, st = dlErr ? `前回 ${hhmm(DL.at)}・読み込めませんでした` : `${hhmm(DL.at)} 時点`;
+  // 4か月先まで締切が1件もない日は、カードを1行に畳む（空いた枠を出さない）
+  if (!dlErr && !DL.up.some(x => x.d >= t) && !(DL.over && !old)) return `<!--hx0--><a class="hx0l" href="${SCHEDULE_URL}" target="_blank" rel="noopener">${IC.flag}<b>直近の締切</b><span>4か月先まで締切はありません（${hhmm(DL.at)} 時点）</span>${IC.right}</a>`;
   // 今日・今週（日〜土）・来週以降の締切を、横にスライドして切り替える。★を付けたやることを先に出す
   const we = addD(weekStart(t), 6), pr = DL.prog || {}, on = x => !!x.key && priOn({ k: x.key });
   const sortP = xs => xs.slice().sort((a, b) => (on(b) - on(a)) || a.d.localeCompare(b.d));
   const P = [['今日', DL.up.filter(x => x.d === t), pr.td, 6], ['今週', DL.up.filter(x => x.d >= t && x.d <= we), pr.wk, 8], ['来週以降', DL.up.filter(x => x.d > we), null, 10]];
   const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), st = on(x);
     return `<div class="dlr ${st ? 'on' : ''}">${x.key ? `<button class="icb star" data-act="priTog" data-k="${esc(x.key)}" aria-pressed="${st}" aria-label="${esc(x.t)}に印を${st ? '外す' : '付ける'}">${IC.star}</button>` : `<span class="icb star nostar" aria-hidden="true">${IC.star}</span>`}<a href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a></div>`; };
-  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${g ? progBar(`${l}の締切（やること）`, g[0] || 0, g[1] || 0) : `<div class="muted dlm">${xs.length ? `${md(addD(we, 1))}から・4か月先まで` : ''}</div>`}
+  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${g ? (g[1] ? progBar(`${l}の締切（やること）`, g[0] || 0, g[1] || 0) : '') : `<div class="muted dlm">${xs.length ? `${md(addD(we, 1))}から・4か月先まで` : ''}</div>`}
     ${xs.length ? sortP(xs).slice(0, max).map(row).join('') + (xs.length > max ? `<div class="muted dlm">ほか ${xs.length - max}件</div>` : '')
-      : `<div class="empty" style="padding:10px">${l}の締切はありません${(() => { const nx = i < 2 && DL.up.find(x => x.d > (i ? we : t)); return nx ? `<br><span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
+      : `<div class="dle">${l}の締切はありません${(() => { const nx = i < 2 && DL.up.find(x => x.d > (i ? we : t)); return nx ? `<span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
   const ti = S.dlTab | 0;
   return head(st) + `<div class="dltb" role="tablist">${P.map(([l, xs], i) => `<button role="tab" class="${i === ti ? 'on' : ''}" aria-selected="${i === ti}" data-act="dlTab" data-v="${i}">${l}<b class="num">${xs.length}</b></button>`).join('')}</div>
     <div class="dlsl">${P.map(pane).join('')}</div>`
@@ -657,9 +679,12 @@ function dlHtml() {
     + (dlErr ? `<div class="muted" style="padding:2px 14px 10px">${esc(dlErr)} <button class="lnk" data-act="dlRef">もう一度</button></div>` : '');
 }
 /* 締切カードを描き直して、見ていた面（今日／今週）にスライド位置をもどす */
-function dlPaint() { const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); dlFix(); if (typeof hxPaint === 'function') hxPaint(); }
-function dlFix() { const s = $('.dlsl'); if (s) { s.style.scrollBehavior = 'auto'; s.scrollLeft = (S.dlTab | 0) * s.clientWidth; s.style.scrollBehavior = ''; } }
-function dlMark(i) { document.querySelectorAll('.dltb button').forEach(b => { const on = +b.dataset.v === i; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); }
+function dlPaint() { const b = $('#dlBox'); if (b) { const h = dlHtml(); b.innerHTML = h; b.classList.toggle('hx0', h.startsWith('<!--hx0-->')); } dlFix(); if (typeof hxPaint === 'function') hxPaint(); }
+function dlFix() { const s = $('.dlsl'); if (s) { s.style.scrollBehavior = 'auto'; s.scrollLeft = (S.dlTab | 0) * s.clientWidth; s.style.scrollBehavior = ''; dlH(S.dlTab | 0); } }
+// 横に並んだ面のうち、見ている面の高さにそろえる（締切が少ない面の下に空白を残さない）
+addEventListener('resize', () => dlH(S.dlTab | 0));
+function dlH(i) { const s = $('.dlsl'), p = s && s.children[i]; if (p && p.offsetHeight) s.style.height = p.offsetHeight + 'px'; }
+function dlMark(i) { document.querySelectorAll('.dltb button').forEach(b => { const on = +b.dataset.v === i; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); dlH(i); }
 document.addEventListener('scroll', e => { const s = e.target; if (!s || !s.classList || !s.classList.contains('dlsl') || !s.clientWidth) return; const i = Math.max(0, Math.min(2, Math.round(s.scrollLeft / s.clientWidth))); if (i !== (S.dlTab | 0)) { S.dlTab = i; dlMark(i); } }, true);
 
 /* ===== 運行情報（小山⇔御茶ノ水）。iPhone のショートカット「運行情報を送る」が届けた分を Apps Script から読む ===== */
@@ -673,11 +698,10 @@ async function loadTi(force) {
   tiBusy = true;
   try { TI = { got: Date.now(), data: await api('traininfo') }; }
   catch (e) { TI = { ...(TI || {}), got: Date.now(), err: e.message }; }
-  finally { tiBusy = false; localStorage.setItem('hm_ti', JSON.stringify(TI)); const b = $('#trl'); if (b) b.outerHTML = trHtml(); const db = $('#depBox'); if (db) db.innerHTML = depHtml(); }
+  finally { tiBusy = false; localStorage.setItem('hm_ti', JSON.stringify(TI)); const b = $('#trl'); if (b) b.outerHTML = trHtml(); const db = $('#depBox'); if (db) db.innerHTML = depHtml(); if (typeof todHtml === 'function') hxFill($('#todBox'), todHtml()); }
 }
-function trHtml() {
-  if (!pass) return '<div id="trl" class="hidden"></div>';
-  const d = TI && TI.data, upd = `<a class="trb" href="${TI_SC}" data-act="tiRun">更新</a>`;
+function trSum() {
+  const d = TI && TI.data;
   let tx, cls = '', tm = '';
   if (!d) tx = TI && TI.err ? '運行情報を読めませんでした' : '運行情報を読み込み中…';
   else if (!d.ok || !d.lines || !Object.keys(d.lines).length) tx = '運行情報はまだ届いていません';
@@ -688,6 +712,11 @@ function trHtml() {
     tm = (old ? '前回 ' : '') + (d.asOf && !/^\d{4}-\d\d-\d\dT/.test(d.asOf) ? d.asOf : d.at ? hhmm(d.at) : '');
     cls = old ? 'old' : bad.length ? 'bad' : 'ok';
   }
+  return { tx, cls, tm };
+}
+function trHtml() {
+  if (!pass) return '<div id="trl" class="hidden"></div>';
+  const upd = `<a class="trb" href="${TI_SC}" data-act="tiRun">更新</a>`, { tx, cls, tm } = trSum();
   return `<div id="trl" class="trl ${cls}"><a class="trm" href="${NORIKAE_URL}" target="_blank" rel="noopener">${IC.train}<span>${esc(tx)}</span>${tm ? `<small class="num">${esc(tm)}</small>` : ''}</a>${upd}</div>`;
 }
 
@@ -4837,9 +4866,10 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zd =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217ze =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
+IC.sun = IC.sun || WXI.sun;
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
 IC.link = IC.link || P('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>');
 IC.bars = IC.bars || P('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>');
@@ -5165,7 +5195,8 @@ function niteHtml() {
 }
 /* DL や運行情報が届いたら、関係するカードだけ描き直す */
 function hxPaint() {
-  [['dlBig', dlBigHtml, ''], ['wkBox', wkHtml], ['secBox', secHtml], ['wkendBox', wkendHtml], ['funBox', funHtml], ['wearBox', wearHtml]].forEach(([id, f]) => {
+  { const q = $('#hq'); if (q) q.outerHTML = hqHtml(); }
+  [['dlBig', dlBigHtml, ''], ['todBox', todHtml], ['wkBox', wkHtml], ['secBox', secHtml], ['wkendBox', wkendHtml], ['funBox', funHtml], ['wearBox', wearHtml]].forEach(([id, f]) => {
     const b = $('#' + id); if (!b) return; const h = f(); if (id === 'dlBig') { b.innerHTML = h; return; } hxFill(b, h);
   });
 }
@@ -5233,7 +5264,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zd：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217ze：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5455,8 +5486,30 @@ function shSheet() {
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="shSave">${IC.check}保存</button></div></div></div>`);
 }
 
-const HX2_W = { ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
-const HX2_N = { ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み' };
+/* 今日のまとめ：天気・電車・出発・予定を1枚に（もとの天気・運行情報・出発時刻のカードはそのまま） 20261217ze */
+function todHtml() {
+  const t = today(), n = new Date(), L = wxLoc(t), dl = (((S.wx || {}).d || {})[L] || {}).daily || {}, j = (dl.time || []).indexOf(t);
+  const row = (ic, k, v, u, c = '') => { const in1 = `${ic}<span class="tdk">${k}</span><span class="tdv">${v}</span>`;
+    return !u ? `<div class="tdr ${c}">${in1}</div>` : u[0] === '@' ? `<button class="tdr ${c}" data-act="depOpen" data-v="${u.slice(1)}">${in1}${IC.right}</button>` : `<a class="tdr ${c}" href="${u}" target="_blank" rel="noopener">${in1}${IC.right}</a>`; };
+  let wv, wic = WXI.sun;
+  if (j < 0) wv = S.wxErr ? '読めませんでした' : '読み込み中…';
+  else { const [ic, tx] = WMO((dl.weather_code || [])[j]); wic = WXI[ic] || WXI.sun; wv = `${esc(tx)} <b class="num">${rnd((dl.temperature_2m_max || [])[j])}°</b> / ${rnd((dl.temperature_2m_min || [])[j])}°・雨 ${rnd((dl.precipitation_probability_max || [])[j])}%<small class="muted">${esc(WX_LOC[L].n)}</small>`; }
+  const tr = pass ? trSum() : null;
+  const p = depTarget(n), dd = p.d === t ? '' : p.d === addD(t, 1) ? '明日 ' : md(p.d) + ' ', late = p.d === t ? depDelay(p) : '';
+  const dv = p.tr ? `${dd}<b class="num">${tmJp(p.leave)}</b> に家を出る（${tmJp(p.tr)}の電車${p.dest ? '・' + esc(p.dest) : ''}）${late ? '・遅れあり、10分早めに' : ''}` : `${dd || '今日 '}乗る電車はまだ決まっていません`;
+  let ev;
+  if (!pass) ev = 'ログインすると表示します';
+  else if (!DL) ev = dlAuth ? 'スケジュールのパスワードが必要です' : dlErr ? '読めませんでした' : '読み込み中…';
+  else {
+    const es = (DL.ev || []).filter(e => e.d === t), dn = (DL.up || []).filter(x => x.d === t).length;
+    ev = (es.length ? es.slice(0, 2).map(e => `${e.tm ? `<b class="num">${e.tm}</b> ` : ''}${esc(e.t)}`).join('、') + (es.length > 2 ? ` ほか${es.length - 2}件` : '') : '予定はありません') + (dn ? `・締切 ${dn}件` : '');
+  }
+  return hxHead('list', '今日のまとめ', `<span class="muted num">${md(t)}</span>`) + `<div class="tdl">`
+    + row(wic, '天気', wv) + (tr ? row(IC.train, '電車', `${esc(tr.tx)}${tr.tm ? `<small class="muted num">${esc(tr.tm)}</small>` : ''}`, NORIKAE_URL, tr.cls === 'bad' ? 'bad' : '') : '')
+    + row(IC.clock, '出発', dv, '@' + p.d, late ? 'bad' : '') + row(IC.cal, '予定', ev, SCHEDULE_URL) + `</div>`;
+}
+const HX2_W = { today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
+const HX2_N = { today: '今日のまとめ（天気・電車・出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み' };
 Object.assign(ACT, {
   pplEdit: a => pplSheet(a.dataset.id),
   pplG: a => { S.pplg = a.dataset.v || ''; render(); },
@@ -5486,7 +5539,7 @@ Object.assign(ACT, {
 
 /* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
 const WID_N = { clock: '時計・天気・運行情報', quick: 'クイックアクション', search: 'ホーム全体を検索', dl: '直近の締切（今日・今週）', dep: '出発時刻', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '体重のお知らせ', anniv: '記念日', dia: 'ふりかえり', hq: '今日のひとこと', ...HX_N, ...HX2_N };
-const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift'];
+const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today'];
 const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...(xs.length && !xs.includes('dlbig') ? ['dlbig'] : []), ...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
 function widSheet() {
   const c = widCfg(), n = c.ids.length;
