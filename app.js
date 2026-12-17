@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217j';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217k';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -362,16 +362,29 @@ const NEWS_CATS = [['top', '主要'], ['soc', '社会'], ['pol', '政治'], ['ec
 try { S.news = JSON.parse(localStorage.getItem('hm_news') || '{}'); } catch (e) { }
 async function loadNews(cat, force) {
   const c = S.news[cat];
+  S.newsE = S.newsE || {};
   if (!pass) { S.newsErr = localOnly ? 'ニュースはログインすると表示されます（Apps Script 経由で取得するため）' : ''; return; }
   if (!force && c && Date.now() - c.at < 10 * 60e3) return;
-  S.newsTry = S.newsTry || {};
-  if (!force && Date.now() - (S.newsTry[cat] || 0) < 60e3) return;
-  S.newsTry[cat] = Date.now();
+  S.newsTry = S.newsTry || {}; S.newsBusy = S.newsBusy || {};
+  if (S.newsBusy[cat] || (!force && Date.now() - (S.newsTry[cat] || 0) < 60e3)) return;
+  S.newsTry[cat] = Date.now(); S.newsBusy[cat] = 1;
   try {
-    S.news[cat] = await api('news', { cat }); S.newsErr = '';
+    // 返事が来ないまま「読み込み中」で止まらないよう、25秒で打ち切る
+    const r = await Promise.race([api('news', { cat }), new Promise((_, no) => setTimeout(() => no(new Error('時間内に返事がありませんでした')), 25e3))]);
+    if (!r || !Array.isArray(r.items)) throw new Error('ニュースの形式が違います');
+    S.news[cat] = r; S.newsE[cat] = ''; S.newsErr = '';
     localStorage.setItem('hm_news', JSON.stringify(S.news));
-  } catch (e) { S.newsErr = 'ニュースを取得できませんでした（' + e.message + '）'; }
+  } catch (e) { S.newsE[cat] = 'ニュースを取得できませんでした（' + e.message + '）'; }
+  finally { delete S.newsBusy[cat]; }
   if (route() === 'news' || route() === 'home') softRender();
+}
+/* 読み込み中・失敗・空のときの表示（カテゴリごと。失敗したら「もう一度」） */
+function newsEmpty(cat, label) {
+  const e = (S.newsE || {})[cat];
+  if (!pass) return `<div class="empty">${esc(S.newsErr || 'ニュースはログインすると表示されます')}</div>`;
+  if (e) return `<div class="empty">${esc(e)} <button class="lnk" data-act="newsRetry" data-v="${cat}">もう一度</button></div>`;
+  if (S.news[cat] && Array.isArray(S.news[cat].items) && !S.news[cat].items.length) return `<div class="empty">いまは記事がありません <button class="lnk" data-act="newsRetry" data-v="${cat}">読み込み直す</button></div>`;
+  return `<div class="empty">${esc(label)}を読み込み中…</div>`;
 }
 const ago = p => {
   const t = Date.parse(p); if (!t) return '';
@@ -443,6 +456,7 @@ function tick() {
   $('#dayArc').setAttribute('stroke-dashoffset', 653.5 * (1 - d));
   const dt = $('#odt'); const ds = `${n.getFullYear()}.${pad(n.getMonth() + 1)}.${pad(n.getDate())} ${'SUN MON TUE WED THU FRI SAT'.split(' ')[n.getDay()]}`;
   if (dt.textContent !== ds) dt.textContent = ds;
+  if (n.getSeconds() === 0) { const b = $('#depBox'); if (b && $('#sheet').classList.contains('hidden')) b.innerHTML = depHtml(); }   // 出発時刻の「あと何分」を1分ごとに
 }
 setInterval(tick, 1000);
 
@@ -485,7 +499,7 @@ VIEWS.home = () => {
     (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
     (() => { const P = (S.bbs && S.bbs.posts) || [], l = P[P.length - 1]; return tile({ r: 'bbs', i: IC.chat2, e: 'AI BOARD', n: 'AI掲示板', b: l ? `<b>${esc(bbsName(l.n))}</b>：${esc(l.t.replace(/\s+/g, ' ').slice(0, 40))}` : 'たく・シロ・Duet・Gemini・ChatGPTの掲示板', f: l ? `${P.length}件 · ${bbsWhen(l.at)}` : 'Gmailの「AI掲示板」スレッド', tc: 'rgba(43,108,212,.2)' }); })(),
-    tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (S.newsErr ? 'ログインすると表示' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
+    tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (!pass ? 'ログインすると表示' : (S.newsE || {}).top ? '読み込めませんでした' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
     tile({ r: 'travel', i: IC.plane, e: 'TRAVEL', n: '旅行', b: tv.length ? `行きたい ${tv.filter(p => p.list === 'want').length} · 行きつけ ${tv.filter(p => p.list === 'reg').length}` : '行きたい場所・行きつけのお店を保存', f: `${new Set(tv.map(p => p.pref).filter(Boolean)).size} 都道府県`, tc: 'rgba(47,158,68,.3)' }),
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}語 · 復習 ${wt.due}語`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak}日連続 · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
     (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · ITパス · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
@@ -496,17 +510,7 @@ VIEWS.home = () => {
   const ord = tileOrder().filter(k => byId[k]), half = Math.ceil(ord.length / 2), L = ord.slice(0, half).map(k => byId[k]), R = ord.slice(half).map(k => byId[k]);
   // タイルが奇数のときは、最後の1枚を横いっぱいにしてすき間を作らない（スマホ幅のみ効く）
   if ((L.length + R.length) % 2) R[R.length - 1] = R[R.length - 1].replace('class="tile ', 'class="tile wide ');
-  after = () => { tick(); updWx(); };
-  return `<section id="home" data-tab="${S.htab}"><div class="hbg"></div>
-  <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
-    ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
-  ${hqHtml()}
-  <a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>
-  ${pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : ''}
-  <div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>
-  <div data-ht="home">${wremHtml()}</div>
-  <div class="dlbox" id="dlBox" data-ht="home">${dlHtml()}</div>
-  <div class="hord" data-ht="apps"><button class="lnk" data-act="ordOpen">${IC.list || ''}カードの並び替え</button></div>
+  const DASH_HTML = `  <div class="hord" data-ht="apps"><button class="lnk" data-act="ordOpen">${IC.list || ''}カードの並び替え</button></div>
   <div class="dash">
     <div class="col" data-ht="apps">${L.join('')}</div>
     <div class="core" data-ht="home"><div class="orbwrap">
@@ -517,14 +521,34 @@ VIEWS.home = () => {
       <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
-  </div>
-  <div data-ht="home">${annivHtml()}</div>
-  <div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>
+  </div>`;
+  after = () => { tick(); updWx(); };
+  return `<section id="home" data-tab="${S.htab}"><div class="hbg"></div>
+  <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
+    ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+  ${(() => {
+    const W = {
+      dep: () => `<div class="dlbox" id="depBox" data-ht="home">${depHtml()}</div>`,
+      quick: () => `<div data-ht="home">${quickHtml()}</div>`,
+      hq: () => hqHtml(),
+      search: () => `<a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>`,
+      review: () => pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '',
+      bk: () => `<div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>`,
+      wrem: () => `<div data-ht="home">${wremHtml()}</div>`,
+      tasks: () => `<div class="dlbox" id="tkBox" data-ht="home">${tasksHtml()}</div>`,
+      dl: () => `<div class="dlbox" id="dlBox" data-ht="home">${dlHtml()}</div>`,
+      anniv: () => `<div data-ht="home">${annivHtml()}</div>`,
+      dia: () => `<div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>`,
+    };
+    const c = widCfg(), at = c.ids.indexOf('clock'), on = k => !c.hide.includes(k) && W[k];
+    const pre = c.ids.slice(0, at).filter(on).map(k => W[k]()).join(''), post = c.ids.slice(at + 1).filter(on).map(k => W[k]()).join('');
+    return pre + DASH_HTML + post + `<div class="hord hwid" data-ht="home"><button class="lnk" data-act="widOpen">${IC.list || ''}ホームの並び替え・表示</button></div>`;
+  })()}
   <a class="mstrip" data-ht="apps" href="#muse"><span class="ms-i">${IC.inbox}</span><span class="ms-t"><b>muse 受け取り</b><span>museが読み取った商品・場所・お店を、買い物・旅行へ</span></span><span class="ms-c">ラボ ${lab} · 場所 ${tv.length}</span>${IC.right}</a>
   <div class="ticker" data-ht="feed"><div class="sec" style="margin:4px 2px 10px"><h3>HEADLINES</h3><a class="lnk" href="#news">もっと見る</a></div>
-    <div class="card">${news.length ? news.slice(0, S.htab === 'feed' ? 10 : 4).map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || 'ニュースを読み込み中…')}</div>`}</div></div>
+    <div class="card">${news.length ? news.slice(0, S.htab === 'feed' ? 10 : 4).map(newsRow).join('') : newsEmpty('top', 'ニュース')}</div></div>
   ${(() => { const it = (S.news.it || {}).items || []; return `<div class="ticker hfeed" data-ht="feed"><div class="sec" style="margin:4px 2px 10px"><h3>IT · テクノロジー</h3><button class="lnk" data-act="newsGo" data-v="it">もっと見る</button></div>
-    <div class="card">${it.length ? it.slice(0, 6).map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || 'ITmedia のニュースを読み込み中…')}</div>`}</div></div>`; })()}
+    <div class="card">${it.length ? it.slice(0, 6).map(newsRow).join('') : newsEmpty('it', 'ITmedia のニュース')}</div></div>`; })()}
   <div class="foot" data-ht="feed">天気: Open-Meteo ／ ニュース: NHK ONE・ITmedia（RSS）</div>
   <nav class="htabs" aria-label="ホームの切り替え">${HTABS.map(([k, l, ic]) => `<button data-act="htab" data-v="${k}" class="${S.htab === k ? 'on' : ''}" aria-label="${l}">${IC[ic] || ''}<span>${l}</span></button>`).join('')}</nav>
   </section>`;
@@ -539,7 +563,7 @@ let dlBusy = false, dlErr = '', dlAuth = false;
 const schPw = () => localStorage.getItem('hm_sch_pw') || localStorage.getItem('sch_pw') || pass;
 const hhmm = t => new Date(t).toTimeString().slice(0, 5);
 async function loadDl(force) {
-  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
+  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.open && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
   const pw = schPw();
   if (!pw) { dlErr = 'ログインすると表示します'; return; }
   dlBusy = true;
@@ -559,11 +583,15 @@ async function loadDl(force) {
     if (prev && prev.up) prev.up.filter(x => x.k === 'ev' && x.d < t && x.d >= addD(t, -3)).forEach(x => done.push({ k: 'ev|' + x.d + '|' + norm(x.t), t: x.t, d: x.d, ev: 1 }));
     const seen = new Set();
     const list = up.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'ev' ? -1 : 1)).filter(x => { const k = x.d + '|' + norm(x.t); if (seen.has(k)) return false; seen.add(k); return true; });
-    DL = { at: Date.now(), day: t, up: list.slice(0, 12), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40) };
+    const tkey = x => 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due || '').slice(0, 10));
+    const allOpen = (d.todos || []).filter(x => x && !x.done).map(x => ({ k: tkey(x), t: x.title || '(無題)', d: x.due ? String(x.due).slice(0, 10) : '', p: x.priority || 'mid' }));
+    const ws = weekStart(t), we = addD(ws, 6), cnt = (a, b) => { const xs = (d.todos || []).filter(x => x && x.due && String(x.due).slice(0, 10) >= a && String(x.due).slice(0, 10) <= b); return [xs.filter(x => x.done).length, xs.length]; };
+    DL = { at: Date.now(), day: t, up: list.slice(0, 12), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
+      open: allOpen.slice(0, 200), prog: { td: cnt(t, t), wk: cnt(ws, we) } };
     localStorage.setItem('hm_dl', JSON.stringify(DL)); dlErr = ''; dlAuth = false;
     dlCele();
   } catch (e) { dlErr = e.message; }
-  finally { dlBusy = false; const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); }
+  finally { dlBusy = false; const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); const k = $('#tkBox'); if (k) k.innerHTML = tasksHtml(); }
 }
 /* 締切が終わったらお祝い：締切つきのやることを完了にした・締切の予定の日が過ぎた。
    見たものは健康の 'rm:seen:dl' に残して同期する（はじめて使うときは、今あるものを見た扱いにして一度にたくさん出さない） */
@@ -1951,7 +1979,7 @@ VIEWS.news = () => {
   return hd('ニュース', `<button class="icb" data-act="newsRef" aria-label="更新">${IC.ref}</button>`) + `<div class="page">
   <div class="chips">${NEWS_CATS.map(([k, l]) => `<button class="chip ${S.newsCat === k ? 'on' : ''}" data-act="newsCat" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="sec"><h3>${S.newsCat === 'it' ? 'ITmedia NEWS' : 'NHK ONE ニュース'}</h3><span class="muted">${c ? '更新 ' + new Date(c.at).toTimeString().slice(0, 5) : ''}</span></div>
-  <div class="card">${c && c.items.length ? c.items.map(newsRow).join('') : `<div class="empty">${esc(S.newsErr || '読み込み中…')}</div>`}</div></div>`;
+  <div class="card">${c && c.items && c.items.length ? c.items.map(newsRow).join('') : newsEmpty(S.newsCat, 'ニュース')}</div></div>`;
 };
 
 /* ===== 旅行 ===== */
@@ -4584,6 +4612,153 @@ const kyDiaLine = d => { const r = kyDayRec(d); return r && r.its.length ? `<div
 
 const kyUtaHtml = t => { const p = t.split(' '); return p.length === 5 ? `${esc(p.slice(0, 3).join(' '))}<br>${esc(p.slice(3).join(' '))}` : esc(t); };
 
+/* ===== 出発時刻カード：乗りたい電車から「家を出る時刻」を逆算（家→駅 15分＋余裕 0〜15分、初期値5分） =====
+   設定は健康の 'cfg:dep'（曜日ごとのいつもの電車・着く時刻・行き先・その後）、日ごとの変更は 'dep:YYYY-MM-DD'。どちらも同期する */
+const DEP_WALK = 15;
+const DEP_DEF = { margin: 5, wd: { 0: '', 1: '', 2: '08:15', 3: '08:15', 4: '08:15', 5: '08:15', 6: '08:15' }, arr: '10:00', dest: '学校', after: '作業' };
+const WD_JP = ['日', '月', '火', '水', '木', '金', '土'];
+const depCfg = () => { const r = get('health', 'cfg:dep') || {}; return { ...DEP_DEF, ...r, wd: { ...DEP_DEF.wd, ...(r.wd || {}) } }; };
+const tmOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '');
+const tmMin = v => tmOk(v) ? +v.slice(0, 2) * 60 + +v.slice(3) : null;
+const minTm = m => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const tmJp = v => tmOk(v) ? `${+v.slice(0, 2)}:${v.slice(3)}` : '';
+function depPlan(d) {
+  const c = depCfg(), r = get('health', 'dep:' + d), w = pd(d).getDay();
+  const base = { tr: c.wd[w] || '', arr: w >= 2 ? c.arr : '', dest: w >= 2 ? c.dest : '', after: w >= 2 ? c.after : '', own: false };
+  const p = r ? { tr: r.tr || '', arr: r.arr || '', dest: r.dest || '', after: r.after || '', own: true } : base;
+  const m = tmMin(p.tr), mg = Math.max(0, Math.min(15, +c.margin || 0));
+  return { ...p, d, w, margin: mg, leave: m == null ? '' : minTm(m - DEP_WALK - mg), usual: !r && !!p.tr };
+}
+/* 今日の電車がまだなら今日、過ぎていれば明日を出す */
+function depTarget(n = new Date()) {
+  const t = ymd(n), p = depPlan(t), now = n.getHours() * 60 + n.getMinutes();
+  return p.tr && tmMin(p.tr) > now ? p : depPlan(addD(t, 1));
+}
+function depHtml() {
+  const p = depTarget(), t = today(), isT = p.d === t, lab = isT ? '今日' : p.d === addD(t, 1) ? '明日' : md(p.d);
+  const head = `<div class="dlh"><b>${IC.train}出発時刻</b><span class="muted">${lab}（${WD_JP[p.w]}）${p.usual ? '・いつもの電車' : ''}</span><button class="lnk" data-act="depOpen" data-v="${p.d}">変える</button></div>`;
+  if (!p.tr) {
+    const late = new Date().getHours() >= 18;
+    return head + `<div class="dep0"><span>${lab}乗る電車はまだ決まっていません。${late && !isT ? '寝る前に入れておくと、朝この画面に家を出る時刻が出ます。' : ''}</span><button class="btn sm pri" data-act="depOpen" data-v="${p.d}">電車を入れる</button></div>`;
+  }
+  let cd = '';
+  if (isT) { const n = new Date(), left = tmMin(p.leave) - (n.getHours() * 60 + n.getMinutes()); cd = left > 0 ? `あと${left >= 60 ? Math.floor(left / 60) + '時間' : ''}${left % 60}分` : '家を出る時刻を過ぎています'; }
+  const flow = [[p.leave, '家を出る'], [p.tr, '電車'], ...(tmOk(p.arr) ? [[p.arr, `${p.dest || '着く'}${p.dest ? '着' : ''}`]] : p.dest ? [['', p.dest]] : []), ...(p.after ? [['', p.after]] : [])];
+  return head + `<div class="dep"><div class="depl"><small>家を出る</small><b class="num">${tmJp(p.leave)}</b>${cd ? `<span class="${/過ぎ/.test(cd) ? 'r' : ''}">${cd}</span>` : ''}</div>
+    <ol class="depf">${flow.map(([tm, l]) => `<li>${tm ? `<b class="num">${tmJp(tm)}</b>` : ''}<span>${esc(l)}</span></li>`).join('')}</ol></div>
+    <div class="muted depn">駅まで${DEP_WALK}分＋余裕${p.margin}分＝電車の${DEP_WALK + p.margin}分前</div>`;
+}
+function depSheet(d) {
+  const c = depCfg(), p = depPlan(d), t = today(), days = [t, addD(t, 1), addD(t, 2)];
+  openSheet(`<h2>出発時刻<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="chips sm" style="padding:0 0 10px">${days.map(x => `<button class="chip ${x === d ? 'on' : ''}" data-act="depOpen" data-v="${x}">${x === t ? '今日' : x === days[1] ? '明日' : md(x)}（${WD_JP[pd(x).getDay()]}）</button>`).join('')}</div>
+  <div class="card" style="margin:0"><div class="pad depform" data-d="${d}">
+    <label class="f"><span>乗りたい電車</span><input type="time" id="depTr" value="${esc(p.tr)}"></label>
+    <label class="f"><span>着く時刻（任意）</span><input type="time" id="depArr" value="${esc(p.arr)}"></label>
+    <label class="f"><span>行き先</span><input id="depDest" value="${esc(p.dest)}" placeholder="学校・バイトなど" maxlength="20"></label>
+    <label class="f"><span>その後</span><input id="depAfter" value="${esc(p.after)}" placeholder="作業・授業など" maxlength="30"></label>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-act="depSave">${md(d)}の予定にする</button><button class="btn" data-act="depOff">この日は乗らない</button>${p.own ? `<button class="btn" data-act="depReset">いつもの時刻にもどす</button>` : ''}</div>
+  </div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad">
+    <div style="font-weight:700">余裕時間</div>
+    <div class="row" style="align-items:center;margin-top:6px"><input type="range" id="depMg" min="0" max="15" step="1" value="${c.margin}" aria-label="余裕時間（分）" style="flex:1"><b class="num" id="depMgV" style="min-width:4em;text-align:right">${c.margin}分</b></div>
+    <div class="muted" style="font-size:12px;margin-top:4px">家から駅まで${DEP_WALK}分に足して、電車の何分前に家を出るかを決めます。</div>
+    <div style="font-weight:700;margin-top:14px">いつもの電車（曜日ごと）</div>
+    <div class="depwd">${[2, 3, 4, 5, 6, 0, 1].map(w => `<label><span>${WD_JP[w]}</span><input type="time" data-wd="${w}" value="${esc(c.wd[w] || '')}"></label>`).join('')}</div>
+    <div class="muted" style="font-size:12px;margin-top:4px">空にした曜日は、毎回その日の電車を入れる形になります（日・月のバイトの日など）。</div>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="depCfgSave">余裕時間といつもの電車を保存</button></div>
+  </div></div>`);
+  const r = $('#depMg'); if (r) r.oninput = () => { $('#depMgV').textContent = r.value + '分'; };
+}
+
+/* ===== 今日やること（優先度）と進み具合：スケジュールのやることを使う。締切の近さ＋手動の印（★） =====
+   印は健康の 'pri:'+やることのキー に { on:1 }（同期する） */
+const priKey = x => 'pri:' + String(x.k || '').slice(0, 120);
+const priOn = x => { const r = get('health', priKey(x)); return !!(r && r.on); };
+function priScore(x, t = today()) {
+  const n = x.d ? Math.round((pd(x.d) - pd(t)) / 864e5) : 99;
+  return (priOn(x) ? 0 : 1000) + (n < 0 ? 0 : n === 0 ? 100 : n === 1 ? 200 : n <= 3 ? 300 + n : n <= 7 ? 400 + n : 600 + Math.min(n, 300)) - (x.p === 'high' ? 50 : x.p === 'low' ? -20 : 0);
+}
+function priList() { return ((DL && DL.open) || []).slice().sort((a, b) => priScore(a) - priScore(b) || (a.d || '9').localeCompare(b.d || '9')); }
+function dueTag(d, t = today()) {
+  if (!d) return '';
+  const n = Math.round((pd(d) - pd(t)) / 864e5);
+  return `<span class="dn ${n <= 0 ? 'r' : n <= 2 ? 'o' : ''}">${n < 0 ? '期限切れ' : n === 0 ? '今日まで' : n === 1 ? '明日まで' : `あと${n}日`}</span>`;
+}
+function progBar(l, a, b) {
+  const pc = b ? Math.round(a / b * 100) : 0;
+  return `<div class="pg"><div class="pgh"><span>${l}</span><b class="num">${b ? `${a}/${b}` : '—'}</b></div><div class="pgb" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}"><i style="width:${pc}%"></i></div></div>`;
+}
+function tasksHtml() {
+  const head = st => `<div class="dlh"><b>${IC.list}今日やること</b><span class="muted">${st}</span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">スケジュール ›</a></div>`;
+  if (!DL || !DL.open) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlAuth ? '「直近の締切」でスケジュールのパスワードを入れると表示します' : dlErr || '読み込み中…')}</div>`;
+  const L = priList(), top = L.slice(0, 5), pr = DL.prog || {};
+  const row = x => `<div class="pri ${priOn(x) ? 'on' : ''}"><button class="icb star" data-act="priTog" data-k="${esc(x.k)}" aria-pressed="${priOn(x)}" aria-label="${esc(x.t)}に印を${priOn(x) ? '外す' : '付ける'}">${IC.star}</button>
+    <a href="${SCHEDULE_URL}" target="_blank" rel="noopener" class="prt">${esc(x.t)}</a>${dueTag(x.d)}</div>`;
+  return head(`${hhmm(DL.at)} 時点・残り ${L.length}件`)
+    + `<div class="pgs">${progBar('今日の締切', (pr.td || [])[0] || 0, (pr.td || [])[1] || 0)}${progBar('今週の締切', (pr.wk || [])[0] || 0, (pr.wk || [])[1] || 0)}</div>`
+    + (top.length ? top.map(row).join('') : '<div class="empty" style="padding:10px">残っているやることはありません</div>')
+    + (L.length > 5 ? `<div class="muted" style="padding:4px 14px 10px;font-size:12px">ほか ${L.length - 5}件。★を付けたものと締切が近いものを上に出しています。</div>` : '<div class="muted" style="padding:4px 14px 10px;font-size:12px">★を付けたものと締切が近いものを上に出しています。</div>');
+}
+
+/* ===== クイックアクション（よく使う操作をワンタップで） ===== */
+const QUICK = [
+  { k: 'sch', l: '予定を追加', ic: 'cal', href: SCHEDULE_URL },
+  { k: 'dep', l: '電車を決める', ic: 'train', act: 'depOpen' },
+  { k: 'wa', l: '水を1杯', ic: 'drop', act: 'quickWater' },
+  { k: 'kk', l: '支出を記録', ic: 'wallet', href: KAKEIBO_URL },
+  { k: 'nk', l: '乗り換え', ic: 'nav', href: NORIKAE_URL },
+  { k: 'wd', l: '英単語', ic: 'book', href: '#words', same: 1 },
+];
+const quickHtml = () => `<div class="qa" role="group" aria-label="クイックアクション">${QUICK.map(q => q.href
+  ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
+  : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
+
+/* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
+const WID_N = { dep: '出発時刻', quick: 'クイックアクション', hq: '今日のひとこと', search: 'ホーム全体を検索', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '英単語のお知らせ', tasks: '今日やること', dl: '直近の締切', clock: '時計・天気・運行情報', anniv: '記念日', dia: 'ふりかえり' };
+const WID_DEF = ['dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'tasks', 'dl', 'clock', 'anniv', 'dia'];
+const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
+function widSheet() {
+  const c = widCfg(), n = c.ids.length;
+  openSheet(`<h2>ホームの並び替え<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <p class="muted" style="margin:0 0 10px;line-height:1.6">ホームのタブに出すものの順番と表示を変えます。アプリのカードの並びは変わりません。ほかの端末にも反映されます。</p>
+  <div class="card ordl widl" style="margin:0">${c.ids.map((k, i) => { const off = c.hide.includes(k); return `<div class="ordr ${off ? 'off' : ''}"><span class="ordn num">${i + 1}</span><b>${esc(WID_N[k])}</b>
+    ${k === 'clock' ? '<span class="muted" style="font-size:11px">常に表示</span>' : `<button class="lnk" data-act="widHide" data-k="${k}" aria-pressed="${!off}">${off ? '表示する' : '隠す'}</button>`}
+    <button class="icb" data-act="widMv" data-k="${k}" data-d="-1" aria-label="${esc(WID_N[k])}を上へ" ${i ? '' : 'disabled'}>${IC.up}</button>
+    <button class="icb" data-act="widMv" data-k="${k}" data-d="1" aria-label="${esc(WID_N[k])}を下へ" ${i < n - 1 ? '' : 'disabled'}>${IC.down}</button></div>`; }).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="btn" data-act="widReset">はじめの並びにもどす</button></div>`);
+}
+Object.assign(ACT, {
+  depOpen: a => depSheet(a.dataset.v || depTarget().d),
+  depSave: () => {
+    const box = $('.depform'), d = box && box.dataset.d, tr = $('#depTr').value, arr = $('#depArr').value;
+    if (!d) return; if (!tmOk(tr)) { toast('電車の時刻を入れてください'); return; }
+    put('health', { id: 'dep:' + d, t: 'dep', tr, arr: tmOk(arr) ? arr : '', dest: $('#depDest').value.trim().slice(0, 20), after: $('#depAfter').value.trim().slice(0, 30) });
+    toast(`${md(d)} ${tmJp(tr)}の電車にしました`); closeSheet(); render();
+  },
+  depOff: () => { const d = ($('.depform') || {}).dataset.d; if (!d) return; put('health', { id: 'dep:' + d, t: 'dep', tr: '', arr: '', dest: '', after: '' }); toast(`${md(d)}は電車なしにしました`); depSheet(d); render(); },
+  depReset: () => { const d = ($('.depform') || {}).dataset.d; if (!d) return; del('health', 'dep:' + d); toast('いつもの時刻にもどしました'); depSheet(d); render(); },
+  depCfgSave: () => {
+    const c = depCfg(), wd = { ...c.wd };
+    document.querySelectorAll('.depwd [data-wd]').forEach(i => { wd[i.dataset.wd] = tmOk(i.value) ? i.value : ''; });
+    const mg = Math.max(0, Math.min(15, Math.round(+$('#depMg').value || 0)));
+    put('health', { id: 'cfg:dep', t: 'depcfg', margin: mg, wd, arr: c.arr, dest: c.dest, after: c.after });
+    toast(`余裕${mg}分で保存しました`); depSheet((($('.depform') || {}).dataset || {}).d || depTarget().d); render();
+  },
+  priTog: a => {
+    const x = ((DL && DL.open) || []).find(o => o.k === a.dataset.k); if (!x) return;
+    if (priOn(x)) del('health', priKey(x)); else put('health', { id: priKey(x), t: 'pri', on: 1, title: x.t.slice(0, 80) });
+    const b = $('#tkBox'); if (b) b.innerHTML = tasksHtml(); else render();
+  },
+  quickWater: () => { const h = get('health', today()) || {}, n = (h.wa || 0) + 1; setHealth('wa', n); toast(`水を記録しました（今日 ${n}杯）`); },
+  widOpen: () => widSheet(),
+  widMv: el => { const c = widCfg(), ids = c.ids, i = ids.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; put('health', { id: 'cfg:wid', ids, hide: c.hide }); widSheet(); render();
+    const b = document.querySelector(`.widl [data-k="${el.dataset.k}"][data-d="${el.dataset.d}"]`); if (b && !b.disabled) b.focus(); },
+  widHide: el => { const c = widCfg(), k = el.dataset.k, hide = c.hide.includes(k) ? c.hide.filter(x => x !== k) : [...c.hide, k]; put('health', { id: 'cfg:wid', ids: c.ids, hide }); widSheet(); render(); },
+  widReset: () => { if (get('health', 'cfg:wid')) del('health', 'cfg:wid'); widSheet(); render(); toast('はじめの並びにもどしました'); },
+  newsRetry: el => { loadNews(el.dataset.v, true); toast('読み込み直しています'); softRender(); },
+});
+
 /* ===== AI掲示板（Gmail の件名「AI掲示板」のスレッドを、Apps Script 経由で読み書きする） =====
    各投稿の冒頭の【名前】で発言者を分ける（Apps Script 側で分けて、名前・本文・時刻だけ返す） */
 const BBS_WHO = {
@@ -4599,9 +4774,19 @@ const bbsWho = n => BBS_WHO[n] || { c: '#7a6fd0', a: n.slice(0, 1) };
 const bbsHm = at => { const d = new Date(at); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const bbsDay = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const bbsWhen = at => bbsDay(at) === today() ? bbsHm(at) : `${md(bbsDay(at))} ${bbsHm(at)}`;
-try { S.bbs = JSON.parse(localStorage.getItem('hm_bbs') || 'null'); } catch (e) { }
+/* 議題ごとのスレッド（件名「AI掲示板：議題名」）。控えは hm_bbs2 = { topics, by: { id: { posts, got, name } } }、開いている議題は hm_bbst */
+let BBS = { topics: [], by: {} }; try { BBS = Object.assign(BBS, JSON.parse(localStorage.getItem('hm_bbs2') || '{}')); } catch (e) { }
+S.bbsTopic = localStorage.getItem('hm_bbst') || '';
+const bbsCur = () => S.bbsTopic && BBS.by[S.bbsTopic] ? BBS.by[S.bbsTopic] : (!S.bbsTopic && BBS.topics[0] ? BBS.by[BBS.topics[0].id] : null);
+Object.defineProperty(S, 'bbs', { configurable: true, get: () => { const c = bbsCur(); return c ? { posts: c.posts, found: true, got: c.got } : null; } });
 let bbsBusy = false;
-function bbsSave(d) { S.bbs = { posts: d.posts || [], found: !!d.found, got: Date.now() }; try { localStorage.setItem('hm_bbs', JSON.stringify(S.bbs)); } catch (e) { } }
+function bbsSave(d) {
+  BBS.topics = Array.isArray(d.topics) ? d.topics : BBS.topics;
+  if (d.topic) { BBS.by[d.topic] = { posts: d.posts || [], name: d.name || '', got: Date.now() }; if (!S.bbsTopic) S.bbsTopic = d.topic; }
+  BBS.got = Date.now(); BBS.found = !!d.found;
+  const keep = new Set(BBS.topics.map(t => t.id)); Object.keys(BBS.by).forEach(k => { if (!keep.has(k)) delete BBS.by[k]; });
+  try { localStorage.setItem('hm_bbs2', JSON.stringify(BBS)); localStorage.setItem('hm_bbst', S.bbsTopic || ''); } catch (e) { }
+}
 function bbsErrOf(e) {
   const m = String(e && e.message || e);
   if (/unknown action/.test(m)) return { k: 'deploy', m };
@@ -4609,10 +4794,11 @@ function bbsErrOf(e) {
   return { k: 'other', m };
 }
 async function loadBbs(force) {
-  if (!pass || bbsBusy || (!force && Date.now() - Math.max(S.bbsTry || 0, (S.bbs && S.bbs.got) || 0) < 60e3)) return;
+  const c = bbsCur();
+  if (!pass || bbsBusy || (!force && Date.now() - Math.max(S.bbsTry || 0, (c && c.got) || 0) < 60e3)) return;
   bbsBusy = true; S.bbsTry = Date.now();
-  try { bbsSave(await api('bbs')); S.bbsErr = null; }
-  catch (e) { S.bbsErr = bbsErrOf(e); }
+  try { bbsSave(await api('bbs', { topic: S.bbsTopic || '' })); S.bbsErr = null; }
+  catch (e) { S.bbsErr = bbsErrOf(e); if (/その議題/.test(S.bbsErr.m)) { S.bbsTopic = ''; S.bbsTry = 0; } }
   finally { bbsBusy = false; if (route() === 'bbs') { softRender(); bbsBottom(); } }
 }
 function bbsBottom() { const el = document.querySelector('.bbsl'); if (el) el.scrollTop = el.scrollHeight; }
@@ -4635,24 +4821,28 @@ VIEWS.bbs = () => {
       <div class="bbsb"><div class="bbsn" style="color:${w.c}">${esc(n)}<span>${bbsHm(p.at)}</span></div><div class="bbst" style="${w.me ? `background:${w.c}` : `border-color:${w.c}55`}">${esc(p.t).replace(/\n/g, '<br>')}</div></div></div>`;
   });
   const empty = !pass ? 'ログインすると表示されます（Apps Script 経由で Gmail を読むため）'
-    : bbsBusy && !B ? '読み込み中…' : B && !B.found ? '件名「AI掲示板」のスレッドが見つかりません' : 'まだ投稿がありません';
+    : bbsBusy && !B ? '読み込み中…' : BBS.got && !BBS.topics.length ? '件名「AI掲示板」のスレッドが見つかりません' : !B ? '読み込み中…' : 'まだ投稿がありません';
   after = bbsBottom;
+  const cur = S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '';
+  const tabs = BBS.topics.length > 1 || (BBS.topics[0] && BBS.topics[0].name !== 'はじめの掲示板') ? `<div class="chips bbstp" role="tablist" aria-label="議題">${BBS.topics.map(t => `<button class="chip ${t.id === cur ? 'on' : ''}" role="tab" aria-selected="${t.id === cur}" data-act="bbsTopic" data-v="${esc(t.id)}">${esc(t.name)}<small class="num">${t.n}</small></button>`).join('')}</div>` : '';
   return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">
+    ${tabs}
     ${S.bbsErr ? bbsHelp(S.bbsErr.k) : ''}
     <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
-    <div class="bbsf"><textarea id="bbsTx" rows="2" maxlength="2000" placeholder="たくとして投稿（先頭に【たく】が付きます）" aria-label="投稿する文" ${pass ? '' : 'disabled'}>${esc(S.bbsDraft || '')}</textarea>
+    <div class="bbsf"><textarea id="bbsTx" rows="2" maxlength="2000" placeholder="${esc(((BBS.topics.find(t => t.id === cur) || {}).name || 'この議題') + 'に、たくとして投稿（先頭に【たく】が付きます）')}" aria-label="投稿する文" ${pass ? '' : 'disabled'}>${esc(S.bbsDraft || '')}</textarea>
       <button class="btn pri" data-act="bbsSend" ${pass ? '' : 'disabled'}>送信</button></div>
-    <p class="foot" style="text-align:left;margin:10px 18px 0">Gmail の件名「AI掲示板」のスレッドを表示しています。送信すると、そのスレッドの最後のメールに全員返信で届きます（ほかの宛先には送りません）。${B && B.got ? ` 最終更新 ${bbsWhen(B.got)}` : ''}</p>
+    <p class="foot" style="text-align:left;margin:10px 18px 0">Gmail の件名「AI掲示板」「AI掲示板：議題名」のスレッドを、議題ごとに表示しています。送信すると、開いている議題のスレッドの最後のメールに全員返信で届きます（ほかの宛先には送りません）。${B && B.got ? ` 最終更新 ${bbsWhen(B.got)}` : ''}</p>
   </div>`;
 };
 Object.assign(ACT, {
   bbsLoad: () => { loadBbs(true); softRender(); },
+  bbsTopic: a => { S.bbsTopic = a.dataset.v; S.bbsErr = null; try { localStorage.setItem('hm_bbst', S.bbsTopic); } catch (e) { } render(); loadBbs(!bbsCur()); bbsBottom(); },
   bbsSend: async a => {
     const tx = $('#bbsTx'), t = (tx && tx.value || '').trim();
     if (!t) { toast('投稿する文を書いてください'); return; }
     if (t.length > 2000) { toast('2000字までです'); return; }
     a.disabled = true; S.bbsDraft = t;
-    try { bbsSave(await api('bbsPost', { text: t })); S.bbsDraft = ''; S.bbsErr = null; toast('掲示板に送信しました'); }
+    try { bbsSave(await api('bbsPost', { text: t, topic: S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '' })); S.bbsDraft = ''; S.bbsErr = null; toast('掲示板に送信しました'); }
     catch (e) { S.bbsErr = bbsErrOf(e); toast('送れませんでした：' + S.bbsErr.m); }
     finally { a.disabled = false; if (route() === 'bbs') { softRender(); bbsBottom(); } }
   },

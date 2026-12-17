@@ -128,7 +128,7 @@ function route_(req) {
     case 'diaryPhoto': return diaryPhoto_(req);
     case 'diaryPhotoGet': return diaryPhotoGet_(req);
     case 'backupInfo': return backupInfo_();
-    case 'bbs': return bbs_();
+    case 'bbs': return bbs_(req);
     case 'bbsPost': return bbsPost_(req);
     case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
@@ -436,20 +436,31 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
 /* ===== AI掲示板（Gmail の件名「AI掲示板」のスレッドを読み書きする） =====
  *  読む: 各メールの本文から引用（「On ... wrote:」以降や「>」の行）を除き、行頭の【名前】で発言者を分ける。
  *        【名前】がない部分は「たく」とする。返すのは名前・本文・時刻だけ（アドレスは返さない）。
+ *  議題: 件名「AI掲示板」「AI掲示板：議題名」のスレッドを議題として一覧にし、選んだ議題（スレッドのid）を読み書きする。
  *  書く: 本文の先頭に【たく】を付けて、そのスレッドの最後のメールに全員返信する。
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-function bbsThread_() {
-  const props = PropertiesService.getScriptProperties(), id = props.getProperty('BBS_THREAD');
+/* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
+function bbsTopicName_(subj) {
+  const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
+  return m ? (m[1] || '').trim() || 'はじめの掲示板' : null;
+}
+function bbsTopics_() {
+  const ts = GmailApp.search('subject:"' + BBS_SUBJECT + '"', 0, 60), out = [];
+  ts.forEach(t => { const n = bbsTopicName_(t.getFirstMessageSubject()); if (n) out.push({ id: t.getId(), name: n, at: t.getLastMessageDate().getTime(), n: t.getMessageCount(), th: t }); });
+  out.sort((a, b) => b.at - a.at);
+  return out;
+}
+function bbsThread_(id) {
   if (id) {
-    try { const t = GmailApp.getThreadById(id); if (t && t.getFirstMessageSubject().trim() === BBS_SUBJECT) return t; } catch (e) { }
+    let t = null;
+    try { t = GmailApp.getThreadById(String(id)); } catch (e) { }
+    if (t && bbsTopicName_(t.getFirstMessageSubject())) return t;
+    throw new Error('その議題のスレッドが見つかりません');
   }
-  const ts = GmailApp.search('subject:"' + BBS_SUBJECT + '"', 0, 30);
-  for (let i = 0; i < ts.length; i++) {
-    if (ts[i].getFirstMessageSubject().trim() === BBS_SUBJECT) { props.setProperty('BBS_THREAD', ts[i].getId()); return ts[i]; }
-  }
-  return null;
+  const ts = bbsTopics_();
+  return ts.length ? ts[0].th : null;
 }
 function bbsStrip_(body) {
   const ls = String(body || '').replace(/\r\n?/g, '\n').split('\n'), out = [];
@@ -476,16 +487,17 @@ function bbsSplit_(text) {
   if (rest) parts.push({ n: who, t: rest });
   return parts;
 }
-function bbs_() {
-  const th = bbsThread_();
-  if (!th) return { found: false, posts: [] };
+function bbs_(req) {
+  const tops = bbsTopics_(), topics = tops.map(t => ({ id: t.id, name: t.name, at: t.at, n: t.n }));
+  const th = req && req.topic ? bbsThread_(req.topic) : (tops[0] && tops[0].th);
+  if (!th) return { found: false, posts: [], topics: topics };
   const ms = th.getMessages(), posts = [];
   ms.forEach((m, i) => {
     if (m.isInTrash()) return;
     const at = m.getDate().getTime();
     bbsSplit_(bbsStrip_(m.getPlainBody())).forEach((p, k) => posts.push({ id: i + ':' + k, n: p.n, t: p.t.slice(0, 4000), at: at }));
   });
-  return { found: true, posts: posts.slice(-300), n: ms.length, at: Date.now() };
+  return { found: true, topic: th.getId(), name: bbsTopicName_(th.getFirstMessageSubject()), posts: posts.slice(-300), n: ms.length, at: Date.now(), topics: topics };
 }
 function bbsAddrs_(m) {
   return [m.getFrom(), m.getTo(), m.getCc()].join(',').toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g) || [];
@@ -496,7 +508,7 @@ function bbsPost_(req) {
   if (text.length > 2000) throw new Error('長すぎます（2000字まで）');
   const lk = LockService.getScriptLock(); lk.waitLock(20000);
   try {
-    const th = bbsThread_();
+    const th = bbsThread_(req.topic);
     if (!th) throw new Error('件名「' + BBS_SUBJECT + '」のスレッドが見つかりません');
     const ms = th.getMessages(), ok = {};
     bbsAddrs_(ms[0]).forEach(a => ok[a] = 1);
@@ -504,10 +516,10 @@ function bbsPost_(req) {
     if (!to.length || to.some(a => !ok[a])) throw new Error('最後のメールの宛先が最初のメールと違うため送りませんでした');
     last.replyAll('【たく】\n' + text);
   } finally { lk.releaseLock(); }
-  return bbs_();
+  return bbs_({ topic: req.topic });
 }
 /** エディタから1回実行して、Gmail を読む・送る許可を出す */
 function authorizeBbs() {
-  const th = bbsThread_();
-  Logger.log(th ? 'AI掲示板が見つかりました（' + th.getMessageCount() + '通）' : '件名「' + BBS_SUBJECT + '」のスレッドが見つかりません');
+  const ts = bbsTopics_();
+  Logger.log(ts.length ? 'AI掲示板が見つかりました（議題 ' + ts.length + '件：' + ts.map(t => t.name).join('、') + '）' : '件名「' + BBS_SUBJECT + '」のスレッドが見つかりません');
 }
