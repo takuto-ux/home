@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217u';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217v';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -4774,7 +4774,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217u =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217v =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -5151,7 +5151,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217u：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217v：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5261,7 +5261,7 @@ const nextM = m => { const d = pd(m + '-01'); return ymd(new Date(d.getFullYear(
 async function loadShift(force) {
   const m = ym(today());
   if (shBusy || (!force && SHF && SHF.m === m && Date.now() - SHF.at < 10 * 60e3)) return;
-  const pw = schPw(); if (!pw) { shErr = 'スケジュールのパスワードが入ると表示します'; return; }
+  const pw = schPw(); if (!pw) { shErr = 'スケジュールのパスワードが入ると表示します'; shPaint(); return; }
   shBusy = true;
   try {
     const r = await fetch(SCH_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'range', payload: { from: mStart(m), to: mEnd(nextM(m)), holTo: mStart(m) }, password: pw }) });
@@ -5275,8 +5275,9 @@ async function loadShift(force) {
     (d.todos || []).filter(x => x && x.category === 'バイト' && x.due).forEach(x => { const dd = String(x.due).slice(0, 10); if (!L.some(y => y.d === dd)) L.push({ d: dd, t: x.title || 'バイト', tm: '', h: null }); });
     SHF = { m, at: Date.now(), xs: L.sort((a, b) => a.d.localeCompare(b.d)) }; shErr = '';
   } catch (e) { shErr = e.message || '読み込めませんでした'; }
-  finally { shBusy = false; ['shiftBox', 'shiftKk'].forEach(id => { const b = $('#' + id); if (b) { b.innerHTML = id === 'shiftBox' ? shiftHtml() : shiftKkInner(); b.classList.toggle('hidden', !b.innerHTML); } }); }
+  finally { shBusy = false; shPaint(); }
 }
+function shPaint() { ['shiftBox', 'shiftKk'].forEach(id => { const b = $('#' + id); if (b) { b.innerHTML = id === 'shiftBox' ? shiftHtml() : shiftKkInner(); b.classList.toggle('hidden', !b.innerHTML); } }); }
 function shSum(m) {
   const c = shCfg(), xs = ((SHF && SHF.xs) || []).filter(x => x.d.slice(0, 7) === m);
   const hrs = xs.reduce((n, x) => n + (x.h != null ? Math.max(0, x.h - (x.h > 6 ? (+c.brk || 0) / 60 : 0)) : 0), 0), noH = xs.filter(x => x.h == null).length;
