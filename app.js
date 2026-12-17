@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zc';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zd';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1310,7 +1310,7 @@ VIEWS.muse = () => {
     <textarea id="muse-weight-bulk" name="bulk" aria-describedby="muse-weight-bulk-help" placeholder="2026-12-15 | 65.2&#10;12/16 | 65.0"></textarea>
     <button type="submit" id="muse-weight-bulk-save">まとめて保存する</button>
   </form>`;
-  return hd('muse 受け取り') + `<div class="page" style="padding-bottom:0">${heroX('MUSE', '受け取り', 'museが読み取ったおすすめや体重を、ここから保存します')}</div><main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
+  return hd('muse 受け取り') + `<div class="page" style="padding-bottom:0;max-width:720px">${heroX('MUSE', '受け取り', 'museが読み取ったおすすめや体重を、ここから保存します')}</div><main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
   <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）や体重をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
   ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : ty === 'weight' ? weight : place}
   <div id="muse-result" role="status" aria-live="polite"></div>
@@ -4104,7 +4104,7 @@ VIEWS.room = () => {
   // 次に買えるもの3つ（買えるものを安い順 → 足りなければ、あと少しのもの）。残りはたたむ
   const cand = RM_SHOP.filter(i => { const once = rmOnce(i.cat); return once ? !rmOwn(i.id) : !get('health', `rm:b:${i.id}:${t}`); }).sort((a, b) => a.p - b.p);
   const nx3 = [...cand.filter(i => i.p <= bal), ...cand.filter(i => i.p > bal)].slice(0, 3), nMore = RM_SHOP.length - nx3.length;
-  return `<section>${hd('箱庭', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}<div class="page" style="padding-bottom:0">${heroX('ROOM', '箱庭', `${esc(who)}のポイント ${bal}pt`)}</div>
+  return `<section>${hd('箱庭', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}${heroX('ROOM', '箱庭', `${esc(who)}のポイント ${bal}pt`)}
   <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}${rmXv() ? ' rmxv' : ''}">${rmXv() ? rmXvHtml() : sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
@@ -4837,7 +4837,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zc =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zd =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -5233,7 +5233,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zc：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zd：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5284,7 +5284,7 @@ function pplSheet(id) {
 
 /* --- 本と映画（読みたい・観たい／読んだ・観た＋評価、おすすめは出典つきの一覧） --- */
 const MD_REC = {
-  book: { dt: '2026-12-01', src: '日販「2026年 年間ベストセラー」総合（2026年12月1日発表）', url: 'https://limo.media/articles/-/150560?page=1', note: '総合TOP10から、児童書と70〜80代向けの本を除いています。',
+  book: { dt: '2026-12-01', year: 1, src: '日販「2026年 年間ベストセラー」総合（2026年12月1日発表）', url: 'https://limo.media/articles/-/150560?page=1', note: '総合TOP10から、児童書と70〜80代向けの本を除いています。',
     xs: [[1, 'ハーバード、スタンフォード、オックスフォード… 科学的に証明された すごい習慣大百科', ''], [2, 'イン・ザ・メガチャーチ', '朝井リョウ'], [3, '永遠の記憶', '東野圭吾'], [4, 'TOEIC L＆R TEST 出る単特急 金のフレーズ 増補改訂版', 'TEX加藤'], [6, '変な地図', '雨穴'], [7, '成瀬は都を駆け抜ける', '宮島未奈'], [8, '夏帆 The Tale of KAHO', '村上春樹'], [9, '100日後に英語がものになる1日10分 ネイティブ英語書き写し', 'ブレット・リンゼイ、井上麻衣']] },
   now: { dt: '2026-12-17', src: '映画.com「国内映画ランキング」（全国週末興行成績・2026年12月11日〜13日）', url: 'https://eiga.com/ranking/jp/', note: '12月17日に読んだ時点の上位10本です。ランキングは毎週かわるので、最新は出典で見られます。', more: '最新のランキングを開く',
     xs: [[1, 'VIVANT', '公開2週目'], [2, '劇場版 薬屋のひとりごと 亡妃の秘宝', '新作'], [3, 'ゴジラ－0.0', '公開6週目'], [4, '映画ちいかわ 人魚の島のひみつ', '公開21週目'], [5, 'ビリーと魔法のはじまり', '公開2週目'], [6, '魔法使いの夜', '公開4週目'], [7, 'ママがもうこの世界にいなくても 私の命の日記', '公開11週目'], [8, 'お姉ちゃんの翠くん', '公開2週目'], [9, '超宇宙刑事ギャバン インフィニティ VS ライヤ', '新作'], [10, '君の話', '公開3週目']] },
@@ -5368,10 +5368,12 @@ VIEWS.media = () => {
   ${(k === 'movie' ? [[MD_REC.now, 'いま上映中', '週末の興行ランキング'], [R, '映画.comランキング', '2026年上半期']] : [[R, 'おすすめ', '出典つき']]).map(([R, h, sub]) => `<div class="sec"><h3>${h}</h3><span class="muted">${sub}</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc)">${esc(R.more || '出典を開く')}</a></div>${mdOld(R)}</div>
     ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`).join('')}`;
 };
-/* ランキングが古くなったら知らせる（14日をこえたら） */
+/* ランキングが古くなったら知らせる（週ごとのものは14日をこえたら・年間のものは年が変わったら） */
 function mdOld(R) {
   if (!R || !R.dt) return '';
-  const n = Math.round((pd(today()) - pd(R.dt)) / 864e5); if (n <= 14) return '';
+  const n = Math.round((pd(today()) - pd(R.dt)) / 864e5);
+  if (R.year) return today().slice(0, 4) > R.dt.slice(0, 4) ? `<div class="mdold">${IC.clock}<span>古くなっています：${R.dt.slice(0, 4)}年の年間ランキングです。</span></div>` : '';
+  if (n <= 14) return '';
   return `<div class="mdold">${IC.clock}<span>古くなっています：${+R.dt.slice(5, 7)}月${+R.dt.slice(8)}日時点の${R.half ? '2026年1〜6月のまとめ' : '順位'}で、${n}日たっています。${R.half ? 'その後に公開された映画は入っていません。' : '新しい順位は出典で確かめてください。'}</span></div>`;
 }
 function mdSheet(id) {
