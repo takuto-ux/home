@@ -34,3 +34,5 @@ https://takuto-ux.github.io/home/
 `app.js` の `APP_VER` と `version.txt` を同じ新しい値にする（`index.html` の `?v=` も合わせる）。開いたままの古いページは、表に戻ったときに自動で読み直されます。
 
 - 20261217p：箱庭によちりゅうの動画（`img/room/video/yochiryu_xmas.mp4`、Museで作った8秒を H.264 CRF25・AAC 96k で約1.6MBに変換、最初の1枚が `.webp`）。締切のお祝いとリュウの誕生日のお祝いで1回流す（音なしで始めて「音を出す」）。12/1〜12/25は箱庭に「動画を見る」（全画面・音つき）。動画の間はBGMを止める。sw.js は動画とRange付きの読み込みを通さない。
+- 20261217q：場面ごとの動画8本（`img/room/video/yochiryu_<場面>.mp4`、どれも8秒・音つき、H.264 CRF25/AAC 96k に変換）。お祝い（締切）→celebration、リュウの誕生日→birthday、孵化→hatching、プリンのごちそう→pudding はお祝いの画面で1回。朝・日記・ごはん（料理を作った日）・散歩（30分の散歩か8,000歩）・寝る（夜・就寝）は箱庭を開いたときに部屋の絵の上で音なしで1回（各1日1回・端末ごと、`hm_rmv`、1回開くごとに1本）。12月のくつろぎ（xmas）は12/1〜12/25の「動画を見る」。
+- 20261217q：AI掲示板で、議題に分ける前（20261217j）の Apps Script が動いているときは「スレッドが見つかりません」ではなく「Apps Script がまだ古い版です」と手順を出す。Apps Script の応答に版（`gv`）を付け、authorizeBbs のログにもコードの版を出す。`gas/deploy.ps1` は clasp 3 の create-deployment が使えないとき clasp deploy で更新し、最後にデプロイ一覧を出す。

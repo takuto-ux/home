@@ -644,6 +644,9 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .rmv video{width:100%;height:100%;object-fit:cover;display:block}
 .rmv.cele{width:min(88vw,400px);margin:30px auto 4px}
 .rmv-snd{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.rmv.inl{position:absolute;inset:0;border-radius:0;box-shadow:none;z-index:3;animation:rmvIn .4s ease-out;transition:opacity .4s}.rmv.inl.out{opacity:0}
+.rmv-x{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:99px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+@keyframes rmvIn{from{opacity:0}to{opacity:1}}
 .rmvd{position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,10,20,.9)}
 .rmvd-in{position:relative;width:min(96vw,calc(86vh * 16 / 9),1100px);padding-top:34px}.rmvd .rmv{border-radius:12px}
 .rmvbtn{padding:5px 12px}
@@ -848,10 +851,10 @@ body.hideAmt .kkamt{filter:blur(7px);user-select:none}
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261217p"></script>
-<script src="words.js?v=20261217p"></script>
-<script src="toeic.js?v=20261217p"></script>
-<script src="code.js?v=20261217p"></script>
-<script src="app.js?v=20261217p"></script>
+<script src="data.js?v=20261217q"></script>
+<script src="words.js?v=20261217q"></script>
+<script src="toeic.js?v=20261217q"></script>
+<script src="code.js?v=20261217q"></script>
+<script src="app.js?v=20261217q"></script>
 </body>
 </html>

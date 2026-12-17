@@ -115,7 +115,7 @@ function doPost(e) {
 
 function route_(req) {
   switch (req.action) {
-    case 'ping': return { t: Date.now() };
+    case 'ping': return { t: Date.now(), gv: GAS_VER };
     case 'get': return read_(key_(req.key));
     case 'getAll': { const o = {}; KEYS.forEach(k => o[k] = read_(k)); return o; }
     case 'put': return put_(key_(req.key), req.recs || {});
@@ -441,6 +441,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
+const GAS_VER = '20261217q';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
@@ -490,14 +491,14 @@ function bbsSplit_(text) {
 function bbs_(req) {
   const tops = bbsTopics_(), topics = tops.map(t => ({ id: t.id, name: t.name, at: t.at, n: t.n }));
   const th = req && req.topic ? bbsThread_(req.topic) : (tops[0] && tops[0].th);
-  if (!th) return { found: false, posts: [], topics: topics };
+  if (!th) return { found: false, posts: [], topics: topics, gv: GAS_VER };
   const ms = th.getMessages(), posts = [];
   ms.forEach((m, i) => {
     if (m.isInTrash()) return;
     const at = m.getDate().getTime();
     bbsSplit_(bbsStrip_(m.getPlainBody())).forEach((p, k) => posts.push({ id: i + ':' + k, n: p.n, t: p.t.slice(0, 4000), at: at }));
   });
-  return { found: true, topic: th.getId(), name: bbsTopicName_(th.getFirstMessageSubject()), posts: posts.slice(-300), n: ms.length, at: Date.now(), topics: topics };
+  return { found: true, topic: th.getId(), name: bbsTopicName_(th.getFirstMessageSubject()), posts: posts.slice(-300), n: ms.length, at: Date.now(), topics: topics, gv: GAS_VER };
 }
 function bbsAddrs_(m) {
   return [m.getFrom(), m.getTo(), m.getCc()].join(',').toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g) || [];
@@ -521,5 +522,6 @@ function bbsPost_(req) {
 /** エディタから1回実行して、Gmail を読む・送る許可を出す */
 function authorizeBbs() {
   const ts = bbsTopics_();
+  Logger.log('このスクリプトのコード版: ' + GAS_VER);
   Logger.log(ts.length ? 'AI掲示板が見つかりました（議題 ' + ts.length + '件：' + ts.map(t => t.name).join('、') + '）' : '件名「' + BBS_SUBJECT + '」のスレッドが見つかりません');
 }

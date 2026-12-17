@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217p';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217q';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -3833,8 +3833,10 @@ const rmSetSeen = k => { if (!rmSeen(k)) put('health', { id: 'rm:seen:' + k, t: 
 let rmCQ = [], rmCOpen = false;
 /* よちりゅうの動画（Museで作った8秒・音つき。背景込みの場面）。お祝い（締切・リュウの誕生日）で1回流し、12/1〜12/25は「動画を見る」で全画面で見られる。
    iPhoneは音つきの自動再生ができないので、お祝いでは音なしで始めて「音を出す」で音を入れる。動画の間はBGMを止め、閉じたらもとにもどす */
-const RM_VID = 'img/room/video/yochiryu_xmas';
-const rmVidSrc = () => `${RM_VID}.mp4?v=${APP_VER}`, rmVidPoster = () => `${RM_VID}.webp?v=${APP_VER}`;
+const RM_VID = 'img/room/video/yochiryu_';
+// 場面ごとの動画（どれもMuseで作った8秒・音つき）
+const RM_VIDS = { xmas: '12月のくつろぎ', celebration: '締切のお祝い', birthday: '誕生日', hatching: '孵化', pudding: 'ごはん', morning: '朝', diary: '日記', sakura: '散歩', sleeping: '寝る' };
+const rmVidSrc = (k = 'xmas') => `${RM_VID}${k}.mp4?v=${APP_VER}`, rmVidPoster = (k = 'xmas') => `${RM_VID}${k}.webp?v=${APP_VER}`;
 function rmVidWire(box, sound) {
   const v = box && box.querySelector('video'); if (!v) return () => {};
   const bg = !!BG, b = box.querySelector('.rmv-snd');
@@ -3845,7 +3847,7 @@ function rmVidWire(box, sound) {
   if (!rmCalm() || sound) { const p = v.play && v.play(); if (p && p.catch) p.catch(() => { v.controls = true; }); }
   return () => { try { v.pause(); } catch (e) { } if (bg && !BG && route() === 'room' && rmCfg().bgm && rmCfg().bgm !== 'off') rmBgmStart(); };
 }
-const rmVidHtml = (cls, full) => `<div class="rmv ${cls}"><video src="${rmVidSrc()}" poster="${rmVidPoster()}" playsinline preload="auto" ${full ? 'controls' : 'muted'}${rmCalm() && !full ? ' controls' : ''} aria-label="よちりゅうの動画"></video>${full ? '' : '<button class="rmv-snd" type="button">音を出す</button>'}</div>`;
+const rmVidHtml = (cls, full, k = 'xmas') => `<div class="rmv ${cls}"><video src="${rmVidSrc(k)}" poster="${rmVidPoster(k)}" playsinline preload="auto" ${full ? 'controls' : 'muted'}${rmCalm() && !full ? ' controls' : ''} aria-label="よちりゅうの動画"></video>${full ? '' : '<button class="rmv-snd" type="button">音を出す</button>'}${cls === 'inl' ? '<button class="rmv-x" type="button" aria-label="動画を閉じる">とじる</button>' : ''}</div>`;
 function rmVidOpen() {
   const el = document.createElement('div'); el.className = 'rmvd'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'よちりゅうの動画');
   el.innerHTML = `<div class="rmvd-in"><button class="rmc-sk rmvd-x" type="button">閉じる</button>${rmVidHtml('full', 1)}</div>`;
@@ -3855,6 +3857,22 @@ function rmVidOpen() {
   document.addEventListener('keydown', key);
   el.querySelector('.rmvd-x').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
   el.querySelector('.rmvd-x').focus({ preventScroll: true });
+}
+let rmSvLast = 0, rmSvSeen = {}; try { rmSvSeen = JSON.parse(localStorage.getItem('hm_rmv') || '{}') || {}; } catch (e) { }
+function rmScVidPick(sc) {
+  if (rmCalm() || sc.away || Date.now() - rmSvLast < 10 * 60e3 || rmCOpen || rmCQ.length) return '';
+  const t = today(), x = id => !!get('health', `rm:x:${t}:${id}`), seen = k => rmSvSeen[k] === t;
+  const L = [['morning', sc.ph === 'am'], ['diary', x('a_diary')], ['pudding', !!(sc.L && sc.L.meals && sc.L.meals.length)], ['sakura', x('m2') || x('a_steps')], ['sleeping', sc.ph === 'night' || sc.ph === 'sleep']];
+  const h = L.find(([k, ok]) => ok && !seen(k)); return h ? h[0] : '';
+}
+function rmScVidPlay(k) {
+  const box = document.querySelector('.rmscene'); if (!box || route() !== 'room' || rmCOpen || box.querySelector('.rmv.inl')) return;
+  rmSvLast = Date.now(); rmSvSeen[k] = today(); localStorage.setItem('hm_rmv', JSON.stringify(rmSvSeen));
+  box.insertAdjacentHTML('beforeend', rmVidHtml('inl', 0, k));
+  const el = box.querySelector('.rmv.inl'), v = el.querySelector('video'), stop = rmVidWire(el);
+  const close = () => { if (!el.isConnected) return; stop(); el.classList.add('out'); setTimeout(() => el.remove(), 400); };
+  el.querySelector('.rmv-x').onclick = e => { e.stopPropagation(); close(); };
+  v.addEventListener('ended', () => { if (v.muted) setTimeout(close, 1200); });
 }
 function rmCeleQ(kind, o = {}) { if (rmCQ.some(c => c.kind === kind)) return; rmCQ.push({ kind, ...o }); if (!rmCOpen) setTimeout(rmCeleNext, 60); }
 function rmCeleNext() {
@@ -3930,8 +3948,9 @@ function rmCeleNext() {
     sub = `${esc(cf.name)}に仲間ができました。これからは2匹でいっしょに暮らします。` + (c.extra ? `<br>${esc(c.extra)}` : '');
     lab = `${cf.name2}を迎えた日`;
   }
-  const vid = c.kind === 'dl' || (c.kind === 'bd' && c.w !== 't');
-  if (vid) { stage = rmVidHtml('cele'); c.noConf = 1; }
+  // 場面の動画：締切のお祝い・リュウの誕生日・孵化・プリン（トラの誕生日とラーメン・ケーキは今までの絵）
+  const vk = c.kind === 'dl' ? 'celebration' : c.kind === 'bd' && c.w !== 't' ? 'birthday' : c.kind === 'hatch' ? 'hatching' : c.kind === 'eat' && (c.item || 'pudding') === 'pudding' ? 'pudding' : '', vid = !!vk;
+  if (vid) { stage = rmVidHtml('cele', 0, vk); c.noConf = 1; }
   const el = document.createElement('div');
   el.className = 'rmcl ' + (c.kind === 'hatch' ? 'hatch' : c.kind === 'tiger' ? 'tiger' : 'rmc-' + c.kind) + (calm ? ' calm' : '');
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', lab);
@@ -3944,7 +3963,7 @@ function rmCeleNext() {
   el.querySelector('.rmc-sk').onclick = close; el.querySelector('.rmc-ok').onclick = close;
   el.addEventListener('click', e => { if (e.target === el && (calm || el.classList.contains('end'))) close(); });
   setTimeout(() => el.classList.add('end'), calm ? 0 : c.kind === 'hatch' ? 2800 : c.kind === 'tiger' ? 2100 : 900);
-  if (c.kind === 'eat') setTimeout(close, calm ? 7000 : 5200);
+  if (c.kind === 'eat' && !vid) setTimeout(close, calm ? 7000 : 5200);
   el.querySelector('.rmc-ok').focus({ preventScroll: true });
 }
 VIEWS.room = () => {
@@ -3971,6 +3990,8 @@ VIEWS.room = () => {
   const BD = sc.BD, yr = t.slice(0, 4);
   if (rmIsBd(BD.d, t) && !rmSeen('bd-d-' + yr)) { rmSetSeen('bd-d-' + yr); rmCeleQ('bd', { w: 'd', n: rmAge(BD.d, t) }); }
   if (ts && rmIsBd(BD.t, t) && !rmSeen('bd-t-' + yr)) { rmSetSeen('bd-t-' + yr); rmCeleQ('bd', { w: 't', n: rmAge(BD.t, t) }); }
+  // 場面の動画（朝・日記・ごはん・散歩・寝る）：箱庭を開いたとき、部屋の絵の上で音なしで1回流す。どれも1日1回まで（端末ごと）、1回開くごとに1本
+  { const vk = rmScVidPick(sc); if (vk) { const f1 = S.then; S.then = () => { if (f1) f1(); setTimeout(() => rmScVidPlay(vk), 500); }; } }
   const pose = (w, st) => sc.sl ? 'sleep' : w === 'd' && !st.i ? 'egg' : w === 'd' && sc.ph === 'am' ? 'stretch' : 'sit';
   const pet = (w, st, nm, list) => { const ps = pose(w, st), k = w === 'd' ? [1.25, 1.15, 1.02, .9][st.i] : [1.1, 1, .9][st.i];
     return `<div class="rmpet"><svg viewBox="-80 -152 160 162" role="img" aria-label="${esc(nm)}（${st.n}）">${rmRes(w, st, ps, 0, 2, k, ps === 'sleep' ? 'rmzz' : ps === 'egg' ? '' : 'rmme', { card: 1 })}${ps === 'sleep' ? rmZzz(w === 'd' ? 26 : 22, w === 'd' ? -108 : -96, .9) : ''}</svg>
@@ -4814,6 +4835,7 @@ function bbsSave(d) {
   BBS.topics = Array.isArray(d.topics) ? d.topics : BBS.topics;
   if (d.topic) { BBS.by[d.topic] = { posts: d.posts || [], name: d.name || '', got: Date.now() }; if (!S.bbsTopic) S.bbsTopic = d.topic; }
   BBS.got = Date.now(); BBS.found = !!d.found;
+  BBS.old = !!d.found && !Array.isArray(d.topics);   // 議題に分ける前（20261217j）の Apps Script が動いているときは topics が返らない
   const keep = new Set(BBS.topics.map(t => t.id)); Object.keys(BBS.by).forEach(k => { if (!keep.has(k)) delete BBS.by[k]; });
   try { localStorage.setItem('hm_bbs2', JSON.stringify(BBS)); localStorage.setItem('hm_bbst', S.bbsTopic || ''); } catch (e) { }
 }
@@ -4837,6 +4859,7 @@ function bbsHelp(k) {
     <li>PC で <code>powershell -ExecutionPolicy Bypass -File gas\deploy.ps1</code> を実行して、Apps Script を新しくする</li>
     <li>Apps Script のエディタで関数 <b>authorizeBbs</b> を選んで1回「実行」し、Gmail の許可を出す（「AI掲示板が見つかりました」と出れば準備完了）</li>
     <li>このページで「更新」を押す</li></ol>`;
+  if (k === 'none') return `<div class="card bbsh"><b>Apps Script から「AI掲示板」のスレッドが見えません</b><p class="muted">Apps Script は、デプロイしたGoogleアカウントのGmailを読みます。そのアカウントにスレッドが届いているか確かめてください。エディタで <b>authorizeBbs</b> を実行すると、ログに見つかった議題が出ます。</p></div>`;
   const head = k === 'deploy' ? 'Apps Script がまだ古い版です' : k === 'auth' ? 'Gmail を読む許可がまだです' : '読み込めませんでした';
   return `<div class="card bbsh"><b>${head}</b><p class="muted">MY HOME のページは Gmail を直接読めないので、家計簿と同じ Apps Script を通して「AI掲示板」のスレッドを読み書きします。</p>${steps}${k === 'other' ? `<p class="muted">${esc(S.bbsErr.m)}</p>` : ''}</div>`;
 }
@@ -4851,13 +4874,13 @@ VIEWS.bbs = () => {
       <div class="bbsb"><div class="bbsn" style="color:${w.c}">${esc(n)}<span>${bbsHm(p.at)}</span></div><div class="bbst" style="${w.me ? `background:${w.c}` : `border-color:${w.c}55`}">${esc(p.t).replace(/\n/g, '<br>')}</div></div></div>`;
   });
   const empty = !pass ? 'ログインすると表示されます（Apps Script 経由で Gmail を読むため）'
-    : bbsBusy && !B ? '読み込み中…' : BBS.got && !BBS.topics.length ? '件名「AI掲示板」のスレッドが見つかりません' : !B ? '読み込み中…' : 'まだ投稿がありません';
+    : bbsBusy && !B ? '読み込み中…' : BBS.old ? 'Apps Script が古い版のため、議題を読めません' : BBS.got && !BBS.topics.length ? '件名「AI掲示板」のスレッドが見つかりません' : !B ? '読み込み中…' : 'まだ投稿がありません';
   after = bbsBottom;
   const cur = S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '';
   const tabs = BBS.topics.length > 1 || (BBS.topics[0] && BBS.topics[0].name !== 'はじめの掲示板') ? `<div class="chips bbstp" role="tablist" aria-label="議題">${BBS.topics.map(t => `<button class="chip ${t.id === cur ? 'on' : ''}" role="tab" aria-selected="${t.id === cur}" data-act="bbsTopic" data-v="${esc(t.id)}">${esc(t.name)}<small class="num">${t.n}</small></button>`).join('')}</div>` : '';
   return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">
     ${tabs}
-    ${S.bbsErr ? bbsHelp(S.bbsErr.k) : ''}
+    ${S.bbsErr ? bbsHelp(S.bbsErr.k) : BBS.old ? bbsHelp('deploy') : BBS.got && !BBS.found ? bbsHelp('none') : ''}
     <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
     <div class="bbsf"><textarea id="bbsTx" rows="2" maxlength="2000" placeholder="${esc(((BBS.topics.find(t => t.id === cur) || {}).name || 'この議題') + 'に、たくとして投稿（先頭に【たく】が付きます）')}" aria-label="投稿する文" ${pass ? '' : 'disabled'}>${esc(S.bbsDraft || '')}</textarea>
       <button class="btn pri" data-act="bbsSend" ${pass ? '' : 'disabled'}>送信</button></div>
