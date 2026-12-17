@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zj';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zk';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -331,6 +331,8 @@ function hd(title, extra = '') {
 /* ===== 天気（Open-Meteo・キー不要）: 日曜・月曜は小山市、火曜〜土曜は御茶ノ水 ===== */
 const WX_LOC = { oya: { n: '小山', full: '栃木県小山市', lat: 36.3127, lon: 139.8063 }, och: { n: '御茶ノ水', full: '東京都千代田区（御茶ノ水）', lat: 35.6995, lon: 139.765 } };
 const wxLoc = s => { const w = pd(s).getDay(); return w === 0 || w === 1 ? 'oya' : 'och'; };
+const locN = k => pass ? WX_LOC[k].n : '';   // 地名はログインしたときだけ出す 20261217zk
+const locF = k => pass ? WX_LOC[k].full : 'ログインすると地名を表示します';
 const WX_URL = k => `https://api.open-meteo.com/v1/forecast?latitude=${WX_LOC[k].lat}&longitude=${WX_LOC[k].lon}`
   + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m'
   + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=3'
@@ -355,7 +357,7 @@ function wxAtHtml() {
   if (wxBusy && !S.wx) return '<span class="wxst">読み込み中…</span>';
   if (!S.wx) return S.wxErr ? `<button class="wxst bad" data-act="wxRetry">${IC.ref}取得失敗・再試行</button>` : '';
   const hm = new Date(S.wx.at).toTimeString().slice(0, 5) + upAgo(S.wx.at);
-  if (wxBusy) return `<span class="wxst">更新中…（前回 ${hm} の値を表示中）</span>`;   // 更新中も空にせず前回の値を出す 20261217zj
+  if (wxBusy) return `<span class="wxst">更新中…（前回 ${hm} の値を表示中）</span>`;   // 更新中も空にせず前回の値を出す 20261217zk
   if (S.wxErr && wxOld()) return `<button class="wxst bad" data-act="wxRetry">${IC.ref}取得失敗（最終取得 ${hm}）・再試行</button>`;
   if (!wxFresh()) return `<button class="wxst old" data-act="wxRetry">${IC.ref}古いデータ表示中（最終取得 ${hm}）</button>`;
   return '更新 ' + hm;
@@ -365,10 +367,10 @@ function wxHtml() {
   if (!S.wx) return `<div class="wx2"><div class="wxc" style="grid-column:1/-1;justify-content:center">${S.wxErr || '天気を読み込み中…'}</div></div>`;
   const card = (i, l) => {
     const day = addD(today(), i), L = wxLoc(day), dl = (S.wx.d[L] || {}).daily || {};
-    const j = (dl.time || []).indexOf(day);   // 前回の取得にその日がなければ、別の日の値を出さない 20261217zj
-    if (j < 0) return `<div class="wxc"><div><div class="l">${l} · ${WX_LOC[L].n}</div><div class="p muted">${wxBusy ? '更新中…' : 'この日の予報はまだ届いていません'}</div></div></div>`;
+    const j = (dl.time || []).indexOf(day);   // 前回の取得にその日がなければ、別の日の値を出さない 20261217zk
+    if (j < 0) return `<div class="wxc"><div><div class="l">${l}${pass ? ' · ' + locN(L) : ''}</div><div class="p muted">${wxBusy ? '更新中…' : 'この日の予報はまだ届いていません'}</div></div></div>`;
     const [ic, tx] = WMO((dl.weather_code || [])[j]);
-    return `<div class="wxc"><div class="wi">${WXI[ic]}</div><div><div class="l">${l} · ${WX_LOC[L].n}</div>
+    return `<div class="wxc"><div class="wi">${WXI[ic]}</div><div><div class="l">${l}${pass ? ' · ' + locN(L) : ''}</div>
       <div class="t num"><span class="hi">${rnd((dl.temperature_2m_max || [])[j])}°</span> / <span class="lo">${rnd((dl.temperature_2m_min || [])[j])}°</span></div>
       <div class="p">${esc(tx)} · ${IC.drop.replace('<svg', '<svg style="width:11px;height:11px;vertical-align:-1px"')} ${rnd((dl.precipitation_probability_max || [])[j])}%</div></div></div>`;
   };
@@ -396,7 +398,7 @@ function wxHrHtml() {
 }
 function wxRuleHtml() {
   const t = today(), tm = addD(t, 1), a = wxLoc(t), b = wxLoc(tm), L = [];
-  if (a !== b) L.push(`明日は${WX_LOC[b].n}の予報です`);
+  if (pass && a !== b) L.push(`明日は${locN(b)}の予報です`);
   const d0 = wxDay(t), d1 = wxDay(tm);
   if (d0 && d1 && d0.hi != null && d1.hi != null) { const df = Math.round(d1.hi - d0.hi); if (Math.abs(df) >= 5) L.push(`明日${df < 0 ? '−' : '+'}${Math.abs(df)}℃（最高気温が今日より${Math.abs(df)}℃${df < 0 ? '低い' : '高い'}）`); }
   return L.length ? `<div class="loc wxrule"><span>${L.join('・')}</span></div>` : '';
@@ -406,7 +408,7 @@ function updWx() {
   const rl = $('#wxRule'); if (rl) rl.innerHTML = wxRuleHtml();
   const b = $('#nowWx'); if (b) { const h = nowWx(); b.innerHTML = h; b.classList.toggle('hidden', !h); }
   const c = $('#wxAt'); if (c) c.innerHTML = wxAtHtml();
-  const l = $('#wxLoc'); if (l) l.textContent = WX_LOC[wxLoc(today())].full;
+  const l = $('#wxLoc'); if (l) l.textContent = locF(wxLoc(today()));
   const hq = $('#hq'); if (hq) hq.outerHTML = hqHtml();
   if (typeof todHtml === 'function') hxFill($('#todBox'), todHtml());
 }
@@ -475,7 +477,7 @@ const HQ = [['千里の道も一歩から', '老子'], ['継続は力なり', '�
 function wxToday() {
   return wxDay(today());   // 時計・天気カード・今日のまとめと同じ元（S.wx の今日の予報）
 }
-/* 今日の予定・天気・締切・習慣から、今の1手を1つだけ（例「傘を持って8:10に家を出る」）。右のボタンと1対1 20261217zj */
+/* 今日の予定・天気・締切・習慣から、今の1手を1つだけ（例「傘を持って8:10に家を出る」）。右のボタンと1対1 20261217zk */
 let HQ_GO = null;   // ひとことに合わせた「始める」ボタン [文字, 行き先]
 function hqAct(n = new Date()) {
   const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], G = [], w = wxToday();
@@ -611,7 +613,7 @@ VIEWS.home = () => {
       <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
       <div id="wxBox">${wxHtml()}${wxHrHtml()}</div>
       ${trHtml()}
-      <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt">${wxAtHtml()}</span></div>
+      <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(locF(wxLoc(today())))}</span></span><span id="wxAt">${wxAtHtml()}</span></div>
       <div id="wxRule">${wxRuleHtml()}</div>
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
@@ -619,11 +621,11 @@ VIEWS.home = () => {
   after = () => { tick(); updWx(); dlFix(); };
   const nite = niteOn();
   return `<section id="home" data-tab="${S.htab}" class="${nite ? 'nite' : ''}"><div class="hbg"></div>
-  <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
+  <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME${pass ? ' · ' + esc(locN(wxLoc(today()))) : ''}</span></div>
     ${syncBadge()}${pubBtn()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
   ${(() => {
     const W = {
-      dep: () => `<div class="dlbox" id="depBox" data-ht="home">${depHtml()}</div>`,
+      dep: () => { const h = depHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="depBox" data-ht="home">${h}</div>`; },
       quick: () => `<div data-ht="home">${quickHtml()}</div>`,
       hq: () => hqHtml(),
       search: () => `<a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>`,
@@ -652,7 +654,7 @@ VIEWS.home = () => {
 /* ===== 直近の締切（スケジュールアプリの Apps Script から、やることの期限と「締切・期限・提出」の予定を読む） ===== */
 const SCH_API = 'https://script.google.com/macros/s/AKfycbyGuSNbMsxw1zoEoODkCMI7ML_lWTB3yb60f4FX5W83Kl5wMeU__QJs53daxe7KorNa/exec';
 const DL_RE = /締切|締め切り|〆切|しめきり|期限|提出/;
-// 楽しみな予定（ライブ・旅行など）は締切に混ぜず「ご褒美・楽しみな予定」へ。「ご褒美・楽しみな予定」に入れた名前も同じ扱い 20261217zj
+// 楽しみな予定（ライブ・旅行など）は締切に混ぜず「ご褒美・楽しみな予定」へ。「ご褒美・楽しみな予定」に入れた名前も同じ扱い 20261217zk
 const DL_TASK = /課題|宿題|レポート|論文|原稿|資料|準備|申込|申し込|予約|支払|振込|手続|返信|連絡|卒論|修論|発表|試験|勉強|買う|購入/;
 const dlIsFun = t => { t = String(t || ''); if (DL_RE.test(t)) return false; const n = norm(t); return hxCfg('fun', []).some(f => f && f.n && norm(f.n) === n) || (FUN_RE.test(t) && !DL_TASK.test(t)); };
 let DL = null; try { DL = JSON.parse(localStorage.getItem('hm_dl') || 'null'); } catch (e) { }
@@ -804,7 +806,7 @@ function syncShort() {
   return '同期中…';
 }
 const syncBadge = () => `<button class="sbadge" data-act="syncBadge" aria-label="同期の状態"><span class="sync ${syncCls()}" aria-hidden="true"></span><span class="sbt">${esc(syncShort())}</span></button>`;
-/* 取得状態の共通ルール 20261217zj：天気・電車・予定・ニュース・AI掲示板・家計簿の状態を「正常・古いデータ表示中・取得失敗」の3つにそろえる。
+/* 取得状態の共通ルール 20261217zk：天気・電車・予定・ニュース・AI掲示板・家計簿の状態を「正常・古いデータ表示中・取得失敗」の3つにそろえる。
    右上は、未更新・失敗のカードが1つでもあれば「同期済み」と出さず、失敗したもの・いちばん古いものを出す */
 const SRC_TO = 10e3;   // 10秒で「読み込み中」をやめて失敗の表示に（通信は続け、あとで届いたら差し替える）
 const srcSt = (at, fail, busy, max) => fail ? 'fail' : !at ? (busy ? 'busy' : '') : !busy && max && Date.now() - at > max ? 'old' : 'ok';
@@ -904,7 +906,7 @@ const EYE_OPEN = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3
 const EYE_SHUT = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const ky = n => `<span class="kkamt">${yen(n)}</span>`;
 const kkEye = c => { const h = kkHid(); return `<button class="kkeye${c ? ' ' + c : ''}" data-act="kkHide" aria-pressed="${h}" aria-label="${h ? '金額を表示' : '金額を隠す'}">${h ? EYE_SHUT : EYE_OPEN}</button>`; };
-/* 人前モード：予定名・締切・健康や支出の数値などを、ワンタップでぼかす（この端末だけ） 20261217zj */
+/* 人前モード：予定名・締切・健康や支出の数値などを、ワンタップでぼかす（この端末だけ） 20261217zk */
 const pubOn = () => localStorage.getItem('hm_pub') === '1';
 const pubBtn = () => `<button class="icb pubb${pubOn() ? ' on' : ''}" data-act="pubTog" aria-pressed="${pubOn()}" aria-label="${pubOn() ? '人前モードを解除する' : '人前モード（予定名や数値を伏せる）'}">${pubOn() ? IC.eyeoff : IC.eye}</button>`;
 function pubApply() { document.documentElement.classList.toggle('pubm', pubOn()); }
@@ -1174,7 +1176,7 @@ function settingsSheet() {
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
     <div class="muted" style="margin:4px 0 12px">この画面の版：<b class="num">${APP_VER}</b>　新しい機能が出てこないときは、下のボタンで最新の版を読み込み直せます（データは消えません）。</div>
     <button class="btn" data-act="forceUpdate">${IC.ref}最新の版に更新</button></div></div>
-  <p class="muted" style="margin-top:14px;line-height:1.7">天気は日曜・月曜が小山市、火曜〜土曜が御茶ノ水の予報（Open-Meteo）。ニュースは NHK ONE と ITmedia の RSS を Apps Script 経由で読み込みます。</p>`);
+  <p class="muted" style="margin-top:14px;line-height:1.7">${pass ? '天気は日曜・月曜が小山市、火曜〜土曜が御茶ノ水の予報（Open-Meteo）。' : '天気は Open-Meteo の予報です（地名はログインすると表示します）。'}ニュースは NHK ONE と ITmedia の RSS を Apps Script 経由で読み込みます。</p>`);
 }
 
 /* ===== 買い物 ===== */
@@ -1973,7 +1975,7 @@ function bmiCard(d) {
     <div class="bmm">${b != null ? `<b>${bmiLab(b)}</b><span class="muted">${md(lw.d)}の体重 ${lw.w}kg ÷ 身長${h}cm の2乗</span>` : '<span class="muted">体重を記録すると出ます</span>'}<span class="muted">普通体重は 18.5〜25 未満${b != null ? `（身長${h}cmなら ${Math.round(18.5 * (h / 100) ** 2 * 10) / 10}〜${Math.round(25 * (h / 100) ** 2 * 10) / 10}kg）` : ''}</span></div></div>
     <div class="row" style="margin-top:10px"><span class="muted">身長</span><input type="number" id="htIn" step="0.1" min="100" max="230" inputmode="decimal" value="${h}" aria-label="身長(cm)" style="max-width:110px"><span class="muted">cm</span><button class="btn sm" data-act="htSave">身長を保存</button></div></div></div>`;
 }
-const WA_GOAL = 8;   // 水の1日の目安（杯） 20261217zj
+const WA_GOAL = 8;   // 水の1日の目安（杯） 20261217zk
 const hv = h => { const k = h.hk || {}; return { w: h.w ?? k.weight, st: h.st ?? k.steps, sl: h.sl ?? k.sleep, fw: h.w == null && k.weight != null, fst: h.st == null && k.steps != null, fsl: h.sl == null && k.sleep != null }; };
 const fromIp = '<span class="ip">iPhone</span>';
 /* 健康タブで見ている日（null＝今日）。前の日の記録もここで切り替えて見る・直す */
@@ -3124,7 +3126,7 @@ async function rmLoadDiary() {
 }
 const rmCfg = () => { const c = get('health', 'rm:cfg'); return { name: 'リュウ', name2: 'タイガ', auto: true, tasks: RM_TASKS, ...(c || {}) }; };
 const rmX = () => recs('health').filter(r => r.t === 'rmx');
-// 毎日の「+○pt」は箱庭のポイントにたまり、たまると次の家具やおでかけが届く（自動で交換しない設定なら交換できる） 20261217zj
+// 毎日の「+○pt」は箱庭のポイントにたまり、たまると次の家具やおでかけが届く（自動で交換しない設定なら交換できる） 20261217zk
 const rmTodayPt = (t = today()) => rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0);
 const rmNextTx = (g = rmGoal(), b = rmBal()) => !g ? '' : g.p > b ? `あと${g.p - b}ptで「${g.name}」が${rmCfg().auto ? '箱庭に届きます' : '交換できます'}` : `「${g.name}」と交換できます`;
 const rmB = () => recs('health').filter(r => r.t === 'rmb');
@@ -4869,7 +4871,8 @@ const kyUtaHtml = t => { const p = t.split(' '); return p.length === 5 ? `${esc(
 const DEP_WALK = 15;
 const DEP_DEF = { margin: 5, wd: { 0: '', 1: '', 2: '08:15', 3: '08:15', 4: '08:15', 5: '08:15', 6: '08:15' }, arr: '10:00', dest: '学校', after: '作業' };
 const WD_JP = ['日', '月', '火', '水', '木', '金', '土'];
-const depCfg = () => { const r = get('health', 'cfg:dep') || {}; return { ...DEP_DEF, ...r, wd: { ...DEP_DEF.wd, ...(r.wd || {}) } }; };
+const DEP_NONE = { margin: 5, wd: { 0: '', 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }, arr: '', dest: '', after: '' };
+const depCfg = () => { const D0 = pass ? DEP_DEF : DEP_NONE, r = get('health', 'cfg:dep') || {}; return { ...D0, ...r, wd: { ...D0.wd, ...(r.wd || {}) } }; };
 const tmOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '');
 const tmMin = v => tmOk(v) ? +v.slice(0, 2) * 60 + +v.slice(3) : null;
 const minTm = m => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -4887,6 +4890,7 @@ function depTarget(n = new Date()) {
   return p.tr && tmMin(p.tr) > now ? p : depPlan(addD(t, 1));
 }
 function depHtml() {
+  if (!pass) return `<!--hx0--><div class="hx0l">${IC.train}<b>出発時刻</b><span>ログインすると表示します</span></div>`;
   const p = depTarget(), t = today(), isT = p.d === t, lab = isT ? '今日' : p.d === addD(t, 1) ? '明日' : md(p.d);
   const head = `<div class="dlh"><b>${IC.train}出発時刻</b><span class="muted">${lab}（${WD_JP[p.w]}）${p.usual ? '・いつもの電車' : ''}</span><button class="lnk" data-act="depOpen" data-v="${p.d}">変える</button></div>`;
   if (!p.tr) {
@@ -4950,13 +4954,13 @@ const QUICK = [
   { k: 'nk', l: '乗り換え', ic: 'nav', href: NORIKAE_URL },
   { k: 'wd', l: '英単語', ic: 'book', href: '#words', same: 1 },
 ];
-// 「電車を決める」は出発時刻カード、「英単語」は目標・習慣カードが出ているときは重ねない 20261217zj
+// 「電車を決める」は出発時刻カード、「英単語」は目標・習慣カードが出ているときは重ねない 20261217zk
 const qDup = k => { try { const c = widCfg(), on = w => c.ids.includes(w) && !c.hide.includes(w); return (k === 'dep' && on('dep')) || (k === 'wd' && on('habit')); } catch (e) { return false; } };
 const quickHtml = () => `<div class="qa" role="group" aria-label="クイックアクション">${QUICK.filter(q => !qDup(q.k)).map(q => q.href
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zj =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zk =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.sun = IC.sun || WXI.sun;
@@ -4970,10 +4974,10 @@ const hxCfg = (k, def) => { const r = get('health', 'cfg:' + k); return r && Arr
 const hxSet = (k, items) => put('health', { id: 'cfg:' + k, t: 'hmcfg', items, at: Date.now() });
 /* 各カードの「いつの内容か」「読めなかったか」（ホームで分かるように。設定のエラーの記録とは別） */
 const upAt = at => { if (!at) return ''; const d = new Date(at); return (ymd(d) === today() ? '' : md(ymd(d)) + ' ') + d.toTimeString().slice(0, 5); };
-// 古いデータ・取得失敗のときは、いつのデータかに加えて「何時間前か」も出す 20261217zj
+// 古いデータ・取得失敗のときは、いつのデータかに加えて「何時間前か」も出す 20261217zk
 const upAgo = at => { if (!at) return ''; const m = Math.floor((Date.now() - at) / 60e3); return m < 10 ? '' : m < 60 ? `・${m}分前` : m < 1440 ? `・${Math.floor(m / 60)}時間前` : `・${Math.floor(m / 1440)}日前`; };
 const upAtA = at => upAt(at) + upAgo(at);
-// 3つの状態にそろえる 20261217zj：正常「○:○○」・古いデータ表示中（最終取得）・取得失敗（最終取得）。max より古ければ「古いデータ」
+// 3つの状態にそろえる 20261217zk：正常「○:○○」・古いデータ表示中（最終取得）・取得失敗（最終取得）。max より古ければ「古いデータ」
 const failTx = e => !e || /^(更新できませんでした|読めませんでした|読み込めませんでした)$/.test(e) ? '取得失敗' : e;
 const upSt = (at, err, act, max) => err ? `<small class="tdt bad">${esc(failTx(err))}${at ? `（最終取得 ${upAtA(at)}）` : ''}</small>` : at && max && Date.now() - at > max ? `<small class="tdt old">古いデータ表示中（最終取得 ${upAtA(at)}）</small>` : at ? `<small class="muted num tdt">${upAt(at)}</small>` : '';
 const upLine = (at, err, act) => (at || err) ? `<div class="hxup ${err ? 'bad' : ''}">${err ? `${esc(failTx(err))}${at ? `（最終取得 ${upAtA(at)}）` : ''}${act ? ` <button class="lnk" data-act="${act}">再試行</button>` : ''}` : `${upAt(at)} 更新`}</div>` : '';
@@ -4994,7 +4998,7 @@ const goBtn = ([ic, l, u, sub, go], t = today()) => { const in1 = `${IC[ic] || I
   if (!u) return `<span class="gob na">${in1}</span>`;
   if (u[0] === '!') return `<button class="gob" data-act="habTog" data-id="${esc(u.slice(1))}" data-d="${t}" aria-pressed="false">${in1}<i>できた</i></button>`;
   return `<a class="gob" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${in1}<i>${go || '始める'}</i></a>`; };
-// 18〜21時は「今すぐの1〜2件」を大きく、残りは畳む（「ほかN件」で開く） 20261217zj
+// 18〜21時は「今すぐの1〜2件」を大きく、残りは畳む（「ほかN件」で開く） 20261217zk
 const todoEve = (n = new Date()) => n.getHours() >= 18 && n.getHours() < 21;
 const todoStrip = (n = new Date()) => { const { T, D } = todoNow(), ev = todoEve(n), sh = ev && !S.todoAll ? T.slice(0, 2) : T, more = T.length - sh.length;
   return `<div class="gol">${T.length ? `<div class="gok">${ev ? '今日やること・今すぐの分（21時まで）' : '今日やること'}</div><div class="gor${ev ? ' now' : ''}">${sh.map(x => goBtn(x)).join('')}${more ? `<button class="gom" data-act="todoAll" aria-expanded="false">ほか${more}件</button>` : ev && S.todoAll && T.length > 2 ? '<button class="gom" data-act="todoAll" aria-expanded="true">たたむ</button>' : ''}</div>` : '<div class="gok">今日の分はぜんぶできました</div>'}${D.length ? `<div class="god">${IC.check}できた：${D.map(x => esc(x[1])).join('・')}</div>` : ''}</div>`; };
@@ -5187,7 +5191,7 @@ VIEWS.memories = () => {
 function otsuHtml(n = new Date()) {
   const h = n.getHours(); if (h < 17 || h >= 21 || localStorage.getItem('hm_otsu') === today()) return '';
   const s = daySum(), k = s.meals.length ? 'pudding' : (+s.st || 0) >= 8000 ? 'sakura' : s.diary ? 'diary' : 'onsen';
-  // できたことだけを並べる枠（まだのことの「始める」は「目標・習慣」の今日やることへ） 20261217zj
+  // できたことだけを並べる枠（まだのことの「始める」は「目標・習慣」の今日やることへ） 20261217zk
   return hxHead('smile', 'おつかれさま', `<button class="lnk" data-act="otsuX">今日はとじる</button>`) + `<div class="pad hxp"><div class="muted hxs" style="margin:0 0 6px">今日もおつかれさまでした。今日できたことです。</div><div class="hxsum">${daySumRows(s, true)}</div>
     <div class="row hxbtn"><button class="btn sm pri" data-act="rmVid" data-k="${k}">${IC.sparkle}よちりゅうの「${esc(RM_VIDS[k])}」</button></div></div>`;
 }
@@ -5358,7 +5362,7 @@ function fixedHtml() {
 /* 夜モードの上の枠（並びの外。21〜5時） */
 function niteHtml() {
   const s = daySum();
-  // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261217zj
+  // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261217zk
   let prep = '';
   try { const I = wearInfo(), p = depPlan(I.d), lab = I.d === today() ? '今日' : '明日', on = bringChk(I.d).filter(x => I.items.includes(x)).length;
     prep = `<div class="ntp"><div class="ntk">${lab}の準備</div>
@@ -5445,7 +5449,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zj：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zk：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5667,7 +5671,7 @@ function shSheet() {
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="shSave">${IC.check}保存</button></div></div></div>`);
 }
 
-/* 今日のまとめ：外の条件だけ（天気・電車・次の出発・今日の予定）。やることは「目標・習慣」の今日やることへ 20261217zj
+/* 今日のまとめ：外の条件だけ（天気・電車・次の出発・今日の予定）。やることは「目標・習慣」の今日やることへ 20261217zk
    「今日の予定：なし」「次の出発」「取得失敗」ははっきり分ける（もとの天気・運行情報・出発時刻のカードはそのまま） */
 function todHtml() {
   const t = today(), n = new Date(), L = wxLoc(t), wd = wxDay(t);
@@ -5676,13 +5680,13 @@ function todHtml() {
   const wxF = !!(S.wxErr && wxOld()), wxSt = S.wx ? upSt(S.wx.at, wxF ? '取得失敗' : '', 'wxRetry', 90 * 60e3) : '';
   let wv, wic = WXI.sun;
   if (!wd) wv = wxBusy ? (S.wx ? `更新中…（前回 ${upAt(S.wx.at)}）` : '読み込み中…') : !S.wx && !S.wxErr ? '読み込み中…' : '<b class="bad">取得失敗</b>';
-  else { wic = WXI[wd.ic] || WXI.sun; wv = `${esc(wd.tx)} <b class="num">${rnd(wd.hi)}°</b> / ${rnd(wd.lo)}°・雨 ${rnd(wd.pr)}%${wd.now != null ? `・いま ${rnd(wd.now)}°` : ''}<small class="muted">${esc(WX_LOC[L].n)}</small>`; }
+  else { wic = WXI[wd.ic] || WXI.sun; wv = `${esc(wd.tx)} <b class="num">${rnd(wd.hi)}°</b> / ${rnd(wd.lo)}°・雨 ${rnd(wd.pr)}%${wd.now != null ? `・いま ${rnd(wd.now)}°` : ''}${pass ? `<small class="muted">${esc(locN(L))}</small>` : ''}`; }
   const tr = pass ? trSum() : null, tiF = !!(pass && TI && (TI.err || TI.slow));
   // 次の出発（今日の電車が過ぎていれば明日）。持ち物チェックへ1タップ
   const p = depTarget(n), dd = p.d === t ? '今日' : p.d === addD(t, 1) ? '明日' : md(p.d), late = p.d === t ? depDelay(p) : '';
   const dv = p.tr ? `${dd} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}の電車${p.dest ? '・' + esc(p.dest) : ''}）${late ? '・遅れあり、10分早めに' : ''}` : `${dd}の電車はまだ決まっていません`;
   let bp = ''; if (p.tr) { try { const I = wearInfo(n); if (I.d === p.d) { const on = bringChk(I.d).filter(x => I.items.includes(x)).length; bp = `<button class="hqv" data-act="bringGo" data-v="${I.d}" aria-label="${dd}の持ち物をチェック">${IC.check}<span>持ち物 ${on ? `${on}/${I.items.length}` : `${I.items.length}つ`}</span></button>`; } } catch (e) { } }
-  const depRow = bp ? `<div class="tdr tdw${late ? ' bad' : ''}"><button class="tdb" data-act="depOpen" data-v="${p.d}">${IC.clock}<span class="tdk">次の出発</span><span class="tdv">${dv}</span></button>${bp}</div>` : row(IC.clock, '次の出発', dv, '@' + p.d, late ? 'bad' : '');
+  const depRow = !pass ? row(IC.clock, '次の出発', 'ログインすると表示します') : bp ? `<div class="tdr tdw${late ? ' bad' : ''}"><button class="tdb" data-act="depOpen" data-v="${p.d}">${IC.clock}<span class="tdk">次の出発</span><span class="tdv">${dv}</span></button>${bp}</div>` : row(IC.clock, '次の出発', dv, '@' + p.d, late ? 'bad' : '');
   // 今日の予定：このあとの予定だけ。なければ「今日はなし」で1行に閉じる（次の予定を小さく添える）。読めないときは「取得失敗」
   const dlF = !!((dlErr && dlErr !== 'ログインすると表示します') || S.dlSlow);
   let ev, evSt = '', evC = '';
@@ -5703,7 +5707,7 @@ function todHtml() {
     + depRow + row(IC.cal, '予定', ev, SCHEDULE_URL, evC, evSt) + `</div>`
     + (rb ? `<div class="tdf">${rb}</div>` : '');
 }
-// 料理・教養：日替わりで1行。開くと今日のレシピと教養をひとつずつ 20261217zj
+// 料理・教養：日替わりで1行。開くと今日のレシピと教養をひとつずつ 20261217zk
 function dailyHtml() {
   let r = null, k = null; try { r = todayRecipe(); } catch (e) { } try { k = kyDay(today())[0]; } catch (e) { }
   if (!r && !k) return '';
