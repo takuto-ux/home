@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217y';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217z';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1990,10 +1990,11 @@ function setHealth(k, v) {
 }
 
 /* ===== ニュース ===== */
+const heroX = (l, t, sub = '') => `<div class="hero2 hx3"><div class="l">${l}</div><h2>${t}</h2>${sub ? `<div class="hx3s">${sub}</div>` : ''}</div>`;
 VIEWS.news = () => {
   loadNews(S.newsCat);
   const c = S.news[S.newsCat];
-  return hd('ニュース', `<button class="icb" data-act="newsRef" aria-label="更新">${IC.ref}</button>`) + `<div class="page">
+  return hd('ニュース', `<button class="icb" data-act="newsRef" aria-label="更新">${IC.ref}</button>`) + `<div class="page">${heroX('NEWS · NHK / ITmedia', 'いまのニュースを、ジャンルごとに', c && c.at ? `${(c.items || []).length}件・${new Date(c.at).toTimeString().slice(0, 5)} 更新` : '')}
   <div class="chips">${NEWS_CATS.map(([k, l]) => `<button class="chip ${S.newsCat === k ? 'on' : ''}" data-act="newsCat" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="sec"><h3>${S.newsCat === 'it' ? 'ITmedia NEWS' : 'NHK ONE ニュース'}</h3><span class="muted">${c ? '更新 ' + new Date(c.at).toTimeString().slice(0, 5) : ''}</span></div>
   <div class="card">${c && c.items && c.items.length ? c.items.map(newsRow).join('') : newsEmpty(S.newsCat, 'ニュース')}</div></div>`;
@@ -2163,7 +2164,7 @@ VIEWS.travel = () => {
   else if (T.view === 'jp') { after = drawJapan; body = `<div class="card jp"><div id="jpMap" class="empty">地図を読み込み中…</div><div class="lg"><span><i style="background:#0b7a52"></i>行きつけあり</span><span><i style="background:#c5d800"></i>行きたいだけ</span><span><i style="background:var(--line)"></i>まだなし</span><span>濃いほど件数が多い</span></div></div>`; }
   if (T.view !== 'map') body += ps.length ? (T.view === 'card' ? `<div class="pgrid">${ps.map(card).join('')}</div>` : `<div class="card" style="margin-top:14px">${ps.map(line).join('')}</div>`)
     : `<div class="card" style="margin-top:14px"><div class="empty">${all.length ? '条件に合う場所がありません' : '右下の＋から、行きたい場所や行きつけのお店を追加しましょう'}</div></div>`;
-  return hd('旅行・行きたい場所') + `<div class="page" style="padding-bottom:100px">
+  return hd('旅行・行きたい場所') + `<div class="page" style="padding-bottom:100px">${heroX('TRAVEL · PLACES', '行きたい場所と、行った場所', `${all.filter(p => !p.del && !p.went).length}か所が行きたい・${all.filter(p => !p.del && p.went).length}か所に行った`)}
   <div class="seg">${[['all', 'すべて', all.length], ['want', '行きたい', all.filter(p => p.list === 'want').length], ['reg', '行きつけ', all.filter(p => p.list === 'reg').length]].map(([k, l, n]) => `<button data-act="tvList" data-v="${k}" class="${T.list === k ? 'on' : ''}">${l} <span class="num" style="opacity:.6">${n}</span></button>`).join('')}</div>
   <div class="search">${IC.search}<input data-on="tvQ" value="${esc(T.q)}" placeholder="名前・地名・タグ・メモで探す" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!T.cat ? 'on' : ''}" data-act="tvCat" data-v="">全カテゴリ</button>${TCATS.map(c => `<button class="chip ${T.cat === c.k ? 'on' : ''}" data-act="tvCat" data-v="${esc(c.k)}">${esc(c.k)}</button>`).join('')}</div>
@@ -4068,7 +4069,7 @@ VIEWS.room = () => {
   <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}${rmXv() ? ' rmxv' : ''}">${rmXv() ? rmXvHtml() : sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
-    <div class="rmtools">${rmXmas() ? `<button class="btn sm pri rmvbtn" data-act="rmVid">動画を見る</button><button class="lnk" data-act="rmXv">${rmXv() ? '絵の部屋にする' : 'クリスマスの動画の部屋にする'}</button>` : ''}<button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><button class="lnk" data-act="rmFsea" aria-pressed="${c.fsea !== false}">季節の家具：${c.fsea !== false ? RM_FSEAN[rmWinSea()] : 'オフ'}</button><span class="muted">${sc.away ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
+    <div class="rmtools">${rmXmas() ? `<button class="btn sm pri rmvbtn" data-act="rmVid">動画を見る</button><button class="lnk" data-act="rmXv">${rmXv() ? '絵の部屋にする' : 'クリスマスの動画の部屋にする'}</button>` : ''}<button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><button class="lnk" data-act="rmFsea" aria-pressed="${c.fsea !== false}">季節の家具：${c.fsea !== false ? RM_FSEAN[rmWinSea()] : 'オフ'}</button><span class="muted">${sc.away || rmXv() ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
     <div class="rmbal"><div><span class="muted">${esc(who)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
     ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>
   ${night}
@@ -4672,12 +4673,12 @@ VIEWS.kyoyo = () => {
   const days = recs('health').filter(r => /^ky:day:/.test(r.id) && !r.del && Array.isArray(r.its) && r.its.length).sort((a, b) => b.id.localeCompare(a.id));
   const row = (x, extra = '') => `<div class="kyr"><span class="kyrl">${esc(x.l)}</span><b>${esc(x.t)}</b><small>${esc(x.sub || '')}</small>${extra}</div>`;
   const body = tab === 'fav' ? `<div class="card">${favs.length ? favs.map(r => row(r.it, `<button class="lnk" data-act="kyFav" data-k="${esc(r.it.k)}">外す</button>`)).join('') : '<div class="empty">「お気に入り」を押したものがここに並びます。</div>'}</div>`
-    : tab === 'dia' ? (days.length ? days.map(r => `<div class="sec" style="margin:10px 2px 6px"><h3>${md(r.id.slice(7))}</h3></div><div class="card">${r.its.map(x => row(x)).join('')}</div>`).join('') : '<div class="card"><div class="empty">「日記に残す」を押したものが、日付ごとに並びます。ホームの「ふりかえりを見返す」にも出ます。</div></div>')
+    : tab === 'dia' ? (days.length ? days.map(r => `<div class="sec" style="margin:14px 16px 6px"><h3>${md(r.id.slice(7))}</h3></div><div class="card">${r.its.map(x => row(x)).join('')}</div>`).join('') : '<div class="card"><div class="empty">「日記に残す」を押したものが、日付ごとに並びます。ホームの「ふりかえりを見返す」にも出ます。</div></div>')
       : `<div class="kynav"><button class="icb" data-act="kyOff" data-v="-1" aria-label="前の日">${IC.back}</button><div><b>${md(d)}</b><span>${esc(ko.sekki)} ・ ${esc(ko.n)}</span></div><button class="icb" data-act="kyOff" data-v="1" aria-label="次の日" ${d >= today() ? 'disabled' : ''}>${IC.right}</button></div>
         ${d !== today() ? '<div class="kyback"><button class="lnk" data-act="kyOff" data-v="0">今日に戻る</button></div>' : ''}
         <div class="kygrid">${its.map(it => kyCard(it, d)).join('')}</div>
         <p class="foot" style="text-align:left">画像：英語版ウィキペディアの記事の画像（Wikimedia Commons）。各画像の下に作者とライセンスを出し、押すと元のページを開きます。歌：『小倉百人一首』（本文はウィキソースの表記）。七十二候の日付は計算による目安です。</p>`;
-  return hd('教養') + `<div class="page ky">
+  return hd('教養') + `<div class="page ky">${heroX('KYOYO · DAILY', '名画やことばを、毎日すこしずつ', `${md(d)}・${esc(ko.sekki)}`)}
     <div class="chips">${[['today', '今日'], ['fav', `お気に入り ${favs.length}`], ['dia', `日記に残したもの ${days.length}`]].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="kyTab" data-v="${k}">${l}</button>`).join('')}</div>
     ${body}</div>`;
 };
@@ -4785,7 +4786,7 @@ function progBar(l, a, b) {
 const QUICK = [
   { k: 'sch', l: '予定を追加', ic: 'cal', href: SCHEDULE_URL },
   { k: 'dep', l: '電車を決める', ic: 'train', act: 'depOpen' },
-  { k: 'wa', l: '水を1杯', ic: 'drop', act: 'quickWater' },
+  { k: 'sp', l: '話者メモ', ic: 'mic', href: SPEAKER_URL },
   { k: 'kk', l: '支出を記録', ic: 'wallet', href: KAKEIBO_URL },
   { k: 'nk', l: '乗り換え', ic: 'nav', href: NORIKAE_URL },
   { k: 'wd', l: '英単語', ic: 'book', href: '#words', same: 1 },
@@ -4794,7 +4795,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217y =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217z =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -4887,8 +4888,8 @@ VIEWS.log = () => {
     const sp = ds.map(hxSpend); return { ws, avg: ds.length ? Math.round(st.reduce((a, b) => a + b, 0) / ds.length) : 0, gym: ds.filter(d => gym.has(d)).length, meal: ds.reduce((a, d) => a + rmMeals(d).length, 0),
       pt: ds.reduce((a, d) => a + rmX().filter(r => r.d === d).reduce((s, r) => s + (+r.p || 0), 0), 0), sp: sp.some(v => v == null) ? null : sp.reduce((a, b) => a + b, 0) }; };
   const W = [0, 1, 2, 3].map(wk), mxs = Math.max(1, ...W.map(x => x.avg));
-  return hd('生活ログ') + `<div class="page">
-  <p class="muted" style="margin:0 2px 10px;line-height:1.6">ホームにある記録（健康・箱庭のポイント・献立の「作った」・筋トレアプリ・家計簿アプリ）をまとめて見ます。新しく記録するものはありません。</p>
+  return hd('生活ログ') + `<div class="page">${heroX('LIFE LOG', 'この2週間の記録を、まとめて')}
+  <p class="muted" style="margin:12px 16px 4px;line-height:1.6">ホームにある記録（健康・箱庭のポイント・献立の「作った」・筋トレアプリ・家計簿アプリ）をまとめて見ます。新しく記録するものはありません。</p>
   <div class="sec"><h3>週ごと</h3><span class="muted">日曜はじまり</span></div>
   <div class="card"><div class="pad">${W.map(x => `<div class="lgw"><b class="num">${md(x.ws)}〜</b><span class="lgbar"><i style="width:${Math.round(x.avg / mxs * 100)}%"></i></span><span class="muted num">平均${x.avg.toLocaleString()}歩・筋トレ${x.gym}日・料理${x.meal}回・${x.pt}pt${x.sp != null ? `・支出 <span class="kkamt">${x.sp.toLocaleString()}円</span>` : ''}</span></div>`).join('')}</div></div>
   <div class="sec"><h3>日ごと（2週間）</h3>${kkPass() ? '' : '<span class="muted">支出は家計簿アプリとつなぐと出ます</span>'}</div>
@@ -4942,9 +4943,9 @@ function memHtml() {
 function updMem() { const b = $('#memRes'); if (b) b.innerHTML = memHtml(); }
 VIEWS.memories = () => {
   loadSrch();
-  return hd('思い出アーカイブ') + `<div class="page">
+  return hd('思い出アーカイブ') + `<div class="page">${heroX('MEMORIES', '書いたこと・行った場所・作った料理')}
   <div class="search">${IC.search}<input id="memq" data-on="memq" type="search" value="${esc(S.memq || '')}" placeholder="ことば・場所・料理で探す" aria-label="思い出を探す" autocomplete="off"></div>
-  <p class="muted" style="margin:8px 2px 4px;line-height:1.6">ふりかえり（${md(DIARY_START)}から）・この1年の予定・献立で作った料理・行きつけに入れた場所・箱庭のおでかけを、新しい順に並べます。</p>
+  <p class="muted" style="margin:10px 16px 4px;line-height:1.6">ふりかえり（${md(DIARY_START)}から）・この1年の予定・献立で作った料理・行きつけに入れた場所・箱庭のおでかけを、新しい順に並べます。</p>
   <div id="memRes">${memHtml()}</div></div>`;
 };
 
@@ -5183,7 +5184,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217y：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217z：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5210,10 +5211,10 @@ function pplList() {
   return Object.entries(by).map(([gr, ys]) => `<div class="sec"><h3>${esc(gr)}</h3><span class="muted">${ys.length}人</span></div><div class="card">${ys.map(p => `<button class="srr pplr2" data-act="pplEdit" data-id="${esc(p.id)}"><span class="memt"><b>${esc(p.nm)}</b><span class="muted">${[p.org, p.bd ? bdLabel(p.bd) + ' 誕生日' : '', p.last ? md(p.last) + ' に連絡' : ''].filter(Boolean).map(esc).join(' · ')}</span>${p.nw ? `<span class="muted pplnw">${esc(String(p.nw).slice(0, 60))}</span>` : ''}</span>${IC.right}</button>`).join('')}</div>`).join('');
 }
 function updPpl() { const b = $('#pplRes'); if (b) b.innerHTML = pplList(); }
-VIEWS.people = () => hd('名前一覧（忘れないように）') + `<div class="page">
+VIEWS.people = () => hd('名前一覧（忘れないように）') + `<div class="page">${heroX('NAMES · 忘れないように', '会った人の名前を、書きとめておく', pplAll().length ? `${pplAll().length}人` : 'まだ誰もいません')}
   <div class="search">${IC.search}<input id="pplq" data-on="pplq" type="search" value="${esc(S.pplq || '')}" placeholder="名前・所属・メモで探す" aria-label="人を探す" autocomplete="off"></div>
   <div class="chips" style="margin:8px 0 2px">${['', ...PPL_G].map(g => `<button class="chip${(S.pplg || '') === g ? ' on' : ''}" data-act="pplG" data-v="${g}">${g || 'すべて'}</button>`).join('')}</div>
-  <p class="muted" style="margin:8px 2px 4px;line-height:1.6">卒業後も連絡したい研究室の人・先生・バイト先の人などを、自分で書きとめるリストです。メールなどから自動では入れません。ホームの他のデータと同じく、パスワード付きの同期で保存します。</p>
+  <p class="muted" style="margin:10px 16px 4px;line-height:1.6">卒業後も連絡したい研究室の人・先生・バイト先の人などを、自分で書きとめるリストです。メールなどから自動では入れません。ホームの他のデータと同じく、パスワード付きの同期で保存します。</p>
   <div class="row" style="margin:6px 0 4px"><button class="btn pri" data-act="pplEdit">${IC.plus}人を追加</button></div>
   <div id="pplRes">${pplList()}</div></div>`;
 function pplSheet(id) {
@@ -5259,7 +5260,7 @@ VIEWS.media = () => {
   const k = S.mdk === 'movie' ? 'movie' : 'book', L = MD_L[k], xs = mdAll(k), want = xs.filter(r => r.st !== 'done').sort((a, b) => (b.at || 0) - (a.at || 0)), done = xs.filter(r => r.st === 'done').sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))), R = MD_REC[k];
   const row = r => `<div class="mdr"><div class="memt"><b>${esc(r.ti)}</b><span class="muted">${[r.by, r.st === 'done' && r.dt ? md(r.dt) : ''].filter(Boolean).map(esc).join(' · ')}</span>${r.memo ? `<span class="muted">${esc(String(r.memo).slice(0, 80))}</span>` : ''}${r.st === 'done' ? stars(r.rt, r.id) : ''}${mdLinks(r, k)}</div>
     <div class="mdb">${r.st === 'done' ? '' : `<button class="btn sm" data-act="mdDone" data-id="${esc(r.id)}">${IC.check}${L[2]}</button>`}<button class="icb" data-act="mdEdit" data-id="${esc(r.id)}" aria-label="直す">${IC.edit}</button><button class="icb" data-act="mdDel" data-id="${esc(r.id)}" aria-label="消す">${IC.trash}</button></div></div>`;
-  return hd('本と映画') + `<div class="page">
+  return hd('本と映画') + `<div class="page">${heroX(k === 'book' ? 'BOOKS' : 'MOVIES', k === 'book' ? '読みたい本と、読んだ本' : '観たい映画と、観た映画', `${L[1]} ${want.length}${k === 'book' ? '冊' : '本'}・${L[2]} ${done.length}${k === 'book' ? '冊' : '本'}`)}
   <div class="chips" style="margin:4px 0 8px"><button class="chip${k === 'book' ? ' on' : ''}" data-act="mdK" data-v="book">${IC.book}本</button><button class="chip${k === 'movie' ? ' on' : ''}" data-act="mdK" data-v="movie">${IC.film}映画</button></div>
   <div class="card"><div class="pad"><label class="f"><span>${L[1]}${L[0]}を追加</span><input id="mdT" maxlength="80" placeholder="タイトル"></label><label class="f"><span>${k === 'book' ? '著者' : '監督・メモ'}（なくても可）</span><input id="mdB" maxlength="60"></label><div class="row" style="margin-top:8px"><button class="btn pri" data-act="mdAdd">${IC.plus}${L[1]}に入れる</button></div></div></div>
   <div class="sec"><h3>${L[1]}</h3><span class="muted">${want.length}${k === 'book' ? '冊' : '本'}</span></div><div class="card">${want.length ? want.map(row).join('') : `<div class="empty">まだありません。下のおすすめからも入れられます。</div>`}</div>
