@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -562,7 +562,7 @@ let dlBusy = false, dlErr = '', dlAuth = false;
 const schPw = () => localStorage.getItem('hm_sch_pw') || localStorage.getItem('sch_pw') || pass;
 const hhmm = t => new Date(t).toTimeString().slice(0, 5);
 async function loadDl(force) {
-  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.open && DL.v === 2 && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
+  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.open && DL.v === 3 && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
   const pw = schPw();
   if (!pw) { dlErr = 'ログインすると表示します'; return; }
   dlBusy = true;
@@ -576,7 +576,7 @@ async function loadDl(force) {
     const d = j.data || {}, open = (d.todos || []).filter(x => x && !x.done && x.due);
     const up = open.filter(x => x.due >= t).map(x => ({ d: x.due.slice(0, 10), t: x.title || '(無題)', k: 'todo', p: x.priority || 'mid', key: 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due).slice(0, 10)) }));
     (d.events || []).filter(e => e && DL_RE.test(e.title || '') && String(e.start).slice(0, 10) >= t)
-      .forEach(e => up.push({ d: String(e.start).slice(0, 10), t: e.title, k: 'ev', tm: e.allDay ? '' : String(e.start).slice(11, 16) }));
+      .forEach(e => up.push({ d: String(e.start).slice(0, 10), t: e.title, k: 'ev', tm: e.allDay ? '' : String(e.start).slice(11, 16), key: 'ev|' + String(e.start).slice(0, 10) + '|' + norm(e.title || '') }));
     const prev = DL, done = (d.todos || []).filter(x => x && x.done && x.due && String(x.due).slice(0, 10) >= addD(t, -14))
       .map(x => ({ k: 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due).slice(0, 10)), t: x.title || '(無題)', d: String(x.due).slice(0, 10) }));
     if (prev && prev.up) prev.up.filter(x => x.k === 'ev' && x.d < t && x.d >= addD(t, -3)).forEach(x => done.push({ k: 'ev|' + x.d + '|' + norm(x.t), t: x.t, d: x.d, ev: 1 }));
@@ -585,7 +585,7 @@ async function loadDl(force) {
     const tkey = x => 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due || '').slice(0, 10));
     const allOpen = (d.todos || []).filter(x => x && !x.done).map(x => ({ k: tkey(x), t: x.title || '(無題)', d: x.due ? String(x.due).slice(0, 10) : '', p: x.priority || 'mid' }));
     const ws = weekStart(t), we = addD(ws, 6), cnt = (a, b) => { const xs = (d.todos || []).filter(x => x && x.due && String(x.due).slice(0, 10) >= a && String(x.due).slice(0, 10) <= b); return [xs.filter(x => x.done).length, xs.length]; };
-    DL = { v: 2, at: Date.now(), day: t, up: list.slice(0, 40), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
+    DL = { v: 3, at: Date.now(), day: t, up: list.slice(0, 40), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
       open: allOpen.slice(0, 200), prog: { td: cnt(t, t), wk: cnt(ws, we) } };
     localStorage.setItem('hm_dl', JSON.stringify(DL)); dlErr = ''; dlAuth = false;
     dlCele();
@@ -611,11 +611,11 @@ function dlHtml() {
   if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? ` <button class="lnk" data-act="dlRef">もう一度</button>` : ''}</div>`;
   const old = DL.day !== t, st = dlErr ? `前回 ${hhmm(DL.at)}・読み込めませんでした` : `${hhmm(DL.at)} 時点`;
   // 今日・今週（日〜土）・来週以降の締切を、横にスライドして切り替える。★を付けたやることを先に出す
-  const we = addD(weekStart(t), 6), pr = DL.prog || {}, on = x => x.k === 'todo' && x.key && priOn({ k: x.key });
+  const we = addD(weekStart(t), 6), pr = DL.prog || {}, on = x => !!x.key && priOn({ k: x.key });
   const sortP = xs => xs.slice().sort((a, b) => (on(b) - on(a)) || a.d.localeCompare(b.d));
   const P = [['今日', DL.up.filter(x => x.d === t), pr.td, 6], ['今週', DL.up.filter(x => x.d >= t && x.d <= we), pr.wk, 8], ['来週以降', DL.up.filter(x => x.d > we), null, 10]];
   const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), st = on(x);
-    return `<div class="dlr ${st ? 'on' : ''}">${x.k === 'todo' && x.key ? `<button class="icb star" data-act="priTog" data-k="${esc(x.key)}" aria-pressed="${st}" aria-label="${esc(x.t)}に印を${st ? '外す' : '付ける'}">${IC.star}</button>` : '<span class="nostar"></span>'}<a href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a></div>`; };
+    return `<div class="dlr ${st ? 'on' : ''}">${x.key ? `<button class="icb star" data-act="priTog" data-k="${esc(x.key)}" aria-pressed="${st}" aria-label="${esc(x.t)}に印を${st ? '外す' : '付ける'}">${IC.star}</button>` : `<span class="icb star nostar" aria-hidden="true">${IC.star}</span>`}<a href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a></div>`; };
   const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${g ? progBar(`${l}の締切（やること）`, g[0] || 0, g[1] || 0) : `<div class="muted dlm">${xs.length ? `${md(addD(we, 1))}から・4か月先まで` : ''}</div>`}
     ${xs.length ? sortP(xs).slice(0, max).map(row).join('') + (xs.length > max ? `<div class="muted dlm">ほか ${xs.length - max}件</div>` : '')
       : `<div class="empty" style="padding:10px">${l}の締切はありません${(() => { const nx = i < 2 && DL.up.find(x => x.d > (i ? we : t)); return nx ? `<br><span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
