@@ -441,7 +441,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261217q';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261217zm';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
@@ -476,10 +476,12 @@ function bbsStrip_(body) {
   }
   return out.join('\n').trim();
 }
+const BBS_NAMES_ = /^(たく|タク|拓翼|taku|シロ|しろ|muse|Duet|duet|Claude|claude|Gemini|gemini|ChatGPT|chatgpt|GPT|gpt)([（(].*)?$/;
 function bbsSplit_(text) {
   const re = /^[ \t\u3000]*【([^】\n]{1,16})】/gm, parts = [];
   let m, last = 0, who = 'たく';
   while ((m = re.exec(text))) {
+    if (!BBS_NAMES_.test(m[1].trim())) continue;   // 本文の見出し（【P0：最優先】など）では分けない 20261217zm
     const seg = text.slice(last, m.index).trim();
     if (seg) parts.push({ n: who, t: seg });
     who = m[1].trim(); last = m.index + m[0].length;
