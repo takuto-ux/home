@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217k';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217l';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -522,7 +522,7 @@ VIEWS.home = () => {
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
   </div>`;
-  after = () => { tick(); updWx(); };
+  after = () => { tick(); updWx(); dlFix(); };
   return `<section id="home" data-tab="${S.htab}"><div class="hbg"></div>
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
     ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
@@ -535,7 +535,6 @@ VIEWS.home = () => {
       review: () => pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '',
       bk: () => `<div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>`,
       wrem: () => `<div data-ht="home">${wremHtml()}</div>`,
-      tasks: () => `<div class="dlbox" id="tkBox" data-ht="home">${tasksHtml()}</div>`,
       dl: () => `<div class="dlbox" id="dlBox" data-ht="home">${dlHtml()}</div>`,
       anniv: () => `<div data-ht="home">${annivHtml()}</div>`,
       dia: () => `<div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>`,
@@ -563,7 +562,7 @@ let dlBusy = false, dlErr = '', dlAuth = false;
 const schPw = () => localStorage.getItem('hm_sch_pw') || localStorage.getItem('sch_pw') || pass;
 const hhmm = t => new Date(t).toTimeString().slice(0, 5);
 async function loadDl(force) {
-  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.open && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
+  if (dlBusy || (dlAuth && !force) || (!force && DL && DL.open && DL.v === 2 && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
   const pw = schPw();
   if (!pw) { dlErr = 'ログインすると表示します'; return; }
   dlBusy = true;
@@ -575,7 +574,7 @@ async function loadDl(force) {
     let j; try { j = await r.json(); } catch (e) { throw new Error('スケジュールの Apps Script から返事がありません'); }
     if (!j.ok) { if (j.error === 'auth') { dlAuth = true; throw new Error('スケジュールのパスワードが違います'); } throw new Error(j.error); }
     const d = j.data || {}, open = (d.todos || []).filter(x => x && !x.done && x.due);
-    const up = open.filter(x => x.due >= t).map(x => ({ d: x.due.slice(0, 10), t: x.title || '(無題)', k: 'todo', p: x.priority || 'mid' }));
+    const up = open.filter(x => x.due >= t).map(x => ({ d: x.due.slice(0, 10), t: x.title || '(無題)', k: 'todo', p: x.priority || 'mid', key: 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due).slice(0, 10)) }));
     (d.events || []).filter(e => e && DL_RE.test(e.title || '') && String(e.start).slice(0, 10) >= t)
       .forEach(e => up.push({ d: String(e.start).slice(0, 10), t: e.title, k: 'ev', tm: e.allDay ? '' : String(e.start).slice(11, 16) }));
     const prev = DL, done = (d.todos || []).filter(x => x && x.done && x.due && String(x.due).slice(0, 10) >= addD(t, -14))
@@ -586,12 +585,12 @@ async function loadDl(force) {
     const tkey = x => 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due || '').slice(0, 10));
     const allOpen = (d.todos || []).filter(x => x && !x.done).map(x => ({ k: tkey(x), t: x.title || '(無題)', d: x.due ? String(x.due).slice(0, 10) : '', p: x.priority || 'mid' }));
     const ws = weekStart(t), we = addD(ws, 6), cnt = (a, b) => { const xs = (d.todos || []).filter(x => x && x.due && String(x.due).slice(0, 10) >= a && String(x.due).slice(0, 10) <= b); return [xs.filter(x => x.done).length, xs.length]; };
-    DL = { at: Date.now(), day: t, up: list.slice(0, 12), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
+    DL = { v: 2, at: Date.now(), day: t, up: list.slice(0, 40), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
       open: allOpen.slice(0, 200), prog: { td: cnt(t, t), wk: cnt(ws, we) } };
     localStorage.setItem('hm_dl', JSON.stringify(DL)); dlErr = ''; dlAuth = false;
     dlCele();
   } catch (e) { dlErr = e.message; }
-  finally { dlBusy = false; const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); const k = $('#tkBox'); if (k) k.innerHTML = tasksHtml(); }
+  finally { dlBusy = false; dlPaint(); }
 }
 /* 締切が終わったらお祝い：締切つきのやることを完了にした・締切の予定の日が過ぎた。
    見たものは健康の 'rm:seen:dl' に残して同期する（はじめて使うときは、今あるものを見た扱いにして一度にたくさん出さない） */
@@ -611,13 +610,26 @@ function dlHtml() {
     <div class="row"><input type="password" id="schPwIn" placeholder="スケジュールのパスワード" autocomplete="current-password"><button class="btn sm pri" data-act="schPw">保存</button></div></div>`;
   if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? ` <button class="lnk" data-act="dlRef">もう一度</button>` : ''}</div>`;
   const old = DL.day !== t, st = dlErr ? `前回 ${hhmm(DL.at)}・読み込めませんでした` : `${hhmm(DL.at)} 時点`;
-  const items = DL.up.filter(x => x.d >= t).slice(0, 3);
-  const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5);
-    return `<a class="dlr" href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a>`; };
-  return head(st) + (items.length ? items.map(row).join('') : `<div class="empty" style="padding:10px">これからの締切はありません（期限つきのやること ${DL.todos}件を確認済み）</div>`)
+  // 今日の締切と今週（日〜土）の締切を、横にスライドして切り替える。★を付けたやることを先に出す
+  const we = addD(weekStart(t), 6), pr = DL.prog || {}, on = x => x.k === 'todo' && x.key && priOn({ k: x.key });
+  const sortP = xs => xs.slice().sort((a, b) => (on(b) - on(a)) || a.d.localeCompare(b.d));
+  const P = [['今日', DL.up.filter(x => x.d === t), pr.td, 6], ['今週', DL.up.filter(x => x.d >= t && x.d <= we), pr.wk, 8]];
+  const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), st = on(x);
+    return `<div class="dlr ${st ? 'on' : ''}">${x.k === 'todo' && x.key ? `<button class="icb star" data-act="priTog" data-k="${esc(x.key)}" aria-pressed="${st}" aria-label="${esc(x.t)}に印を${st ? '外す' : '付ける'}">${IC.star}</button>` : '<span class="nostar"></span>'}<a href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a></div>`; };
+  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${progBar(`${l}の締切（やること）`, (g || [])[0] || 0, (g || [])[1] || 0)}
+    ${xs.length ? sortP(xs).slice(0, max).map(row).join('') + (xs.length > max ? `<div class="muted dlm">ほか ${xs.length - max}件</div>` : '')
+      : `<div class="empty" style="padding:10px">${l}の締切はありません${(() => { const nx = DL.up.find(x => x.d > (i ? we : t)); return nx ? `<br><span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
+  const ti = S.dlTab ? 1 : 0;
+  return head(st) + `<div class="dltb" role="tablist">${P.map(([l, xs], i) => `<button role="tab" class="${i === ti ? 'on' : ''}" aria-selected="${i === ti}" data-act="dlTab" data-v="${i}">${l}<b class="num">${xs.length}</b></button>`).join('')}<span class="muted">横にスライドで切り替え</span></div>
+    <div class="dlsl">${P.map(pane).join('')}</div>`
     + (DL.over && !old ? `<a class="dlo" href="${SCHEDULE_URL}" target="_blank" rel="noopener">期限切れのやることが ${DL.over}件あります ›</a>` : '')
     + (dlErr ? `<div class="muted" style="padding:2px 14px 10px">${esc(dlErr)} <button class="lnk" data-act="dlRef">もう一度</button></div>` : '');
 }
+/* 締切カードを描き直して、見ていた面（今日／今週）にスライド位置をもどす */
+function dlPaint() { const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); dlFix(); }
+function dlFix() { const s = $('.dlsl'); if (s) { s.style.scrollBehavior = 'auto'; s.scrollLeft = (S.dlTab ? 1 : 0) * s.clientWidth; s.style.scrollBehavior = ''; } }
+function dlMark(i) { document.querySelectorAll('.dltb button').forEach(b => { const on = +b.dataset.v === i; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); }
+document.addEventListener('scroll', e => { const s = e.target; if (!s || !s.classList || !s.classList.contains('dlsl') || !s.clientWidth) return; const i = Math.round(s.scrollLeft / s.clientWidth) ? 1 : 0; if (i !== (S.dlTab ? 1 : 0)) { S.dlTab = i; dlMark(i); } }, true);
 
 /* ===== 運行情報（小山⇔御茶ノ水）。iPhone のショートカット「運行情報を送る」が届けた分を Apps Script から読む ===== */
 const NORIKAE_URL = 'https://takuto-ux.github.io/norikae/';
@@ -4689,18 +4701,6 @@ function progBar(l, a, b) {
   const pc = b ? Math.round(a / b * 100) : 0;
   return `<div class="pg"><div class="pgh"><span>${l}</span><b class="num">${b ? `${a}/${b}` : '—'}</b></div><div class="pgb" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}"><i style="width:${pc}%"></i></div></div>`;
 }
-function tasksHtml() {
-  const head = st => `<div class="dlh"><b>${IC.list}今日やること</b><span class="muted">${st}</span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">スケジュール ›</a></div>`;
-  if (!DL || !DL.open) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlAuth ? '「直近の締切」でスケジュールのパスワードを入れると表示します' : dlErr || '読み込み中…')}</div>`;
-  const L = priList(), top = L.slice(0, 5), pr = DL.prog || {};
-  const row = x => `<div class="pri ${priOn(x) ? 'on' : ''}"><button class="icb star" data-act="priTog" data-k="${esc(x.k)}" aria-pressed="${priOn(x)}" aria-label="${esc(x.t)}に印を${priOn(x) ? '外す' : '付ける'}">${IC.star}</button>
-    <a href="${SCHEDULE_URL}" target="_blank" rel="noopener" class="prt">${esc(x.t)}</a>${dueTag(x.d)}</div>`;
-  return head(`${hhmm(DL.at)} 時点・残り ${L.length}件`)
-    + `<div class="pgs">${progBar('今日の締切', (pr.td || [])[0] || 0, (pr.td || [])[1] || 0)}${progBar('今週の締切', (pr.wk || [])[0] || 0, (pr.wk || [])[1] || 0)}</div>`
-    + (top.length ? top.map(row).join('') : '<div class="empty" style="padding:10px">残っているやることはありません</div>')
-    + (L.length > 5 ? `<div class="muted" style="padding:4px 14px 10px;font-size:12px">ほか ${L.length - 5}件。★を付けたものと締切が近いものを上に出しています。</div>` : '<div class="muted" style="padding:4px 14px 10px;font-size:12px">★を付けたものと締切が近いものを上に出しています。</div>');
-}
-
 /* ===== クイックアクション（よく使う操作をワンタップで） ===== */
 const QUICK = [
   { k: 'sch', l: '予定を追加', ic: 'cal', href: SCHEDULE_URL },
@@ -4715,9 +4715,10 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
 /* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
-const WID_N = { dep: '出発時刻', quick: 'クイックアクション', hq: '今日のひとこと', search: 'ホーム全体を検索', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '英単語のお知らせ', tasks: '今日やること', dl: '直近の締切', clock: '時計・天気・運行情報', anniv: '記念日', dia: 'ふりかえり' };
-const WID_DEF = ['dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'tasks', 'dl', 'clock', 'anniv', 'dia'];
-const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
+const WID_N = { clock: '時計・天気・運行情報', quick: 'クイックアクション', search: 'ホーム全体を検索', dl: '直近の締切（今日・今週）', dep: '出発時刻', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '体重のお知らせ', anniv: '記念日', dia: 'ふりかえり', hq: '今日のひとこと' };
+/* はじめの並び（20261217l でたくの指定どおりに変更）。v:2 より前に保存した並びは使わず、隠す設定だけ引き継ぐ */
+const WID_DEF = ['clock', 'quick', 'search', 'dl', 'dep', 'review', 'bk', 'wrem', 'anniv', 'dia', 'hq'];
+const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = r.v === 2 && Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
 function widSheet() {
   const c = widCfg(), n = c.ids.length;
   openSheet(`<h2>ホームの並び替え<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
@@ -4746,16 +4747,17 @@ Object.assign(ACT, {
     toast(`余裕${mg}分で保存しました`); depSheet((($('.depform') || {}).dataset || {}).d || depTarget().d); render();
   },
   priTog: a => {
-    const x = ((DL && DL.open) || []).find(o => o.k === a.dataset.k); if (!x) return;
+    const x = ((DL && DL.open) || []).find(o => o.k === a.dataset.k) || (((DL && DL.up) || []).filter(o => o.key === a.dataset.k).map(o => ({ k: o.key, t: o.t }))[0]); if (!x) return;
     if (priOn(x)) del('health', priKey(x)); else put('health', { id: priKey(x), t: 'pri', on: 1, title: x.t.slice(0, 80) });
-    const b = $('#tkBox'); if (b) b.innerHTML = tasksHtml(); else render();
+    if ($('#dlBox')) dlPaint(); else render();
   },
   quickWater: () => { const h = get('health', today()) || {}, n = (h.wa || 0) + 1; setHealth('wa', n); toast(`水を記録しました（今日 ${n}杯）`); },
   widOpen: () => widSheet(),
-  widMv: el => { const c = widCfg(), ids = c.ids, i = ids.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; put('health', { id: 'cfg:wid', ids, hide: c.hide }); widSheet(); render();
+  widMv: el => { const c = widCfg(), ids = c.ids, i = ids.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; put('health', { id: 'cfg:wid', v: 2, ids, hide: c.hide }); widSheet(); render();
     const b = document.querySelector(`.widl [data-k="${el.dataset.k}"][data-d="${el.dataset.d}"]`); if (b && !b.disabled) b.focus(); },
-  widHide: el => { const c = widCfg(), k = el.dataset.k, hide = c.hide.includes(k) ? c.hide.filter(x => x !== k) : [...c.hide, k]; put('health', { id: 'cfg:wid', ids: c.ids, hide }); widSheet(); render(); },
+  widHide: el => { const c = widCfg(), k = el.dataset.k, hide = c.hide.includes(k) ? c.hide.filter(x => x !== k) : [...c.hide, k]; put('health', { id: 'cfg:wid', v: 2, ids: c.ids, hide }); widSheet(); render(); },
   widReset: () => { if (get('health', 'cfg:wid')) del('health', 'cfg:wid'); widSheet(); render(); toast('はじめの並びにもどしました'); },
+  dlTab: el => { const i = +el.dataset.v ? 1 : 0, s = $('.dlsl'); S.dlTab = i; dlMark(i); if (s) { if (s.scrollTo) s.scrollTo({ left: i * s.clientWidth, behavior: 'smooth' }); else s.scrollLeft = i * s.clientWidth; } },
   newsRetry: el => { loadNews(el.dataset.v, true); toast('読み込み直しています'); softRender(); },
 });
 

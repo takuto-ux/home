@@ -455,6 +455,15 @@ svg text{stroke:none}  /* グラフの文字にアイコン用の線が付いて
 .dlr .dt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .dlr .dn{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--acc)}
 .dlr .dn.o{background:rgba(255,179,71,.2);color:var(--warn)}.dlr .dn.r{background:rgba(214,59,59,.13);color:var(--red)}
+.dlr>a{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.dlr:has(.star){padding-left:4px}.dlr .star{flex:none;color:var(--sub);opacity:.45}.dlr.on .star{color:#e8a317;opacity:1}.dlr.on .star svg{fill:currentColor}
+.dlr .nostar{flex:none;width:0}
+.dltb{display:flex;align-items:center;gap:6px;padding:0 14px 6px}.dltb>span{flex:1;text-align:right;font-size:10.5px}
+.dltb button{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--sub)}
+.dltb button b{font-size:11px;opacity:.8}.dltb button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.dlsl{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain}.dlsl::-webkit-scrollbar{display:none}
+.dlp{flex:0 0 100%;min-width:0;scroll-snap-align:start}.dlp>.pg{padding:2px 14px 8px}
+.dlm{padding:4px 14px 8px;font-size:12px}
 .dlo{display:block;padding:8px 14px;border-top:1px solid var(--line);font-size:12px;font-weight:700;color:var(--red)}
 .dlpw{padding:4px 14px 12px}.dlpw .muted{font-size:12px;margin-bottom:8px;line-height:1.6}
 .dlpw input,.wrem input{flex:1;min-width:120px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:16px}
@@ -832,10 +841,10 @@ body.hideAmt .kkamt{filter:blur(7px);user-select:none}
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261217k"></script>
-<script src="words.js?v=20261217k"></script>
-<script src="toeic.js?v=20261217k"></script>
-<script src="code.js?v=20261217k"></script>
-<script src="app.js?v=20261217k"></script>
+<script src="data.js?v=20261217l"></script>
+<script src="words.js?v=20261217l"></script>
+<script src="toeic.js?v=20261217l"></script>
+<script src="code.js?v=20261217l"></script>
+<script src="app.js?v=20261217l"></script>
 </body>
 </html>
