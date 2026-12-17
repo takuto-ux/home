@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217m';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -610,26 +610,26 @@ function dlHtml() {
     <div class="row"><input type="password" id="schPwIn" placeholder="スケジュールのパスワード" autocomplete="current-password"><button class="btn sm pri" data-act="schPw">保存</button></div></div>`;
   if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? ` <button class="lnk" data-act="dlRef">もう一度</button>` : ''}</div>`;
   const old = DL.day !== t, st = dlErr ? `前回 ${hhmm(DL.at)}・読み込めませんでした` : `${hhmm(DL.at)} 時点`;
-  // 今日の締切と今週（日〜土）の締切を、横にスライドして切り替える。★を付けたやることを先に出す
+  // 今日・今週（日〜土）・来週以降の締切を、横にスライドして切り替える。★を付けたやることを先に出す
   const we = addD(weekStart(t), 6), pr = DL.prog || {}, on = x => x.k === 'todo' && x.key && priOn({ k: x.key });
   const sortP = xs => xs.slice().sort((a, b) => (on(b) - on(a)) || a.d.localeCompare(b.d));
-  const P = [['今日', DL.up.filter(x => x.d === t), pr.td, 6], ['今週', DL.up.filter(x => x.d >= t && x.d <= we), pr.wk, 8]];
+  const P = [['今日', DL.up.filter(x => x.d === t), pr.td, 6], ['今週', DL.up.filter(x => x.d >= t && x.d <= we), pr.wk, 8], ['来週以降', DL.up.filter(x => x.d > we), null, 10]];
   const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), st = on(x);
     return `<div class="dlr ${st ? 'on' : ''}">${x.k === 'todo' && x.key ? `<button class="icb star" data-act="priTog" data-k="${esc(x.key)}" aria-pressed="${st}" aria-label="${esc(x.t)}に印を${st ? '外す' : '付ける'}">${IC.star}</button>` : '<span class="nostar"></span>'}<a href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a></div>`; };
-  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${progBar(`${l}の締切（やること）`, (g || [])[0] || 0, (g || [])[1] || 0)}
+  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${g ? progBar(`${l}の締切（やること）`, g[0] || 0, g[1] || 0) : `<div class="muted dlm">${xs.length ? `${md(addD(we, 1))}から・4か月先まで` : ''}</div>`}
     ${xs.length ? sortP(xs).slice(0, max).map(row).join('') + (xs.length > max ? `<div class="muted dlm">ほか ${xs.length - max}件</div>` : '')
-      : `<div class="empty" style="padding:10px">${l}の締切はありません${(() => { const nx = DL.up.find(x => x.d > (i ? we : t)); return nx ? `<br><span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
-  const ti = S.dlTab ? 1 : 0;
-  return head(st) + `<div class="dltb" role="tablist">${P.map(([l, xs], i) => `<button role="tab" class="${i === ti ? 'on' : ''}" aria-selected="${i === ti}" data-act="dlTab" data-v="${i}">${l}<b class="num">${xs.length}</b></button>`).join('')}<span class="muted">横にスライドで切り替え</span></div>
+      : `<div class="empty" style="padding:10px">${l}の締切はありません${(() => { const nx = i < 2 && DL.up.find(x => x.d > (i ? we : t)); return nx ? `<br><span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
+  const ti = S.dlTab | 0;
+  return head(st) + `<div class="dltb" role="tablist">${P.map(([l, xs], i) => `<button role="tab" class="${i === ti ? 'on' : ''}" aria-selected="${i === ti}" data-act="dlTab" data-v="${i}">${l}<b class="num">${xs.length}</b></button>`).join('')}</div>
     <div class="dlsl">${P.map(pane).join('')}</div>`
     + (DL.over && !old ? `<a class="dlo" href="${SCHEDULE_URL}" target="_blank" rel="noopener">期限切れのやることが ${DL.over}件あります ›</a>` : '')
     + (dlErr ? `<div class="muted" style="padding:2px 14px 10px">${esc(dlErr)} <button class="lnk" data-act="dlRef">もう一度</button></div>` : '');
 }
 /* 締切カードを描き直して、見ていた面（今日／今週）にスライド位置をもどす */
 function dlPaint() { const b = $('#dlBox'); if (b) b.innerHTML = dlHtml(); dlFix(); }
-function dlFix() { const s = $('.dlsl'); if (s) { s.style.scrollBehavior = 'auto'; s.scrollLeft = (S.dlTab ? 1 : 0) * s.clientWidth; s.style.scrollBehavior = ''; } }
+function dlFix() { const s = $('.dlsl'); if (s) { s.style.scrollBehavior = 'auto'; s.scrollLeft = (S.dlTab | 0) * s.clientWidth; s.style.scrollBehavior = ''; } }
 function dlMark(i) { document.querySelectorAll('.dltb button').forEach(b => { const on = +b.dataset.v === i; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); }
-document.addEventListener('scroll', e => { const s = e.target; if (!s || !s.classList || !s.classList.contains('dlsl') || !s.clientWidth) return; const i = Math.round(s.scrollLeft / s.clientWidth) ? 1 : 0; if (i !== (S.dlTab ? 1 : 0)) { S.dlTab = i; dlMark(i); } }, true);
+document.addEventListener('scroll', e => { const s = e.target; if (!s || !s.classList || !s.classList.contains('dlsl') || !s.clientWidth) return; const i = Math.max(0, Math.min(2, Math.round(s.scrollLeft / s.clientWidth))); if (i !== (S.dlTab | 0)) { S.dlTab = i; dlMark(i); } }, true);
 
 /* ===== 運行情報（小山⇔御茶ノ水）。iPhone のショートカット「運行情報を送る」が届けた分を Apps Script から読む ===== */
 const NORIKAE_URL = 'https://takuto-ux.github.io/norikae/';
@@ -4756,7 +4756,7 @@ Object.assign(ACT, {
     const b = document.querySelector(`.widl [data-k="${el.dataset.k}"][data-d="${el.dataset.d}"]`); if (b && !b.disabled) b.focus(); },
   widHide: el => { const c = widCfg(), k = el.dataset.k, hide = c.hide.includes(k) ? c.hide.filter(x => x !== k) : [...c.hide, k]; put('health', { id: 'cfg:wid', ids: c.ids, hide }); widSheet(); render(); },
   widReset: () => { if (get('health', 'cfg:wid')) del('health', 'cfg:wid'); widSheet(); render(); toast('はじめの並びにもどしました'); },
-  dlTab: el => { const i = +el.dataset.v ? 1 : 0, s = $('.dlsl'); S.dlTab = i; dlMark(i); if (s) { if (s.scrollTo) s.scrollTo({ left: i * s.clientWidth, behavior: 'smooth' }); else s.scrollLeft = i * s.clientWidth; } },
+  dlTab: el => { const i = Math.max(0, Math.min(2, +el.dataset.v | 0)), s = $('.dlsl'); S.dlTab = i; dlMark(i); if (s) { if (s.scrollTo) s.scrollTo({ left: i * s.clientWidth, behavior: 'smooth' }); else s.scrollLeft = i * s.clientWidth; } },
   newsRetry: el => { loadNews(el.dataset.v, true); toast('読み込み直しています'); softRender(); },
 });
 
