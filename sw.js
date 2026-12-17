@@ -1,6 +1,6 @@
 /* ホーム: いつもネットから最新を取りに行く（iPhone の古いキャッシュを避けるため URL に毎回ちがう印を付ける）。
-   オフラインのときだけ保存しておいたファイルを使う。 */
-const C = 'home-v65';
+   オフラインのとき・3秒たっても返らないときは保存しておいたファイルを使う。 */
+const C = 'home-v66';
 const FILES = ['./', 'index.html', 'app.js', 'data.js', 'words.js', 'code.js', 'toeic.js', 'pref.json', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest'];
 const fresh = url => { const u = new URL(url, location.href); u.searchParams.set('_sw', Date.now()); return fetch(u.href, { cache: 'no-store', credentials: 'same-origin' }); };
 self.addEventListener('install', e => {
@@ -12,6 +12,13 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('version.txt')) return;
   // 動画は通さない（iPhoneは動画を少しずつ〔Range〕読むので、まとめて返すと再生できないことがある）
   if (/\.(mp4|m4v|mov|webm)$/i.test(u.pathname) || e.request.headers.has('range')) return;
-  e.respondWith(fresh(e.request.url).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./'))));
+  // ネットが3秒たっても返らないときは保存してある分を先に出し、裏で最新を取って保存しなおす（電波が弱いときに真っ白で待たせない）
+  const net = fresh(e.request.url).then(r => { if (r.ok) { const cp = r.clone(); return caches.open(C).then(c => c.put(e.request, cp)).then(() => r, () => r); } return r; });
+  const old = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('./') : undefined));
+  e.waitUntil(net.catch(() => { }));
+  e.respondWith(new Promise(ok => {
+    let done = false; const fin = r => { if (!done && r) { done = true; ok(r); } };
+    const tm = setTimeout(() => old().then(fin), 3000);
+    net.then(r => { clearTimeout(tm); fin(r); }, () => { clearTimeout(tm); old().then(r => { fin(r); if (!done) { done = true; ok(Response.error()); } }); });
+  }));
 });

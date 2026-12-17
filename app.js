@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zb';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zc';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -22,6 +22,23 @@ const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(
 const hashStr = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 const norm = s => String(s || '').toLowerCase().replace(/[\s　・\-_]/g, '');
+
+/* ===== エラーの記録（設定で見られる・最新10件） ===== */
+const errGet = () => { try { return JSON.parse(localStorage.getItem('hm_errs') || '[]'); } catch (e) { return []; } };
+function errLog(src, msg) {
+  try {
+    const xs = errGet(), m = String(msg || '').replace(/https?:\/\/[^\s?#]+[?#]\S*/g, u => u.split(/[?#]/)[0]).slice(0, 200), h = location.hash.slice(1) || 'home';
+    const l = xs[0]; if (l && l.s === src && l.m === m && Date.now() - l.t < 60e3) { l.n = (l.n || 1) + 1; l.t = Date.now(); }
+    else xs.unshift({ t: Date.now(), s: String(src).slice(0, 40), m, p: h.slice(0, 20) });
+    localStorage.setItem('hm_errs', JSON.stringify(xs.slice(0, 10)));
+  } catch (e) { }
+}
+window.addEventListener('error', e => {
+  const t = e.target;
+  if (t && t !== window && (t.src || t.href)) errLog('読み込み', (t.tagName || '').toLowerCase() + ' ' + (t.src || t.href));
+  else errLog('スクリプト', (e.message || 'エラー') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+}, true);
+window.addEventListener('unhandledrejection', e => { const r = e.reason; errLog('非同期', r && r.message ? r.message : String(r)); });
 
 /* ===== アイコン ===== */
 const P = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -237,7 +254,7 @@ async function sync() {
       if (changed) softRender();
       return true;
     } catch (e) {
-      setSync('off');
+      setSync('off'); if (navigator.onLine !== false) errLog('同期', e.code === 'auth' ? 'パスワード違い' : (e.message || String(e)));
       if (e.code === 'auth') { logout(); toast('パスワードを入れ直してください'); }
       return false;
     } finally { syncing = null; }
@@ -321,14 +338,23 @@ try { S.wx = JSON.parse(localStorage.getItem('hm_wx2') || 'null'); } catch (e) {
 let wxBusy = false;
 async function loadWx(force) {
   if (wxBusy || (!force && S.wx && Date.now() - S.wx.at < 30 * 60e3 && S.wx.day === today())) return;
-  wxBusy = true;
+  wxBusy = true; if (route() === 'home') { const c = $('#wxAt'); if (c) c.innerHTML = wxAtHtml(); }
   try {
-    const get1 = async k => { const r = await fetch(WX_URL(k)); if (!r.ok) throw new Error(r.status); return r.json(); };
+    const get1 = async k => { const ac = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ac && setTimeout(() => ac.abort(), 8000);
+      try { const r = await fetch(WX_URL(k), ac ? { signal: ac.signal } : undefined); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { if (tm) clearTimeout(tm); } };
     const [oya, och] = await Promise.all([get1('oya'), get1('och')]);
     S.wx = { at: Date.now(), day: today(), d: { oya, och } }; localStorage.setItem('hm_wx2', JSON.stringify(S.wx)); S.wxErr = '';
-    if (route() === 'home') updWx();
-  } catch (e) { S.wxErr = '天気を取得できませんでした'; }
+  } catch (e) { S.wxErr = '天気を取得できませんでした'; errLog('天気', e && e.name === 'AbortError' ? '8秒で応答なし' : String(e && e.message || e)); }
   wxBusy = false;
+  if (route() === 'home') updWx();
+}
+const wxOld = () => !S.wx || Date.now() - S.wx.at > 30 * 60e3 || S.wx.day !== today();
+function wxAtHtml() {
+  if (wxBusy) return '<span class="wxst">更新中…</span>';
+  if (!S.wx) return S.wxErr ? `<button class="wxst bad" data-act="wxRetry">${IC.ref}もう一度</button>` : '';
+  const hm = new Date(S.wx.at).toTimeString().slice(0, 5);
+  if (S.wxErr && wxOld()) return `<button class="wxst bad" data-act="wxRetry">${IC.ref}更新できませんでした（${hm}の天気）</button>`;
+  return '更新 ' + hm;
 }
 const rnd = v => v == null ? '-' : Math.round(v);
 function wxHtml() {
@@ -352,7 +378,7 @@ function nowWx() {
 function updWx() {
   const a = $('#wxBox'); if (a) a.innerHTML = wxHtml();
   const b = $('#nowWx'); if (b) { b.innerHTML = nowWx(); b.classList.toggle('hidden', !S.wx); }
-  const c = $('#wxAt'); if (c && S.wx) c.textContent = '更新 ' + new Date(S.wx.at).toTimeString().slice(0, 5);
+  const c = $('#wxAt'); if (c) c.innerHTML = wxAtHtml();
   const l = $('#wxLoc'); if (l) l.textContent = WX_LOC[wxLoc(today())].full;
   const hq = $('#hq'); if (hq) hq.outerHTML = hqHtml();
 }
@@ -519,7 +545,7 @@ VIEWS.home = () => {
       <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
       <div id="wxBox">${wxHtml()}</div>
       ${trHtml()}
-      <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt"></span></div>
+      <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt">${wxAtHtml()}</span></div>
       <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
@@ -594,7 +620,7 @@ async function loadDl(force) {
       open: allOpen.slice(0, 200), prog: { td: cnt(t, t), wk: cnt(ws, we) } };
     localStorage.setItem('hm_dl', JSON.stringify(DL)); dlErr = ''; dlAuth = false;
     dlCele();
-  } catch (e) { dlErr = e.message; }
+  } catch (e) { dlErr = e.message; errLog('締切', e.message); }
   finally { dlBusy = false; dlPaint(); }
 }
 /* 締切が終わったらお祝い：締切つきのやることを完了にした・締切の予定の日が過ぎた。
@@ -613,7 +639,7 @@ function dlHtml() {
   const head = st => `<div class="dlh"><b>${IC.flag}直近の締切</b><span class="muted">${st}</span><a class="lnk" href="${SCHEDULE_URL}" target="_blank" rel="noopener">スケジュール ›</a></div>`;
   if (dlAuth) return head('') + `<div class="dlpw"><div class="muted">締切はスケジュールアプリから読みます。スケジュールアプリのパスワードを一度入れてください（この端末に保存します）。</div>
     <div class="row"><input type="password" id="schPwIn" placeholder="スケジュールのパスワード" autocomplete="current-password"><button class="btn sm pri" data-act="schPw">保存</button></div></div>`;
-  if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? ` <button class="lnk" data-act="dlRef">もう一度</button>` : ''}</div>`;
+  if (!DL) return head(dlBusy ? '読み込み中…' : '') + `<div class="empty" style="padding:10px">${esc(dlErr || '読み込み中…')}${dlErr ? (dlErr === 'ログインすると表示します' ? ` <button class="lnk" data-act="toLogin">ログイン</button>` : ` <button class="lnk" data-act="dlRef">もう一度</button>`) : ''}</div>`;
   const old = DL.day !== t, st = dlErr ? `前回 ${hhmm(DL.at)}・読み込めませんでした` : `${hhmm(DL.at)} 時点`;
   // 今日・今週（日〜土）・来週以降の締切を、横にスライドして切り替える。★を付けたやることを先に出す
   const we = addD(weekStart(t), 6), pr = DL.prog || {}, on = x => !!x.key && priOn({ k: x.key });
@@ -1011,6 +1037,12 @@ function nutCard() {
   </div></div>`;
 }
 /* ===== 設定シート ===== */
+function errInner() {
+  const xs = errGet(), tm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.toTimeString().slice(0, 5)}`; };
+  return `<div class="row" style="align-items:center"><b style="flex:1">エラーの記録</b>${xs.length ? `<button class="btn sm" data-act="errClear">消す</button>` : ''}</div>
+    ${xs.length ? `<div class="errl">${xs.map(x => `<div><span class="num muted">${tm(x.t)}${x.n > 1 ? ` ×${x.n}` : ''}</span><b>${esc(x.s)}</b><span>${esc(x.m)}</span><small class="muted">${esc(x.p)}</small></div>`).join('')}</div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">うまく動かないときは、この内容を教えてもらえると原因を探せます（最新10件・この端末だけに保存）。</p>` : '<div class="muted" style="margin-top:4px">最近のエラーはありません。</div>'}`;
+}
 function settingsSheet() {
   const n = pendingCount();
   loadBk(Date.now() - bkAt > 60e3);
@@ -1025,6 +1057,7 @@ function settingsSheet() {
     ${pass ? `<div class="row"><button class="btn" data-act="bkNow">${IC.ref}今すぐバックアップ</button>${BK && safeUrl(BK.folder) ? `<a class="btn" href="${esc(BK.folder)}" target="_blank" rel="noopener">${IC.ext}ドライブのフォルダ</a>` : ''}</div>` : ''}
     <p class="muted" style="margin-top:8px;font-size:12px;line-height:1.6">ドライブの HomeApp/backup に、全部のデータ（買い物・旅行・英単語・健康・料理・筋トレ・ふりかえりの一言）を1つのファイルで保存します。アプリを使ったときに、前回から7日たっていれば取ります。</p></div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad" id="errBox">${errInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
     <div class="muted" style="margin:4px 0 12px">この画面の版：<b class="num">${APP_VER}</b>　新しい機能が出てこないときは、下のボタンで最新の版を読み込み直せます（データは消えません）。</div>
     <button class="btn" data-act="forceUpdate">${IC.ref}最新の版に更新</button></div></div>
@@ -1277,7 +1310,7 @@ VIEWS.muse = () => {
     <textarea id="muse-weight-bulk" name="bulk" aria-describedby="muse-weight-bulk-help" placeholder="2026-12-15 | 65.2&#10;12/16 | 65.0"></textarea>
     <button type="submit" id="muse-weight-bulk-save">まとめて保存する</button>
   </form>`;
-  return hd('muse 受け取り') + `<main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
+  return hd('muse 受け取り') + `<div class="page" style="padding-bottom:0">${heroX('MUSE', '受け取り', 'museが読み取ったおすすめや体重を、ここから保存します')}</div><main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
   <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）や体重をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
   ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : ty === 'weight' ? weight : place}
   <div id="muse-result" role="status" aria-live="polite"></div>
@@ -2696,7 +2729,7 @@ function updSrch() { const b = $('#srchRes'); if (b) b.innerHTML = srchHtml(); i
 VIEWS.search = () => {
   loadSrch();
   after = () => { const i = $('#gq'); if (i && !S.gq) i.focus(); };
-  return hd('ホーム全体を検索') + `<div class="page">
+  return hd('ホーム全体を検索') + `<div class="page">${heroX('SEARCH', 'ホーム全体を検索', '商品・場所・お店・レシピ・日記・予定から探せます')}
   <div class="search">${IC.search}<input id="gq" data-on="gq" type="search" value="${esc(S.gq || '')}" placeholder="商品・場所・お店・レシピ・日記・予定" aria-label="ホーム全体を検索" enterkeyhint="search" autocomplete="off"></div>
   <div id="srchRes">${srchHtml()}</div></div>`;
 };
@@ -2744,7 +2777,7 @@ VIEWS.review = () => {
   loadRevDia(ws); loadGym();
   const box = (ic, l, v, sub) => `<div class="rvb"><div class="l">${ic}${l}</div><div class="v num">${v}</div><div class="muted">${sub}</div></div>`;
   const rate = R.mTot ? Math.round(R.mDone / R.mTot * 100) : null;
-  return hd('週のまとめ') + `<div class="page">
+  return hd('週のまとめ') + `<div class="page">${heroX('WEEKLY', '週のまとめ', `${md(ws)}〜${md(R.we)}${cur ? '（今週・途中）' : ''}`)}
   <div class="card hnav"><button class="icb" data-act="revWk" data-v="${addD(ws, -7)}" aria-label="前の週">‹</button><div class="hd8"><b>${md(ws)}〜${md(R.we)}</b><span class="muted">${cur ? '今週（途中）' : ws === addD(weekStart(), -7) ? '先週' : ''}</span></div><button class="icb" data-act="revWk" data-v="${addD(ws, 7)}" aria-label="次の週"${ws >= weekStart() ? ' disabled style="opacity:.3"' : ''}>›</button></div>
   <div class="rvg">
     ${box(IC.book, 'ふりかえり', R.diaDays == null ? '-' : `${R.diaDays}<small>/${R.past}日</small>`, R.diaDays == null ? esc(REV.err || (pass ? '読み込み中…' : 'ログインすると出ます')) : '日記を書いた日')}
@@ -2775,6 +2808,8 @@ const ACT = {
   syncNow: async () => { toast((await sync()) ? '同期しました' : '同期できませんでした'); closeSheet(); render(); },
   logout: () => { closeSheet(); logout(); },
   toLogin: () => { closeSheet(); showLogin(); },
+  wxRetry: () => loadWx(true),
+  errClear: () => { localStorage.removeItem('hm_errs'); const b = $('#errBox'); if (b) b.innerHTML = errInner(); },
   shopF: el => { S.shopF = el.dataset.v; render(); },
   shopCat: el => { S.shopCat = el.dataset.v; render(); },
   rate: el => { const id = 'm:' + el.dataset.id, m = get('shop', id) || { id }; const v = +el.dataset.v; put('shop', { ...m, id, rate: m.rate === v ? 0 : v }); render(); },
@@ -4063,9 +4098,13 @@ VIEWS.room = () => {
     <div class="rmhr rmsum"><span>今日の合計</span><b class="num">+${todayPts}pt</b></div>${spent ? `<div class="rmhr"><span class="muted">今日使ったポイント</span><b class="num neg">−${spent}</b></div>` : ''}</div>` : `<p class="muted rmnote">まだありません。タスクをタップしたり、記録を付けたりすると、ここに入ります。</p>`}</div></div>`;
   const row = (id, name, pts, auto) => { const d = doneX(id); return `<button class="rmt ${d ? 'on' : ''}" ${auto ? 'disabled' : `data-act="rmDo" data-id="${esc(id)}"`}><span class="rmck">${d ? IC.check : ''}</span><span class="rmtn">${esc(name)}${auto ? '<small>記録から自動</small>' : ''}</span><b class="num">+${pts}</b></button>`; };
   const hist = [...rmX().map(r => ({ ...r, s: 1 })), ...rmB().map(r => ({ ...r, s: -1 }))].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
-  const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const once = rmOnce(i.cat), own = once && rmOwn(i.id), td = !once && get('health', `rm:b:${i.id}:${t}`), dk = RM_DECO[i.id], use = dk && c[dk.k] === i.id;
-    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own && dk ? (use ? '<span class="rmtag">使っている</span>' : `<button class="btn sm" data-act="rmDeco" data-id="${i.id}">使う</button>`) : own ? `<span class="rmtag">${i.cat === 'なかま' ? 'いっしょに暮らしている' : '箱庭にある'}</span>` : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
-  return `<section>${hd('箱庭', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
+  const irow = i => { const once = rmOnce(i.cat), own = once && rmOwn(i.id), td = !once && get('health', `rm:b:${i.id}:${t}`), dk = RM_DECO[i.id], use = dk && c[dk.k] === i.id;
+    return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own && dk ? (use ? '<span class="rmtag">使っている</span>' : `<button class="btn sm" data-act="rmDeco" data-id="${i.id}">使う</button>`) : own ? `<span class="rmtag">${i.cat === 'なかま' ? 'いっしょに暮らしている' : '箱庭にある'}</span>` : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; };
+  const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(irow).join('');
+  // 次に買えるもの3つ（買えるものを安い順 → 足りなければ、あと少しのもの）。残りはたたむ
+  const cand = RM_SHOP.filter(i => { const once = rmOnce(i.cat); return once ? !rmOwn(i.id) : !get('health', `rm:b:${i.id}:${t}`); }).sort((a, b) => a.p - b.p);
+  const nx3 = [...cand.filter(i => i.p <= bal), ...cand.filter(i => i.p > bal)].slice(0, 3), nMore = RM_SHOP.length - nx3.length;
+  return `<section>${hd('箱庭', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}<div class="page" style="padding-bottom:0">${heroX('ROOM', '箱庭', `${esc(who)}のポイント ${bal}pt`)}</div>
   <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}${rmXv() ? ' rmxv' : ''}">${rmXv() ? rmXvHtml() : sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
@@ -4083,11 +4122,13 @@ VIEWS.room = () => {
     ${pass ? '' : '<p class="muted rmnote">ふりかえりと筋トレは、ログインすると拾えます。</p>'}${kkPass() ? '' : '<p class="muted rmnote">「昨日の支出」は、家計簿アプリとつないだ端末で拾えます。</p>'}<p class="muted rmnote">「昨日の支出」は家計簿アプリの自分の負担分で数えます。ここ7日に記録がないときは付きません。</p></div></div>
   <div class="card"><div class="pad"><h3 class="rmh">${esc(who)}のお買い物</h3>
     <label class="ck2"><input type="checkbox" data-act="rmAutoT" ${c.auto ? 'checked' : ''}> おまかせ（${esc(c.name)}が自分で家具・なかま→おでかけの順に買う）</label>
-    <div class="rmsh">なかま</div>${shop('なかま')}<div class="rmsh">家具</div>${shop('家具')}<div class="rmsh">ごちそう（その日だけ部屋に出ます）</div>${shop('ごちそう')}<div class="rmsh">おでかけ（はがきが壁に飾られます。出かけている間は部屋にいません）</div>${shop('おでかけ')}
+    <div class="rmsh">次に買えるもの</div>${nx3.length ? nx3.map(i => irow(i).replace('<b>', `<b><small class="rmcat">${esc(i.cat)}</small>`)).join('') : '<p class="muted rmnote">ぜんぶそろっています。</p>'}
+    <button class="btn sm rmmore" data-act="rmShAll" aria-expanded="${!!S.rmShAll}">${S.rmShAll ? 'たたむ' : `ほかの${nMore}品を見る`}</button>
+    ${S.rmShAll ? `<div class="rmsh">なかま</div>${shop('なかま')}<div class="rmsh">家具</div>${shop('家具')}<div class="rmsh">ごちそう（その日だけ部屋に出ます）</div>${shop('ごちそう')}<div class="rmsh">おでかけ（はがきが壁に飾られます。出かけている間は部屋にいません）</div>${shop('おでかけ')}
     <div class="rmsh">もようがえ（壁と床の色。買った色はいつでも切り替えられます）</div>${shop('もようがえ')}
     ${c.wall || c.floor ? `<div class="row" style="gap:6px;margin-top:8px">${c.wall ? '<button class="btn sm" data-act="rmDeco" data-id="w_">はじめの壁にもどす</button>' : ''}${c.floor ? '<button class="btn sm" data-act="rmDeco" data-id="f_">はじめの床にもどす</button>' : ''}</div>` : ''}
     <div class="rmsh">家具の色（ベッド・本棚・テーブル・机・ランプ・ラグ・カーテンの色が変わります。買った色はいつでも切り替えられます）</div>${shop('いろ')}
-    ${c.fcol ? '<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="rmDeco" data-id="c_">はじめの色にもどす</button></div>' : ''}</div></div>
+    ${c.fcol ? '<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="rmDeco" data-id="c_">はじめの色にもどす</button></div>' : ''}` : ''}</div></div>
   ${hist.length ? `<div class="card"><div class="pad"><h3 class="rmh">ポイントの記録</h3>${hist.map(r => `<div class="rmhr"><span>${md(r.d)} ${esc(r.name)}${r.s < 0 && r.auto ? '<small class="muted">（おまかせ）</small>' : ''}</span><b class="num ${r.s < 0 ? 'neg' : ''}">${r.s > 0 ? '+' : '−'}${r.p}</b></div>`).join('')}</div></div>` : ''}
   </section>`;
 };
@@ -4147,6 +4188,7 @@ Object.assign(ACT, {
   rmLayEnd: () => { S.rmLay = false; render(); },
   rmLayReset: () => { if (!Object.keys(rmLay()).length) return; if (!confirm('家具を元の位置にもどしますか？')) return; put('health', { id: 'rm:lay', t: 'rmlay', o: {} }); render(); },
   rmReplay: el => rmCeleQ(el.dataset.k === 'tiger' ? 'tiger' : 'hatch'),
+  rmShAll: () => { S.rmShAll = !S.rmShAll; render(); },
   rmAutoT: el => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', auto: el.checked }); render(); },
   rmEdit: () => rmEditSheet(),
   rmRowDel: el => el.closest('.rmer').remove(),
@@ -4795,7 +4837,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zb =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zc =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -4803,12 +4845,17 @@ IC.link = IC.link || P('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1
 IC.bars = IC.bars || P('<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>');
 const hxCfg = (k, def) => { const r = get('health', 'cfg:' + k); return r && Array.isArray(r.items) ? r.items : def; };
 const hxSet = (k, items) => put('health', { id: 'cfg:' + k, t: 'hmcfg', items, at: Date.now() });
-const hxBox = (id, inner, cls = '') => inner ? `<div class="dlbox hx ${cls}" id="${id}" data-ht="home">${inner}</div>` : `<div id="${id}" class="hidden" data-ht="home"></div>`;
+/* 中身がまだ無いカードは1行に畳む（先頭に <!--hx0--> の印） */
+const hxEmpty = (ic, ttl, txt, act) => `<!--hx0-->${act[0] === '#' ? `<a class="hx0l" href="${act}">` : `<button class="hx0l" data-act="${act}">`}${IC[ic] || ''}<b>${ttl}</b><span>${txt}</span>${act[0] === '#' ? IC.right + '</a>' : IC.plus + '</button>'}`;
+function hxFill(b, h) { if (!b) return; b.innerHTML = h; b.classList.toggle('hidden', !h); if (h) b.classList.add('dlbox', 'hx'); b.classList.toggle('hx0', !!h && h.startsWith('<!--hx0-->')); }
+const hxBox = (id, inner, cls = '') => inner ? `<div class="dlbox hx ${cls}${inner.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="${id}" data-ht="home">${inner}</div>` : `<div id="${id}" class="hidden" data-ht="home"></div>`;
 const hxHead = (ic, l, side = '') => `<div class="dlh"><b>${IC[ic] || ''}${l}</b><span></span>${side}</div>`;
 const hxLeft = d => { const n = Math.round((pd(d) - pd(today())) / 864e5); return n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`; };
 
 /* 夜モード：21時〜5時。並びはそのままで、締切・ニュースを小さく、日記と動画を上に */
-const niteOn = (n = new Date()) => { const h = n.getHours(); return localStorage.getItem('hm_nite') !== 'off' && (h >= 21 || h < 5); };
+// 夜の区切り：21時〜翌5時を「その日の夜」とする（0〜4時は前の日の夜）。「今夜はやめる」はその夜だけ
+const niteEve = (n = new Date()) => { const d = new Date(n); if (d.getHours() < 5) d.setDate(d.getDate() - 1); return ymd(d); };
+const niteOn = (n = new Date()) => { const h = n.getHours(); return localStorage.getItem('hm_nite') !== 'off' && (h >= 21 || h < 5) && localStorage.getItem('hm_nite_skip') !== niteEve(n); };
 
 /* その日のまとめ（おつかれさま・夜モード・生活ログで使う） */
 const hxGym = () => { const s = new Set(); Object.values(gymDB()).forEach(r => { if (r && !r.del && r.t === 'wo' && r.date && (r.items || []).length) s.add(r.date); }); return s; };
@@ -5071,6 +5118,7 @@ function habitHtml() {
 /* 10. よく見るサイトのリンク枠 */
 function linksHtml() {
   const xs = hxCfg('links', []).filter(x => x && /^https?:\/\//.test(x.u || ''));
+  if (!xs.length) return hxEmpty('link', 'よく見るサイト', '6つまで登録できます', 'linksEdit');
   return hxHead('link', 'よく見るサイト', `<button class="lnk" data-act="linksEdit">${xs.length ? '編集' : '登録'}</button>`) + `<div class="pad hxp">${xs.length
     ? `<div class="lnkg">${xs.map(x => `<a class="lnkc" href="${esc(x.u)}" target="_blank" rel="noopener"><b>${esc(x.n || x.u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</b><small class="muted">${esc(x.u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</small></a>`).join('')}</div>`
     : '<button class="btn sm" data-act="linksEdit">よく見るサイトを6つまで登録する</button>'}</div>`;
@@ -5081,6 +5129,7 @@ const FUN_RE = /旅行|ライブ|帰省|飲み|映画|誕生|記念|休み|遊�
 function funHtml() {
   const t = today(), xs = hxCfg('fun', []).filter(x => x && x.n && x.d >= t).sort((a, b) => a.d.localeCompare(b.d));
   const sug = ((DL && DL.ev) || []).filter(e => FUN_RE.test(e.t) && e.d >= t && !xs.some(x => x.d === e.d && x.n === e.t)).slice(0, 2);
+  if (!xs.length && !sug.length) return hxEmpty('gift', 'ご褒美・楽しみな予定', '入れると「あと○日」を数えます', 'funEdit');
   return hxHead('gift', 'ご褒美・楽しみな予定', `<button class="lnk" data-act="funEdit">${xs.length ? '編集' : '追加'}</button>`) + `<div class="pad hxp">
     ${xs.slice(0, 3).map(x => `<div class="funr ${x.d === t ? 'td' : ''}"><b>${esc(x.n)}</b><span class="muted num">${md(x.d)}</span><span class="fn num">${hxLeft(x.d)}</span></div>`).join('')}
     ${!xs.length ? '<div class="muted">楽しみにしている予定やごほうびを入れると、ここで「あと○日」を数えます。</div>' : ''}
@@ -5095,7 +5144,7 @@ function fixMonths(n = 6) {
     const v = FIX_C.map(([, re]) => xs.filter(r => re.test(r.category || '')).reduce((a, r) => a + (Number(r.myShare) || 0), 0)); return { m, v, sum: v.reduce((a, b) => a + b, 0) }; });
 }
 function fixedHtml() {
-  if (!kkPass()) return hxHead('wallet', '固定費（家賃・光熱費・通信費・サブスク）') + `<div class="pad hxp"><div class="muted">家計簿アプリとつなぐと、月ごとの固定費が出ます。</div><a class="btn sm" href="#kakei" style="margin-top:8px">家計簿を開く</a></div>`;
+  if (!kkPass()) return hxEmpty('wallet', '固定費', '家計簿とつなぐと月ごとに出ます', '#kakei');
   const M = fixMonths(6), ok = M.filter(x => x.v), mx = Math.max(1, ...ok.map(x => x.sum)), last = ok[ok.length - 1], prev = ok[ok.length - 2];
   const y = (v, c = '') => `<span class="kkamt ${c}">${Math.round(v).toLocaleString()}円</span>`;
   const diff = last && prev ? last.sum - prev.sum : null;
@@ -5109,7 +5158,7 @@ function fixedHtml() {
 /* 夜モードの上の枠（並びの外。21〜5時） */
 function niteHtml() {
   const s = daySum();
-  return `<div class="dlbox nite-h" data-ht="home"><div class="dlh"><b>${IC.moon}おやすみ前の時間</b><span></span><button class="lnk" data-act="niteOff">夜モードをやめる</button></div><div class="pad hxp">
+  return `<div class="dlbox nite-h" data-ht="home"><div class="dlh"><b>${IC.moon}おやすみ前の時間</b><span></span><button class="lnk" data-act="niteOff">今夜はやめる</button></div><div class="pad hxp">
     <div class="hxsum">${daySumRows(s)}</div>
     <div class="row hxbtn"><a class="btn sm pri" href="${SCHEDULE_URL}" target="_blank" rel="noopener">${IC.book}${s.diary ? 'ふりかえりを見る' : '日記を書く'}</a><button class="btn sm" data-act="rmVid" data-k="sleeping">${IC.sparkle}よちりゅうの「寝る」</button>${hqVidK() !== 'sleeping' ? `<button class="btn sm" data-act="rmVid" data-k="${hqVidK(new Date(new Date().setHours(12)))}">${esc(RM_VIDS[hqVidK(new Date(new Date().setHours(12)))] || '')}の動画</button>` : ''}<a class="btn sm" href="#room">${IC.house}箱庭</a></div>
     <div class="muted hxs">夜は締切とニュースを小さくしています（21時〜5時）</div></div></div>`;
@@ -5117,7 +5166,7 @@ function niteHtml() {
 /* DL や運行情報が届いたら、関係するカードだけ描き直す */
 function hxPaint() {
   [['dlBig', dlBigHtml, ''], ['wkBox', wkHtml], ['secBox', secHtml], ['wkendBox', wkendHtml], ['funBox', funHtml], ['wearBox', wearHtml]].forEach(([id, f]) => {
-    const b = $('#' + id); if (!b) return; const h = f(); if (id === 'dlBig') { b.innerHTML = h; return; } b.innerHTML = h; b.classList.toggle('hidden', !h);
+    const b = $('#' + id); if (!b) return; const h = f(); if (id === 'dlBig') { b.innerHTML = h; return; } hxFill(b, h);
   });
 }
 const HX_W = {
@@ -5152,8 +5201,8 @@ Object.assign(ACT, {
   rmVid: a => rmVidOpen((a.dataset && a.dataset.k) || 'xmas'),
   hxJump: a => { const id = { dep: 'depBox', habit: 'habitBox', memo: 'memoBox' }[a.dataset.v]; if (a.dataset.v === 'dep') { depSheet(addD(today(), 1)); return; } const b = id && $('#' + id); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   otsuX: () => { localStorage.setItem('hm_otsu', today()); hxRe(); },
-  niteOff: () => { localStorage.setItem('hm_nite', 'off'); toast('夜モードをやめました（並び替えの画面でもどせます）'); hxRe(); },
-  niteTog: () => { if (localStorage.getItem('hm_nite') === 'off') localStorage.removeItem('hm_nite'); else localStorage.setItem('hm_nite', 'off'); widSheet(); hxRe(); },
+  niteOff: () => { localStorage.setItem('hm_nite_skip', niteEve()); toast('今夜は夜モードをやめました。明日の21時からまた出ます'); hxRe(); },
+  niteTog: () => { localStorage.removeItem('hm_nite_skip'); if (localStorage.getItem('hm_nite') === 'off') localStorage.removeItem('hm_nite'); else localStorage.setItem('hm_nite', 'off'); widSheet(); hxRe(); },
   wkendFood: a => { S.foodTab = 'week'; S.foodWk = +a.dataset.v || 0; go('food'); },
   focMode: a => { const m = a.dataset.v === 'rest' ? 'rest' : 'work'; focPut({ m, end: 0, left: FOC[m] * 60 }); focDone = ''; focTick(); },
   focGo: () => { const s = focGet(); if (s.end) focPut({ m: s.m, end: 0, left: focLeft(s) }); else { focPut({ m: s.m, end: Date.now() + focLeft(s) * 1000, left: 0 }); focDone = ''; focRun(); } const b = $('#focBox'); if (b) b.innerHTML = focHtml(); },
@@ -5184,7 +5233,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zb：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zc：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5198,7 +5247,7 @@ const pplOld = p => !p.last || (pd(today()) - pd(p.last)) / 864e5 > 180;
 function pplHtml() {
   const xs = pplAll(), soon = xs.map(p => ({ p, d: bdNext(p.bd) })).filter(x => x.d && x.d <= addD(today(), 30)).sort((a, b) => a.d.localeCompare(b.d));
   const side = `<a class="lnk" href="#people">一覧 ›</a>`;
-  if (!xs.length) return hxHead('ppl', '名前一覧<span class="hxsub">忘れないように</span>', side) + `<div class="pad hxp"><div class="muted hxs">会った人・お世話になった人の名前を、忘れないように自分で書きとめておく一覧です。</div><div class="row hxbtn"><button class="btn sm pri" data-act="pplEdit">${IC.plus}人を追加</button></div></div>`;
+  if (!xs.length) return hxEmpty('ppl', '名前一覧', '会った人の名前を書きとめておけます', 'pplEdit');
   const old = xs.filter(pplOld).length;
   return hxHead('ppl', '名前一覧<span class="hxsub">忘れないように</span>', side) + `<div class="pad hxp"><div class="muted hxs">${xs.length}人${old ? `・半年以上連絡していない人 ${old}人` : ''}</div>
     ${soon.length ? soon.slice(0, 3).map(x => `<button class="pplr" data-act="pplEdit" data-id="${esc(x.p.id)}">${IC.cake || ''}<b>${esc(x.p.nm)}</b><span class="muted">${bdLabel(x.p.bd)} の誕生日</span><b class="num">${hxLeft(x.d)}</b></button>`).join('') : '<div class="muted hxs">30日以内の誕生日はありません。</div>'}
@@ -5235,11 +5284,11 @@ function pplSheet(id) {
 
 /* --- 本と映画（読みたい・観たい／読んだ・観た＋評価、おすすめは出典つきの一覧） --- */
 const MD_REC = {
-  book: { src: '日販「2026年 年間ベストセラー」総合（2026年12月1日発表）', url: 'https://limo.media/articles/-/150560?page=1', note: '総合TOP10から、児童書と70〜80代向けの本を除いています。',
+  book: { dt: '2026-12-01', src: '日販「2026年 年間ベストセラー」総合（2026年12月1日発表）', url: 'https://limo.media/articles/-/150560?page=1', note: '総合TOP10から、児童書と70〜80代向けの本を除いています。',
     xs: [[1, 'ハーバード、スタンフォード、オックスフォード… 科学的に証明された すごい習慣大百科', ''], [2, 'イン・ザ・メガチャーチ', '朝井リョウ'], [3, '永遠の記憶', '東野圭吾'], [4, 'TOEIC L＆R TEST 出る単特急 金のフレーズ 増補改訂版', 'TEX加藤'], [6, '変な地図', '雨穴'], [7, '成瀬は都を駆け抜ける', '宮島未奈'], [8, '夏帆 The Tale of KAHO', '村上春樹'], [9, '100日後に英語がものになる1日10分 ネイティブ英語書き写し', 'ブレット・リンゼイ、井上麻衣']] },
-  now: { src: '映画.com「国内映画ランキング」（全国週末興行成績・2026年12月11日〜13日）', url: 'https://eiga.com/ranking/jp/', note: '12月17日に読んだ時点の上位10本です。ランキングは毎週かわるので、最新は出典で見られます。', more: '最新のランキングを開く',
+  now: { dt: '2026-12-17', src: '映画.com「国内映画ランキング」（全国週末興行成績・2026年12月11日〜13日）', url: 'https://eiga.com/ranking/jp/', note: '12月17日に読んだ時点の上位10本です。ランキングは毎週かわるので、最新は出典で見られます。', more: '最新のランキングを開く',
     xs: [[1, 'VIVANT', '公開2週目'], [2, '劇場版 薬屋のひとりごと 亡妃の秘宝', '新作'], [3, 'ゴジラ－0.0', '公開6週目'], [4, '映画ちいかわ 人魚の島のひみつ', '公開21週目'], [5, 'ビリーと魔法のはじまり', '公開2週目'], [6, '魔法使いの夜', '公開4週目'], [7, 'ママがもうこの世界にいなくても 私の命の日記', '公開11週目'], [8, 'お姉ちゃんの翠くん', '公開2週目'], [9, '超宇宙刑事ギャバン インフィニティ VS ライヤ', '新作'], [10, '君の話', '公開3週目']] },
-  movie: { src: '映画.com「2026年上半期 10億円超の国内映画ランキング」（2026年7月18日）', url: 'https://eiga.com/news/20260718/5/', note: '上位10本から、子ども向けの1本を除いています。下半期の年間ランキングはまだ出ていません。',
+  movie: { dt: '2026-07-18', half: 1, src: '映画.com「2026年上半期 10億円超の国内映画ランキング」（2026年7月18日）', url: 'https://eiga.com/news/20260718/5/', note: '上位10本から、子ども向けの1本を除いています。下半期の年間ランキングはまだ出ていません。',
     xs: [[1, 'ズートピア2', '157.4億円'], [2, '名探偵コナン　ハイウェイの堕天使', '135.7億円'], [3, 'ザ・スーパーマリオギャラクシー・ムービー', '78.5億円'], [4, 'Michael マイケル', '57.2億円'], [5, 'プラダを着た悪魔2', '54億円'], [6, 'ほどなく、お別れです', '46.6億円'], [8, 'スター・ウォーズ　マンダロリアン・アンド・グローグ', '30億円'], [9, 'SAKAMOTO DAYS', '28億円'], [10, '機動戦士ガンダム 閃光のハサウェイ キルケーの魔女', '27億円']] },
 };
 // 要約：おすすめの作品は、出典の紹介をもとにClaudeが短くまとめたもの（2026年12月17日）。ネタバレは設定まで
@@ -5316,9 +5365,15 @@ VIEWS.media = () => {
   <div class="card"><div class="pad"><label class="f"><span>${L[1]}${L[0]}を追加</span><input id="mdT" maxlength="80" placeholder="タイトル"></label><label class="f"><span>${k === 'book' ? '著者' : '監督・メモ'}（なくても可）</span><input id="mdB" maxlength="60"></label><div class="row" style="margin-top:8px"><button class="btn pri" data-act="mdAdd">${IC.plus}${L[1]}に入れる</button></div></div></div>
   <div class="sec"><h3>${L[1]}</h3><span class="muted">${want.length}${k === 'book' ? '冊' : '本'}</span></div><div class="card">${want.length ? want.map(row).join('') : `<div class="empty">まだありません。下のおすすめからも入れられます。</div>`}</div>
   <div class="sec"><h3>${L[2]}</h3><span class="muted">${done.length}${k === 'book' ? '冊' : '本'}・★で評価</span></div><div class="card">${done.length ? done.map(row).join('') : `<div class="empty">${L[2]}${L[0]}はここに並びます。</div>`}</div>
-  ${(k === 'movie' ? [[MD_REC.now, 'いま上映中', '週末の興行ランキング'], [R, '映画.comランキング', '2026年上半期']] : [[R, 'おすすめ', '出典つき']]).map(([R, h, sub]) => `<div class="sec"><h3>${h}</h3><span class="muted">${sub}</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc)">${esc(R.more || '出典を開く')}</a></div></div>
+  ${(k === 'movie' ? [[MD_REC.now, 'いま上映中', '週末の興行ランキング'], [R, '映画.comランキング', '2026年上半期']] : [[R, 'おすすめ', '出典つき']]).map(([R, h, sub]) => `<div class="sec"><h3>${h}</h3><span class="muted">${sub}</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc)">${esc(R.more || '出典を開く')}</a></div>${mdOld(R)}</div>
     ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`).join('')}`;
 };
+/* ランキングが古くなったら知らせる（14日をこえたら） */
+function mdOld(R) {
+  if (!R || !R.dt) return '';
+  const n = Math.round((pd(today()) - pd(R.dt)) / 864e5); if (n <= 14) return '';
+  return `<div class="mdold">${IC.clock}<span>古くなっています：${+R.dt.slice(5, 7)}月${+R.dt.slice(8)}日時点の${R.half ? '2026年1〜6月のまとめ' : '順位'}で、${n}日たっています。${R.half ? 'その後に公開された映画は入っていません。' : '新しい順位は出典で確かめてください。'}</span></div>`;
+}
 function mdSheet(id) {
   const r = get('health', id); if (!r) return; const L = MD_L[r.k];
   openSheet(`<h2>${esc(r.ti)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="card" style="margin:0"><div class="pad">
@@ -5338,7 +5393,7 @@ function placesHtml() {
   const all = recs('travel'), want = all.filter(p => p.list === 'want' && !p.went), went = all.filter(p => p.went).length;
   const xs = want.slice().sort((a, b) => { const da = tvDist(a), db = tvDist(b); return da != null && db != null ? da - db : (b.u || 0) - (a.u || 0); }).slice(0, 3);
   const side = `<a class="lnk" href="#travel">地図 ›</a>`;
-  if (!all.length) return hxHead('map', '行きたい場所', side) + `<div class="pad hxp"><div class="muted hxs">旅行の「行きたい」に入れた飲食店・観光地・お店がここに出ます。</div><div class="row hxbtn"><a class="btn sm" href="#travel">${IC.plane}旅行を開く</a></div></div>`;
+  if (!all.length) return hxEmpty('map', '行きたい場所', '旅行の「行きたい」に入れるとここに出ます', '#travel');
   return hxHead('map', '行きたい場所', side) + `<div class="pad hxp"><div class="muted hxs">行きたい ${want.length}か所・行った ${went}か所${S.tv && S.tv.near ? '（近い順）' : '（新しい順）'}</div>
     ${xs.map(p => `<div class="plr"><span class="memt"><b>${esc(p.name)}</b><span class="muted">${esc([tcat(p.cat).k, p.pref ? PREF_NAMES[p.pref] : ''].filter(Boolean).join(' · '))}</span></span><a class="icb" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a><button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button></div>`).join('') || '<div class="muted hxs">行きたい場所はすべて行きました。</div>'}
     <div class="row hxbtn"><a class="btn sm" href="#travel">${IC.map}地図で見る</a></div></div>`;
@@ -5366,10 +5421,10 @@ async function loadShift(force) {
     });
     (d.todos || []).filter(x => x && x.category === 'バイト' && x.due).forEach(x => { const dd = String(x.due).slice(0, 10); if (!L.some(y => y.d === dd)) L.push({ d: dd, t: x.title || 'バイト', tm: '', h: null }); });
     SHF = { m, at: Date.now(), xs: L.sort((a, b) => a.d.localeCompare(b.d)) }; shErr = '';
-  } catch (e) { shErr = e.message || '読み込めませんでした'; }
+  } catch (e) { shErr = e.message || '読み込めませんでした'; errLog('バイト', shErr); }
   finally { shBusy = false; shPaint(); }
 }
-function shPaint() { ['shiftBox', 'shiftKk'].forEach(id => { const b = $('#' + id); if (b) { b.innerHTML = id === 'shiftBox' ? shiftHtml() : shiftKkInner(); b.classList.toggle('hidden', !b.innerHTML); } }); }
+function shPaint() { ['shiftBox', 'shiftKk'].forEach(id => { const b = $('#' + id); if (!b) return; if (id === 'shiftBox') hxFill(b, shiftHtml()); else { b.innerHTML = shiftKkInner(); b.classList.toggle('hidden', !b.innerHTML); } }); }
 function shSum(m) {
   const c = shCfg(), xs = ((SHF && SHF.xs) || []).filter(x => x.d.slice(0, 7) === m);
   const hrs = xs.reduce((n, x) => n + (x.h != null ? Math.max(0, x.h - (x.h > 6 ? (+c.brk || 0) / 60 : 0)) : 0), 0), noH = xs.filter(x => x.h == null).length;
@@ -5384,7 +5439,7 @@ function shiftBody(compact) {
   return `${line(m, a)}${line(nextM(m), b)}${nx ? `<div class="muted hxs">次のバイト：${md(nx.d)} ${esc(nx.tm)}</div>` : ''}${c.wage ? '' : `<div class="muted hxs">時給を入れると見込みの金額を出します。</div>`}
     ${compact ? '' : `<div class="muted" style="font-size:11px;margin-top:4px">スケジュールで「${esc(c.kw)}」を含む予定（とカテゴリ「バイト」のやること）から数えた見込みです。家計簿の記録には入れていません。</div>`}`;
 }
-function shiftHtml() { return hxHead('yen', 'バイトの見込み', `<button class="lnk" data-act="shCfg">設定</button>`) + `<div class="pad hxp">${shiftBody(true)}</div>`; }
+function shiftHtml() { if (!SHF && !schPw()) return hxEmpty('yen', 'バイトの見込み', 'ログインすると出ます', 'toLogin'); return hxHead('yen', 'バイトの見込み', `<button class="lnk" data-act="shCfg">設定</button>`) + `<div class="pad hxp">${shiftBody(true)}</div>`; }
 function shiftKkInner() { return `<div class="dlh"><b>${IC.yen}バイト代の見込み</b><span></span><button class="lnk" data-act="shCfg">設定</button></div><div class="pad hxp">${shiftBody(false)}</div>`; }
 const shiftKk = () => { setTimeout(() => loadShift(), 0); return `<div class="dlbox hx" id="shiftKk" style="margin:12px 16px 0">${shiftKkInner()}</div>`; };
 function shSheet() {
@@ -5421,7 +5476,7 @@ Object.assign(ACT, {
   mdSum: a => mdSumSheet(a.dataset.t, a.dataset.k === 'movie' ? 'movie' : 'book'),
   mdSave: a => { const r = get('health', a.dataset.id); if (!r) return; const ti = ($('#meT').value || '').trim().slice(0, 80) || r.ti, st = $('#meS').value === 'done' ? 'done' : 'want'; put('health', { ...r, ti, by: ($('#meB').value || '').trim().slice(0, 60), st, dt: /^\d{4}-\d{2}-\d{2}$/.test($('#meD').value) ? $('#meD').value : (st === 'done' ? (r.dt || today()) : ''), memo: ($('#meM').value || '').trim().slice(0, 400), amz: safeUrl(($('#meA').value || '').trim()).slice(0, 500), ig: safeUrl(($('#meI').value || '').trim()).slice(0, 500), hp: safeUrl(($('#meH').value || '').trim()).slice(0, 500) }); closeSheet(); render(); },
   mdDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？`)) return; del('health', r.id); render(); },
-  tvWent: a => { const p = get('travel', a.dataset.id); if (!p) return; put('travel', { ...p, went: today() }); toast(`${p.name}：行った、にしました（旅行で戻せます）`); const b = $('#placesBox'); if (b) b.innerHTML = placesHtml(); else if (route() !== 'home') render(); },
+  tvWent: a => { const p = get('travel', a.dataset.id); if (!p) return; put('travel', { ...p, went: today() }); toast(`${p.name}：行った、にしました（旅行で戻せます）`); const b = $('#placesBox'); if (b) hxFill(b, placesHtml()); else if (route() !== 'home') render(); },
   tvUnwent: a => { const p = get('travel', a.dataset.id); if (!p) return; const q = { ...p }; delete q.went; put('travel', q); render(); },
   shCfg: () => shSheet(),
   shSave: () => { put('health', { ...(get('health', 'cfg:shift') || {}), id: 'cfg:shift', t: 'hmcfg', wage: Math.max(0, Math.round(+$('#shW').value || 0)), fare: Math.max(0, Math.round(+$('#shF').value || 0)), brk: Math.max(0, Math.min(120, Math.round(+$('#shB').value || 0))), kw: ($('#shK').value || '').trim().slice(0, 60) || 'バイト|モス|シフト' }); closeSheet(); SHF = null; loadShift(true); toast('保存しました'); },
@@ -5439,7 +5494,7 @@ function widSheet() {
     ${k === 'clock' ? '<span class="muted" style="font-size:11px">常に表示</span>' : `<button class="lnk" data-act="widHide" data-k="${k}" aria-pressed="${!off}">${off ? '表示する' : '隠す'}</button>`}
     <button class="icb" data-act="widMv" data-k="${k}" data-d="-1" aria-label="${esc(WID_N[k])}を上へ" ${i ? '' : 'disabled'}>${IC.up}</button>
     <button class="icb" data-act="widMv" data-k="${k}" data-d="1" aria-label="${esc(WID_N[k])}を下へ" ${i < n - 1 ? '' : 'disabled'}>${IC.down}</button></div>`; }).join('')}</div>
-  <div class="card" style="margin:12px 0 0"><div class="pad"><div class="row" style="align-items:center"><b style="flex:1">夜モード（21時〜5時）</b><button class="btn sm" data-act="niteTog" aria-pressed="${localStorage.getItem('hm_nite') !== 'off'}">${localStorage.getItem('hm_nite') === 'off' ? 'オンにする' : 'オフにする'}</button></div><p class="muted" style="margin:6px 0 0;font-size:12px;line-height:1.6">夜は締切とニュースを小さくして、いちばん上に今日のまとめ・日記・よちりゅうの動画を出します。上の並びは変えません。</p></div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad"><div class="row" style="align-items:center"><b style="flex:1">夜モード（21時〜5時）</b><button class="btn sm" data-act="niteTog" aria-pressed="${localStorage.getItem('hm_nite') !== 'off'}">${localStorage.getItem('hm_nite') === 'off' ? 'オンにする' : 'オフにする'}</button></div><p class="muted" style="margin:6px 0 0;font-size:12px;line-height:1.6">夜は締切とニュースを小さくして、いちばん上に今日のまとめ・日記・よちりゅうの動画を出します。上の並びは変えません。ホームの「今夜はやめる」はその夜だけで、ずっと止めるときはここでオフにします。</p></div></div>
   <div class="row" style="margin-top:12px"><button class="btn" data-act="widReset">はじめの並びにもどす</button></div>`);
 }
 Object.assign(ACT, {
@@ -5542,7 +5597,7 @@ VIEWS.bbs = () => {
   after = bbsBottom;
   const cur = S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '';
   const tabs = BBS.topics.length > 1 || (BBS.topics[0] && BBS.topics[0].name !== 'はじめの掲示板') ? `<div class="chips bbstp" role="tablist" aria-label="議題">${BBS.topics.map(t => `<button class="chip ${t.id === cur ? 'on' : ''}" role="tab" aria-selected="${t.id === cur}" data-act="bbsTopic" data-v="${esc(t.id)}">${esc(t.name)}<small class="num">${t.n}</small></button>`).join('')}</div>` : '';
-  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">
+  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPTの書き込み${P.length ? ` ${P.length}件` : ''}`)}
     ${tabs}
     ${S.bbsErr ? bbsHelp(S.bbsErr.k) : BBS.old ? bbsHelp('deploy') : BBS.got && !BBS.found ? bbsHelp('none') : ''}
     <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
@@ -5611,6 +5666,10 @@ function start() {
     if (Date.now() - tiWait < 10 * 60e3) { tiWait = 0; [3e3, 8e3].forEach(ms => setTimeout(() => loadTi(true), ms)); }
     if (Date.now() - hkWait < 10 * 60e3) { hkWait = 0; [3e3, 8e3, 15e3].forEach(ms => setTimeout(() => sync(), ms)); } } });
   setInterval(() => sync(), 5 * 60e3);
+  const offl = () => { const b = $('#offl'); if (b) b.classList.toggle('hidden', navigator.onLine !== false); };
+  window.addEventListener('offline', offl);
+  window.addEventListener('online', () => { offl(); sync(); loadWx(true); if (route() === 'home') loadDl(); });
+  offl();
 }
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
