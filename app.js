@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217za';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zb';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -4795,7 +4795,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217za =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zb =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -5184,7 +5184,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217za：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zb：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5242,6 +5242,37 @@ const MD_REC = {
   movie: { src: '映画.com「2026年上半期 10億円超の国内映画ランキング」（2026年7月18日）', url: 'https://eiga.com/news/20260718/5/', note: '上位10本から、子ども向けの1本を除いています。下半期の年間ランキングはまだ出ていません。',
     xs: [[1, 'ズートピア2', '157.4億円'], [2, '名探偵コナン　ハイウェイの堕天使', '135.7億円'], [3, 'ザ・スーパーマリオギャラクシー・ムービー', '78.5億円'], [4, 'Michael マイケル', '57.2億円'], [5, 'プラダを着た悪魔2', '54億円'], [6, 'ほどなく、お別れです', '46.6億円'], [8, 'スター・ウォーズ　マンダロリアン・アンド・グローグ', '30億円'], [9, 'SAKAMOTO DAYS', '28億円'], [10, '機動戦士ガンダム 閃光のハサウェイ キルケーの魔女', '27億円']] },
 };
+// 要約：おすすめの作品は、出典の紹介をもとにClaudeが短くまとめたもの（2026年12月17日）。ネタバレは設定まで
+const MD_SUM_DT = '2026年12月17日';
+const MD_SUM = {
+  "ハーバード、スタンフォード、オックスフォード… 科学的に証明された すごい習慣大百科": ["言語学者の堀田秀吾さんが、心理学や脳科学などの研究で効果が確かめられた習慣を集めた本です。仕事・勉強・健康・人づきあい・メンタル・暮らしの6つの分野で、112のコツを見開きの図で紹介しています。気合いに頼らず続けやすいやり方が中心です。", "https://www.kinokuniya.co.jp/f/dsg-01-481563341X", "紀伊國屋書店の内容紹介"],
+  "イン・ザ・メガチャーチ": ["アイドルを売り出す側、推しに夢中になる側、かつて夢中だった側。立場のちがう3人の視点から、人を熱くさせる「物語」の力と、その危うさを描く長編小説です。", "https://www.hanmoto.com/bd/isbn/9784296121045", "版元ドットコムの内容紹介"],
+  "永遠の記憶": ["ガリレオシリーズの11作目です。刑事の内海薫が、飛び降りに失敗した70歳前後の老人に刺されます。老人と内海のつながりが見えないなか、湯川と草薙が老人の持ち物を手がかりに、昔の出来事を追っていきます。", "https://books.bunshun.jp/ud/book/num/9784163921327", "文藝春秋の作品紹介"],
+  "TOEIC L＆R TEST 出る単特急 金のフレーズ 増補改訂版": ["TOEICによく出る語句を集めた定番の単語帳の新しい版です（2026年1月発売）。最近の出題に合わせて語句を入れかえ、600点から990点までの4段階で計1000語を収めています。", "https://www.kinokuniya.co.jp/f/dsg-01-9784023324640", "紀伊國屋書店の内容紹介"],
+  "変な地図": ["「変な」シリーズの最新作です。おなじみの栗原が主人公で、祖母の死の真相を知るため、祖母の家に隠されていた奇妙な古地図の謎を追います。その地図は、若くして亡くなった栗原の母も追いかけていたものでした。", "https://ddnavi.com/article/1298106/a/", "ダ・ヴィンチWebの書評"],
+  "成瀬は都を駆け抜ける": ["成瀬シリーズの完結編です。京都大学に入った成瀬あかりが、舞台を大津から京都へ移し、新しい仲間と出会いながら「京都を知りつくす」ことを目標に大学1年目を過ごします。", "https://www.shinchosha.co.jp/book/354953/", "新潮社の内容紹介"],
+  "夏帆 The Tale of KAHO": ["26歳の絵本作家・夏帆が主人公の長編小説です。初めて会った男性に見た目をきつく否定されたことをきっかけに、身のまわりで不思議なことが起こりはじめます。村上春樹さんが女性を主人公にした初めての長編です。", "https://www.shinchosha.co.jp/book/353440/", "新潮社の内容紹介"],
+  "100日後に英語がものになる1日10分 ネイティブ英語書き写し": ["台湾で英語を教えるブレット・リンゼイさんの学習書の日本版です。左ページのネイティブの英文を右ページに書き写すのを1日10分、100日続ける作りで、音読や聞き取りも組み合わせます。同じ表現が間をおいてくり返し出てくるので覚えやすくなっています。", "https://bunshun.jp/articles/-/89655", "文春オンラインの紹介記事"],
+  "VIVANT": ["大ヒットドラマの劇場版です。商社マンの乃木憂助（堺雅人）が、自衛隊の秘密組織「別班」や国際テロ組織、公安警察の思わくが入りまじる戦いに身を投じ、舞台は世界各地へ広がります。監督は福澤克雄さん。", "https://eiga.com/movie/107341/", "映画.comの作品ページ"],
+  "劇場版 薬屋のひとりごと 亡妃の秘宝": ["人気テレビアニメの劇場版で、原作者の日向夏さんが原案を手がけたオリジナルの物語です。後宮で毒見役をつとめる少女・猫猫（声：悠木碧）が、新たな難事件に挑みます。", "https://eiga.com/movie/104923/", "映画.comの作品ページ"],
+  "ゴジラ－0.0": ["『ゴジラ－1.0』の2年後の日本が舞台です。復興でやっと取り戻した日常に再びゴジラがあらわれ、敷島浩一（神木隆之介）と典子（浜辺美波）たちが総力をあげて新しい作戦に挑みます。監督・脚本・VFXは山崎貴さん。", "https://eiga.com/movie/102826/", "映画.comの作品ページ"],
+  "映画ちいかわ 人魚の島のひみつ": ["原作マンガの人気の長編エピソードを映画にした作品です。「特別な島」への招待状を受け取ったちいかわとハチワレが、報酬のよさにひかれて島の合宿に参加し、ラッコたちと島で大冒険をします。", "https://eiga.com/movie/105109/", "映画.comの作品ページ"],
+  "ビリーと魔法のはじまり": ["ディズニーのアニメーションです。型やぶりな女子高生ビリーが突然魔法の力に目覚めて学校で大さわぎを起こし、やがて魔法使いたちの王国「ヘックス」に迷いこんで冒険をくり広げます。日本語吹き替えのビリーは畑芽育さん。", "https://eiga.com/movie/105290/", "映画.comの作品ページ"],
+  "魔法使いの夜": ["TYPE-MOONの同名のゲーム（2012年）をアニメ映画にした作品です。昼は生徒会長、夜は見習い魔法使いの蒼崎青子と、いっしょに暮らす魔女・久遠寺有珠のもとに、山奥から越してきた転校生・静希草十郎があらわれ、3人の日々が少しずつ変わっていきます。", "https://eiga.com/movie/96352/", "映画.comの作品ページ"],
+  "ママがもうこの世界にいなくても 私の命の日記": ["24歳で亡くなった遠藤和さんが、亡くなる10日前まで書いた日記をもとにした映画です。青森で夫と暮らす主人公（川口春奈）が大腸がんのステージ4と診断され、子どもを望む気持ちと治療のあいだで、夫婦がつらい選択に向き合います。", "https://eiga.com/movie/106044/", "映画.comの作品ページ"],
+  "お姉ちゃんの翠くん": ["高校生のスイは、姉の恋人で7歳上の翠くんが苦手でしたが、受験勉強をきっかけに彼のやさしさにふれ、恋をしてしまいます。気持ちを押しこめようとするほど想いがつのっていく初恋の物語です。翠くん役は橋本将生さん、スイ役は中島瑠菜さん。", "https://eiga.com/movie/106273/", "映画.comの作品ページ"],
+  "超宇宙刑事ギャバン インフィニティ VS ライヤ": ["2026年のテレビドラマ「超宇宙刑事ギャバン インフィニティ」の続編（Vシネマ）です。ギャバン・インフィニティこと弩城怜慈が、闇に落ちたデス・ギャバンの行方とその理由を追って惑星アルカムへ向かい、10年前の事件を生きのびた若者たちの組織と向き合います。", "https://eiga.com/movie/106593/", "映画.comの作品ページ"],
+  "君の話": ["孤独な大学生・天谷千尋（北村匠海）は、つらい過去を消すために記憶を消す治療を受けます。ところが目覚めると、会ったこともない幼なじみ・夏凪灯花（出口夏希）との初恋の記憶が残っていました。作られた記憶の中の人のはずの灯花が、やがて現実にあらわれます。", "https://eiga.com/movie/106579/", "映画.comの作品ページ"],
+  "ズートピア2": ["動物たちが暮らす街ズートピアで、ウサギの警察官ジュディとキツネのニックが再びコンビを組み、突然あらわれた指名手配のヘビ・ゲイリーを追って潜入捜査に挑みます。日本語吹き替えは上戸彩さん、森川智之さんほか。", "https://eiga.com/movie/103173/", "映画.comの作品ページ"],
+  "名探偵コナン　ハイウェイの堕天使": ["バイクの祭典が開かれる横浜・みなとみらいへ向かう途中、コナンたちは暴走する謎の黒いバイクに出会います。神奈川県警の白バイ隊員・萩原千速が追いますが取り逃がし、黒いバイクはやがて都内にもあらわれます。", "https://eiga.com/movie/104539/", "映画.comの作品ページ"],
+  "ザ・スーパーマリオギャラクシー・ムービー": ["2023年の『ザ・スーパーマリオブラザーズ・ムービー』の続編です。マリオとルイージが新しい相棒ヨッシーと出会い、ピーチ姫の誕生日パーティをきっかけに、クッパJr.のたくらみを止めるため宇宙へ冒険に出ます。", "https://eiga.com/movie/104621/", "映画.comの作品ページ"],
+  "Michael マイケル": ["マイケル・ジャクソンの生涯を描く伝記映画です。厳しい父のもと「ジャクソン5」で子どものころに成功し、クインシー・ジョーンズとの出会いを経てソロで頂点に立つまでと、その裏の孤独や家族との葛藤を描きます。主演はマイケルの甥のジャファー・ジャクソンさん。", "https://eiga.com/movie/102093/", "映画.comの作品ページ"],
+  "プラダを着た悪魔2": ["ファッション誌「ランウェイ」の編集長ミランダ（メリル・ストリープ）が、雑誌が続けられるかどうかの危機に直面します。元アシスタントで今は記者のアンドレア（アン・ハサウェイ）が編集部に戻り、高級ブランドの幹部になったエミリー（エミリー・ブラント）も雑誌の行方にかかわってきます。", "https://eiga.com/movie/104001/", "映画.comの作品ページ"],
+  "ほどなく、お別れです": ["亡くなった人の声が聞こえる就活生・清水美空（浜辺美波）が葬儀会社でインターンを始めます。葬祭プランナーの漆原礼二（目黒蓮）に教わりながら、遺族と故人の両方が納得できるお葬式とは何かを探していきます。監督は三木孝浩さん。", "https://eiga.com/movie/103865/", "映画.comの作品ページ"],
+  "スター・ウォーズ　マンダロリアン・アンド・グローグ": ["『ジェダイの帰還』のあと、無法者や帝国の残党がはびこる銀河が舞台です。賞金稼ぎのマンダロリアン（ペドロ・パスカル）が、強いフォースを秘めた幼いグローグーを守りながら旅を続け、親子のような絆を深めていきます。監督はジョン・ファブローさん。", "https://eiga.com/movie/101055/", "映画.comの作品ページ"],
+  "SAKAMOTO DAYS": ["史上最強といわれた殺し屋・坂本太郎（目黒蓮）は、引退して商店を営みながら家族と穏やかに暮らしていました。ところが10億円の懸賞金をかけられ、元部下の朝倉シン（高橋文哉）とともに、次々に来る刺客から日常を守ります。人気マンガの実写映画で、監督は福田雄一さん。", "https://eiga.com/movie/104665/", "映画.comの作品ページ"],
+  "機動戦士ガンダム 閃光のハサウェイ キルケーの魔女": ["「閃光のハサウェイ」の第2部です。舞台は宇宙世紀105年。腐敗した地球連邦政府に反旗をひるがえす組織マフティーのハサウェイ・ノアと、彼を追う連邦軍のケネス、ふしぎな力をもつ少女ギギが、それぞれの思いで動きます。", "https://eiga.com/movie/95672/", "映画.comの作品ページ"],
+};
 const MD_L = { book: ['本', '読みたい', '読んだ'], movie: ['映画', '観たい', '観た'] };
 const mdAll = k => recs('health').filter(r => r.t === 'md' && r.k === k);
 const mdHas = (k, ti) => mdAll(k).some(r => norm(r.ti) === norm(ti));
@@ -5254,7 +5285,27 @@ function mdLinks(o, k) {
   const ig = safeUrl(o.ig) || (tg ? 'https://www.instagram.com/explore/tags/' + encodeURIComponent(tg) + '/' : '');
   const hp = safeUrl(o.hp) || 'https://www.google.com/search?q=' + encodeURIComponent(o.ti + (k === 'book' ? ' 本 公式' : ' 映画 公式サイト'));
   const a = (u, c, ic, t) => `<a class="btn sm${c}" href="${esc(u)}" target="_blank" rel="noopener">${ic}${t}</a>`;
-  return `<div class="mdl">${a(amz, ' amz', IC.cart, safeUrl(o.amz) ? 'Amazon' : 'Amazonで探す')}${ig ? a(ig, '', IC.ig, safeUrl(o.ig) ? '投稿' : 'インスタ') : ''}${a(hp, '', IC.globe, safeUrl(o.hp) ? 'ホームページ' : 'ホームページを探す')}</div>`;
+  return `<div class="mdl"><button class="btn sm mdsb2" data-act="mdSum" data-t="${esc(o.ti)}" data-k="${k}">${IC.list}要約</button>${a(amz, ' amz', IC.cart, safeUrl(o.amz) ? 'Amazon' : 'Amazonで探す')}${ig ? a(ig, '', IC.ig, safeUrl(o.ig) ? '投稿' : 'インスタ') : ''}${a(hp, '', IC.globe, safeUrl(o.hp) ? 'ホームページ' : 'ホームページを探す')}</div>`;
+}
+// 要約シート：おすすめは MD_SUM、それ以外は Wikipedia の冒頭を読みにいく（出典つき）。どちらもないときは検索へ
+const mdSumGet = ti => MD_SUM[ti] || (Object.entries(MD_SUM).find(([t]) => norm(t) === norm(ti)) || [])[1];
+async function mdWiki(ti, k) {
+  const base = 'https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts|pageprops&exintro=1&explaintext=1&exchars=280&ppprop=disambiguation';
+  const pick = j => Object.values((j.query || {}).pages || {}).filter(p => !p.missing && p.extract && !(p.pageprops && 'disambiguation' in p.pageprops))[0];
+  let p = pick(await (await fetch(base + '&titles=' + encodeURIComponent(ti))).json());
+  if (!p) p = pick(await (await fetch(base + '&generator=search&gsrlimit=1&gsrsearch=' + encodeURIComponent(ti + (k === 'book' ? ' 小説' : ' 映画')))).json());
+  return p ? { t: p.title, x: String(p.extract).replace(/\s*\n+\s*/g, ' ').trim() } : null;
+}
+function mdSumSheet(ti, k) {
+  const s = mdSumGet(ti), q = encodeURIComponent(ti + (k === 'book' ? ' あらすじ 内容' : ' 映画 あらすじ'));
+  const srch = `<div class="row mdsumr"><a class="btn sm" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">${IC.search}あらすじを検索</a></div>`;
+  const head = `<h2>${esc(ti)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>`;
+  const box = b => `${head}<div class="card" style="margin:0"><div class="pad"><div class="muted mdsuml">${k === 'book' ? '本' : '映画'}の要約</div>${b}</div></div>`;
+  if (s) return openSheet(box(`<p class="mdsumt">${esc(s[0])}</p><p class="muted mdsums">${esc(s[2])}をもとに、Claudeが短くまとめました（${MD_SUM_DT}）。結末にはふれていません。 <a href="${esc(s[1])}" target="_blank" rel="noopener">出典を開く</a></p>${srch}`));
+  openSheet(box(`<div id="mdSumBody" data-t="${esc(ti)}"><p class="muted mdsumt">Wikipediaで探しています…</p></div>${srch}`));
+  const fill = h => { const b = $('#mdSumBody'); if (b && b.dataset.t === ti) b.innerHTML = h; };
+  mdWiki(ti, k).then(w => fill(w ? `<p class="mdsumt">${esc(w.x)}</p><p class="muted mdsums">Wikipedia（CC BY-SA）の記事「${esc(w.t)}」の冒頭です。題名が同じ別の作品の記事のこともあるので、題名を確かめてください。 <a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(w.t)}" target="_blank" rel="noopener">記事を開く</a></p>` : `<p class="muted mdsumt">この題名の要約は見つかりませんでした。下のボタンで、あらすじを検索できます。</p>`))
+    .catch(() => fill(`<p class="muted mdsumt">いまは要約を読みこめませんでした（オフラインかもしれません）。下のボタンで、あらすじを検索できます。</p>`));
 }
 VIEWS.media = () => {
   const k = S.mdk === 'movie' ? 'movie' : 'book', L = MD_L[k], xs = mdAll(k), want = xs.filter(r => r.st !== 'done').sort((a, b) => (b.at || 0) - (a.at || 0)), done = xs.filter(r => r.st === 'done').sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))), R = MD_REC[k];
@@ -5367,6 +5418,7 @@ Object.assign(ACT, {
   mdDone: a => { const r = get('health', a.dataset.id); if (!r) return; put('health', { ...r, st: 'done', dt: today() }); toast('★で評価できます'); render(); },
   mdRate: a => { const r = get('health', a.dataset.id); if (!r) return; put('health', { ...r, rt: +a.dataset.v === r.rt ? 0 : +a.dataset.v }); render(); },
   mdEdit: a => mdSheet(a.dataset.id),
+  mdSum: a => mdSumSheet(a.dataset.t, a.dataset.k === 'movie' ? 'movie' : 'book'),
   mdSave: a => { const r = get('health', a.dataset.id); if (!r) return; const ti = ($('#meT').value || '').trim().slice(0, 80) || r.ti, st = $('#meS').value === 'done' ? 'done' : 'want'; put('health', { ...r, ti, by: ($('#meB').value || '').trim().slice(0, 60), st, dt: /^\d{4}-\d{2}-\d{2}$/.test($('#meD').value) ? $('#meD').value : (st === 'done' ? (r.dt || today()) : ''), memo: ($('#meM').value || '').trim().slice(0, 400), amz: safeUrl(($('#meA').value || '').trim()).slice(0, 500), ig: safeUrl(($('#meI').value || '').trim()).slice(0, 500), hp: safeUrl(($('#meH').value || '').trim()).slice(0, 500) }); closeSheet(); render(); },
   mdDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？`)) return; del('health', r.id); render(); },
   tvWent: a => { const p = get('travel', a.dataset.id); if (!p) return; put('travel', { ...p, went: today() }); toast(`${p.name}：行った、にしました（旅行で戻せます）`); const b = $('#placesBox'); if (b) b.innerHTML = placesHtml(); else if (route() !== 'home') render(); },
