@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zi';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zj';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -352,9 +352,10 @@ async function loadWx(force) {
 }
 const wxOld = () => !S.wx || Date.now() - S.wx.at > 30 * 60e3 || S.wx.day !== today();
 function wxAtHtml() {
-  if (wxBusy) return '<span class="wxst">更新中…</span>';
+  if (wxBusy && !S.wx) return '<span class="wxst">読み込み中…</span>';
   if (!S.wx) return S.wxErr ? `<button class="wxst bad" data-act="wxRetry">${IC.ref}取得失敗・再試行</button>` : '';
-  const hm = new Date(S.wx.at).toTimeString().slice(0, 5);
+  const hm = new Date(S.wx.at).toTimeString().slice(0, 5) + upAgo(S.wx.at);
+  if (wxBusy) return `<span class="wxst">更新中…（前回 ${hm} の値を表示中）</span>`;   // 更新中も空にせず前回の値を出す 20261217zj
   if (S.wxErr && wxOld()) return `<button class="wxst bad" data-act="wxRetry">${IC.ref}取得失敗（最終取得 ${hm}）・再試行</button>`;
   if (!wxFresh()) return `<button class="wxst old" data-act="wxRetry">${IC.ref}古いデータ表示中（最終取得 ${hm}）</button>`;
   return '更新 ' + hm;
@@ -364,7 +365,8 @@ function wxHtml() {
   if (!S.wx) return `<div class="wx2"><div class="wxc" style="grid-column:1/-1;justify-content:center">${S.wxErr || '天気を読み込み中…'}</div></div>`;
   const card = (i, l) => {
     const day = addD(today(), i), L = wxLoc(day), dl = (S.wx.d[L] || {}).daily || {};
-    const j = Math.max(0, (dl.time || []).indexOf(day));
+    const j = (dl.time || []).indexOf(day);   // 前回の取得にその日がなければ、別の日の値を出さない 20261217zj
+    if (j < 0) return `<div class="wxc"><div><div class="l">${l} · ${WX_LOC[L].n}</div><div class="p muted">${wxBusy ? '更新中…' : 'この日の予報はまだ届いていません'}</div></div></div>`;
     const [ic, tx] = WMO((dl.weather_code || [])[j]);
     return `<div class="wxc"><div class="wi">${WXI[ic]}</div><div><div class="l">${l} · ${WX_LOC[L].n}</div>
       <div class="t num"><span class="hi">${rnd((dl.temperature_2m_max || [])[j])}°</span> / <span class="lo">${rnd((dl.temperature_2m_min || [])[j])}°</span></div>
@@ -392,8 +394,16 @@ function wxHrHtml() {
   const xs = []; for (let i = i0; i < hr.time.length && xs.length < 6; i += 3) xs.push(i);
   return `<div class="wxh" aria-label="3時間ごとの天気">${xs.map(i => { const [ic] = WMO((hr.weather_code || [])[i]); return `<div><small class="num">${+hr.time[i].slice(11, 13)}時</small>${WXI[ic] || ''}<b class="num">${rnd((hr.temperature_2m || [])[i])}°</b><small class="num">${rnd((hr.precipitation_probability || [])[i])}%</small></div>`; }).join('')}</div>`;
 }
+function wxRuleHtml() {
+  const t = today(), tm = addD(t, 1), a = wxLoc(t), b = wxLoc(tm), L = [];
+  if (a !== b) L.push(`明日は${WX_LOC[b].n}の予報です`);
+  const d0 = wxDay(t), d1 = wxDay(tm);
+  if (d0 && d1 && d0.hi != null && d1.hi != null) { const df = Math.round(d1.hi - d0.hi); if (Math.abs(df) >= 5) L.push(`明日${df < 0 ? '−' : '+'}${Math.abs(df)}℃（最高気温が今日より${Math.abs(df)}℃${df < 0 ? '低い' : '高い'}）`); }
+  return L.length ? `<div class="loc wxrule"><span>${L.join('・')}</span></div>` : '';
+}
 function updWx() {
   const a = $('#wxBox'); if (a) a.innerHTML = wxHtml() + wxHrHtml();
+  const rl = $('#wxRule'); if (rl) rl.innerHTML = wxRuleHtml();
   const b = $('#nowWx'); if (b) { const h = nowWx(); b.innerHTML = h; b.classList.toggle('hidden', !h); }
   const c = $('#wxAt'); if (c) c.innerHTML = wxAtHtml();
   const l = $('#wxLoc'); if (l) l.textContent = WX_LOC[wxLoc(today())].full;
@@ -432,8 +442,8 @@ async function loadNews(cat, force) {
 const newsFail = cat => (S.newsE || {})[cat] || ((S.newsSlow || {})[cat] ? '時間内に返事がありませんでした' : '');
 const newsSt = cat => { const c = S.news[cat], e = newsFail(cat), rb = `<button class="lnk" data-act="newsRetry" data-v="${cat}">再試行</button>`;
   if (!c || !c.items || !c.items.length) return '<span class="nwst"></span>';
-  if (e) return `<span class="nwst bad">取得失敗（最終取得 ${upAt(c.at)}） ${rb}</span>`;
-  if (!(S.newsBusy || {})[cat] && Date.now() - c.at > 30 * 60e3) return `<span class="nwst old">古いデータ表示中（最終取得 ${upAt(c.at)}） ${rb}</span>`;
+  if (e) return `<span class="nwst bad">取得失敗（最終取得 ${upAtA(c.at)}） ${rb}</span>`;
+  if (!(S.newsBusy || {})[cat] && Date.now() - c.at > 30 * 60e3) return `<span class="nwst old">古いデータ表示中（最終取得 ${upAtA(c.at)}） ${rb}</span>`;
   return `<span class="nwst muted num">${upAt(c.at)} 更新</span>`; };
 function newsEmpty(cat, label) {
   const e = newsFail(cat);
@@ -465,27 +475,27 @@ const HQ = [['千里の道も一歩から', '老子'], ['継続は力なり', '�
 function wxToday() {
   return wxDay(today());   // 時計・天気カード・今日のまとめと同じ元（S.wx の今日の予報）
 }
-/* 今日の予定・天気・締切・習慣から、今の1手を1つだけ（例「傘を持って8:10に家を出る」）。右のボタンと1対1 20261217zi */
+/* 今日の予定・天気・締切・習慣から、今の1手を1つだけ（例「傘を持って8:10に家を出る」）。右のボタンと1対1 20261217zj */
 let HQ_GO = null;   // ひとことに合わせた「始める」ボタン [文字, 行き先]
 function hqAct(n = new Date()) {
   const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], G = [], w = wxToday();
-  const go = (x, l, u) => { A.push(x); G.push(l ? [l, u] : null); };
+  const Y = [], go = (x, l, u, y = '') => { A.push(x); G.push(l ? [l, u] : null); Y.push(y); };
   const rain = !!w && (w.ic === 'rain' || w.ic === 'thunder' || w.pr >= 50), snow = !!w && w.ic === 'snow';
   let p = null; try { p = depTarget(n); } catch (e) { }
   if (h < 19) {
-    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; go(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`, '出発時刻を見る', '@' + p.d); }
-    else if ((rain || snow) && h < 17) go(rain ? '出かけるときは傘を持つ' : '出かけるときは足もとに気をつける');
+    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; go(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`, '出発時刻を見る', '@' + p.d, '今日の出発がいちばん近いため'); }
+    else if ((rain || snow) && h < 17) go(rain ? '出かけるときは傘を持つ' : '出かけるときは足もとに気をつける', '', '', '今日の天気予報から');
     const dl = DL && DL.up ? DL.up.filter(x => x.d === t) : [];
-    if (dl.length) go(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`, '締切を開く', SCHEDULE_URL);
-    if (w && w.lo != null && w.lo <= 3 && h < 12) go('一枚多めに着ていく');
-    if (w && w.hi >= 30) go('こまめに水を飲む');
-  } else if (p && p.d === addD(t, 1) && p.tr) go(`明日は${tmJp(p.leave)}に家を出る${h >= 22 ? '。早めに寝る' : ''}`, '出発時刻を見る', '@' + p.d);
-  try { const ws = wordStats(), left = ws.todayTotal - ws.todayDone; if (left > 0 && h >= 6 && !habOk('a_words', t)) go(`英単語があと${left}個`, '英単語を始める', '#words'); } catch (e) { }
-  if (h >= 17 && !habOk('a_steps', t)) { const st = hv(get('health', t) || {}).st; if (st > 0 && st < 8000) go(`あと${(8000 - st).toLocaleString()}歩で8,000歩`); }
-  if (h >= 20 && !habOk('a_diary', t)) go('ふりかえりを書く', 'ふりかえりを書く', SCHEDULE_URL);
+    if (dl.length) go(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`, '締切を開く', SCHEDULE_URL, '今日が締切のため');
+    if (w && w.lo != null && w.lo <= 3 && h < 12) go('一枚多めに着ていく', '', '', '最低気温が3℃以下の予報のため');
+    if (w && w.hi >= 30) go('こまめに水を飲む', '', '', '最高気温が30℃以上の予報のため');
+  } else if (p && p.d === addD(t, 1) && p.tr) go(`明日は${tmJp(p.leave)}に家を出る${h >= 22 ? '。早めに寝る' : ''}`, '出発時刻を見る', '@' + p.d, '夜は明日の出発を先に出しています');
+  try { const ws = wordStats(), left = ws.todayTotal - ws.todayDone; if (left > 0 && h >= 6 && !habOk('a_words', t)) go(`英単語があと${left}個`, '英単語を始める', '#words', '今日の英単語がまだのため'); } catch (e) { }
+  if (h >= 17 && !habOk('a_steps', t)) { const st = hv(get('health', t) || {}).st; if (st > 0 && st < 8000) go(`あと${(8000 - st).toLocaleString()}歩で8,000歩`, '', '', '17時を過ぎて歩数が目標に届いていないため'); }
+  if (h >= 20 && !habOk('a_diary', t)) go('ふりかえりを書く', 'ふりかえりを書く', SCHEDULE_URL, '20時を過ぎてふりかえりがまだのため');
   // ボタンを付けられる1手を先に（なければ最初の1つ。そのときボタンは出さない）
   const k = Math.max(0, G.findIndex(Boolean));
-  HQ_GO = G[k] || null;
+  HQ_GO = G[k] || null; HQ_WHY = Y[k] || '';
   return A[k] || '';
 }
 function quoteOfDay(n = new Date()) {
@@ -502,9 +512,10 @@ function quoteOfDay(n = new Date()) {
   }
   const q = HQ[dn % HQ.length]; return { t: q[0], k: q[1] };
 }
+let HQ_WHY = '';
 const hqGoBtn = ([l, u]) => u[0] === '@' ? `<button class="hqv hqgo" data-act="depOpen" data-v="${u.slice(1)}">${IC.clock}<span>${esc(l)}</span></button>` : `<a class="hqv hqgo" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${IC.right}<span>${esc(l)}</span></a>`;
 /* ひとことがやることのときは、右のボタンをそのやることに直結させる（動画は今日のまとめの天気の行へ） */
-const hqHtml = () => { const q = quoteOfDay(), g = q.act ? HQ_GO : null; return `<div class="hq${q.act ? ' act' : ''}" id="hq" data-ht="home"><span class="hqk">今日のひとこと</span><span class="hqt">${esc(q.t)}</span>${q.k && q.k !== '天気' ? `<small class="muted">${esc(q.k)}</small>` : ''}${g ? hqGoBtn(g) : q.act ? '' : typeof hqVidBtn === 'function' ? hqVidBtn() : ''}</div>`; };
+const hqHtml = () => { const q = quoteOfDay(), g = q.act ? HQ_GO : null; return `<div class="hq${q.act ? ' act' : ''}" id="hq" data-ht="home"><span class="hqk">今日のひとこと</span><span class="hqt">${esc(q.t)}</span>${q.act && HQ_WHY ? `<small class="muted hqw">${esc(HQ_WHY)}</small>` : q.k ? `<small class="muted">${esc(q.k === '天気' ? '今日の天気予報から' : q.k)}</small>` : ''}${g ? hqGoBtn(g) : q.act ? '' : typeof hqVidBtn === 'function' ? hqVidBtn() : ''}</div>`; };
 function orbSvg() {
   let ticks = '';
   for (let i = 0; i < 60; i++) {
@@ -562,7 +573,7 @@ function orderSheet() {
 }
 const HTABS = [['home', 'ホーム', 'house'], ['apps', 'アプリ', 'grid'], ['feed', 'ニュース', 'news']];
 VIEWS.home = () => {
-  loadWx(); loadNews('top'); if (S.htab === 'feed' || (window.matchMedia && matchMedia('(min-width:980px)').matches)) loadNews('it'); loadDl(); loadTi(); loadDia(); rmLoadDiary(); syncBuyExp(); loadBk();
+  loadWx(); loadNews('top'); loadNews('it'); loadDl(); loadTi(); loadDia(); rmLoadDiary(); syncBuyExp(); loadBk();
   if (pass && Date.now() - (BBS.got || 0) > 10 * 60e3) setTimeout(() => loadBbs(), 0);   // AI掲示板カードも10分ごとに読み直す
   const wt = wordStats(), tv = recs('travel');
   const top = shopItems().filter(i => i.for === S.shopFor)[0];
@@ -576,8 +587,8 @@ VIEWS.home = () => {
     tile({ r: 'food', i: IC.chef, e: 'COOKING', n: '料理', b: todayMeals().length ? todayMeals().map(m => `${m.t}：${esc(m.dish[0])}`).join('<br>') : `今日のおすすめ：${esc(rcp.name)}`, f: pd(today()).getDay() === 0 ? '今日は買い出しの日' : '1週間の献立', tc: 'rgba(232,89,12,.22)' }),
     (() => { const K = kkPass() ? kkMonth(ym(today())) : null; return '<div class="tilew">' + (kkPass() ? tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `${pd(today()).getMonth() + 1}月の支出 <b class="num">${K ? ky(K.sum) : '…'}</b>`, f: K ? `${K.n}件 · ${upAt(K.at) || '家計簿アプリから'}` : '家計簿アプリから読み込み中', tc: 'rgba(0,112,79,.25)' })
       : tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `<span class="muted">まだつないでいません</span>`, f: '接続設定へ', cls: 'tmin', tc: 'rgba(0,112,79,.25)' })) + (K ? kkEye('t') : '') + '</div>'; })(),
-    tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
-    (() => { rmTick(); const g = rmGoal(), b = rmBal(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>`, f: g ? `次は ${esc(g.name)}（${g.p}pt）` : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
+    tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}/${WA_GOAL}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `活動消費 ${h.hk.kcal}kcal` : '', v.sl ? `睡眠 ${v.sl}h` : '', v.w ? `${v.w}kg` : ''].filter(Boolean); return x.length ? x.join(' · ') : esc(tipOfDay()); })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
+    (() => { rmTick(); const g = rmGoal(), b = rmBal(), tp = rmTodayPt(); return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント <b class="num">${b}pt</b>${tp ? `<small class="muted">（今日 +${tp}pt）</small>` : ''}`, f: g ? rmNextTx(g, b) : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
     bbsTile(),
     tile({ r: 'news', i: IC.news, e: 'NEWS', n: 'ニュース', b: news[0] ? esc(news[0].t) : (!pass ? 'ログインすると表示' : newsFail('top') ? '取得できませんでした' : 'NHKニュースを読み込み中…'), f: news[0] ? 'NHK · ' + ago(news[0].p) : 'NHK など', tc: 'rgba(120,140,255,.25)' }),
@@ -601,7 +612,7 @@ VIEWS.home = () => {
       <div id="wxBox">${wxHtml()}${wxHrHtml()}</div>
       ${trHtml()}
       <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(WX_LOC[wxLoc(today())].full)}</span></span><span id="wxAt">${wxAtHtml()}</span></div>
-      <div class="loc" style="margin-top:2px;opacity:.55"><span>日・月は小山／火〜土は御茶ノ水</span></div>
+      <div id="wxRule">${wxRuleHtml()}</div>
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
   </div>`;
@@ -609,7 +620,7 @@ VIEWS.home = () => {
   const nite = niteOn();
   return `<section id="home" data-tab="${S.htab}" class="${nite ? 'nite' : ''}"><div class="hbg"></div>
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME · ${esc(WX_LOC[wxLoc(today())].n)}</span></div>
-    ${syncBadge()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+    ${syncBadge()}${pubBtn()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
   ${(() => {
     const W = {
       dep: () => `<div class="dlbox" id="depBox" data-ht="home">${depHtml()}</div>`,
@@ -641,13 +652,16 @@ VIEWS.home = () => {
 /* ===== 直近の締切（スケジュールアプリの Apps Script から、やることの期限と「締切・期限・提出」の予定を読む） ===== */
 const SCH_API = 'https://script.google.com/macros/s/AKfycbyGuSNbMsxw1zoEoODkCMI7ML_lWTB3yb60f4FX5W83Kl5wMeU__QJs53daxe7KorNa/exec';
 const DL_RE = /締切|締め切り|〆切|しめきり|期限|提出/;
+// 楽しみな予定（ライブ・旅行など）は締切に混ぜず「ご褒美・楽しみな予定」へ。「ご褒美・楽しみな予定」に入れた名前も同じ扱い 20261217zj
+const DL_TASK = /課題|宿題|レポート|論文|原稿|資料|準備|申込|申し込|予約|支払|振込|手続|返信|連絡|卒論|修論|発表|試験|勉強|買う|購入/;
+const dlIsFun = t => { t = String(t || ''); if (DL_RE.test(t)) return false; const n = norm(t); return hxCfg('fun', []).some(f => f && f.n && norm(f.n) === n) || (FUN_RE.test(t) && !DL_TASK.test(t)); };
 let DL = null; try { DL = JSON.parse(localStorage.getItem('hm_dl') || 'null'); } catch (e) { }
 let dlBusy = false, dlErr = '', dlAuth = false;
 /* スケジュールのパスワード：ここで入れたもの → 同じブラウザのスケジュールアプリのもの → ホームのもの の順に試す */
 const schPw = () => localStorage.getItem('hm_sch_pw') || localStorage.getItem('sch_pw') || pass;
 const hhmm = t => new Date(t).toTimeString().slice(0, 5);
 async function loadDl(force) {
-  if ((dlBusy && !(force && S.dlSlow)) || (dlAuth && !force) || (!force && DL && DL.open && DL.v === 4 && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
+  if ((dlBusy && !(force && S.dlSlow)) || (dlAuth && !force) || (!force && DL && DL.open && DL.v === 5 && DL.day === today() && Date.now() - DL.at < 10 * 60e3)) return;
   const pw = schPw();
   if (!pw) { dlErr = 'ログインすると表示します'; return; }
   dlBusy = true; S.dlSlow = 0;
@@ -668,12 +682,13 @@ async function loadDl(force) {
       .map(x => ({ k: 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due).slice(0, 10)), t: x.title || '(無題)', d: String(x.due).slice(0, 10) }));
     if (prev && prev.up) prev.up.filter(x => x.k === 'ev' && x.d < t && x.d >= addD(t, -3)).forEach(x => done.push({ k: 'ev|' + x.d + '|' + norm(x.t), t: x.t, d: x.d, ev: 1 }));
     const seen = new Set();
-    const list = up.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'ev' ? -1 : 1)).filter(x => { const k = x.d + '|' + norm(x.t); if (seen.has(k)) return false; seen.add(k); return true; });
+    const list0 = up.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'ev' ? -1 : 1)).filter(x => { const k = x.d + '|' + norm(x.t); if (seen.has(k)) return false; seen.add(k); return true; });
+    const fun = list0.filter(x => dlIsFun(x.t)), list = list0.filter(x => !dlIsFun(x.t));
     const tkey = x => 'todo|' + (x.id || norm(x.title || '') + '|' + String(x.due || '').slice(0, 10));
     const allOpen = (d.todos || []).filter(x => x && !x.done).map(x => ({ k: tkey(x), t: x.title || '(無題)', d: x.due ? String(x.due).slice(0, 10) : '', p: x.priority || 'mid' }));
-    const ws = weekStart(t), we = addD(ws, 6), cnt = (a, b) => { const xs = (d.todos || []).filter(x => x && x.due && String(x.due).slice(0, 10) >= a && String(x.due).slice(0, 10) <= b); return [xs.filter(x => x.done).length, xs.length]; };
+    const ws = weekStart(t), we = addD(ws, 6), cnt = (a, b) => { const xs = (d.todos || []).filter(x => x && x.due && String(x.due).slice(0, 10) >= a && String(x.due).slice(0, 10) <= b && !dlIsFun(x.title)); return [xs.filter(x => x.done).length, xs.length]; };
     const ev = (d.events || []).filter(e => e && String(e.start).slice(0, 10) >= t && String(e.start).slice(0, 10) <= addD(t, 30)).map(e => ({ d: String(e.start).slice(0, 10), t: String(e.title || '(無題)').slice(0, 60), tm: e.allDay ? '' : String(e.start).slice(11, 16) })).sort((a, b) => (a.d + a.tm).localeCompare(b.d + b.tm)).slice(0, 120);
-    DL = { v: 4, ev, at: Date.now(), day: t, up: list.slice(0, 40), over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
+    DL = { v: 5, ev, at: Date.now(), day: t, up: list.slice(0, 40), fun: fun.slice(0, 20), hol: d.holidays && typeof d.holidays === 'object' ? d.holidays : {}, over: open.filter(x => x.due < t).length, todos: (d.todos || []).filter(x => x && !x.done).length, done: done.slice(0, 40),
       open: allOpen.slice(0, 200), prog: { td: cnt(t, t), wk: cnt(ws, we) } };
     localStorage.setItem('hm_dl', JSON.stringify(DL)); dlErr = ''; dlAuth = false;
     dlCele();
@@ -706,7 +721,7 @@ function dlHtml() {
   const P = [['今日', DL.up.filter(x => x.d === t), pr.td, 6], ['今週', DL.up.filter(x => x.d >= t && x.d <= we), pr.wk, 8], ['来週以降', DL.up.filter(x => x.d > we), null, 10]];
   const row = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), st = on(x);
     return `<div class="dlr ${st ? 'on' : ''}">${x.key ? `<button class="icb star" data-act="priTog" data-k="${esc(x.key)}" aria-pressed="${st}" aria-label="${esc(x.t)}に印を${st ? '外す' : '付ける'}">${IC.star}</button>` : `<span class="icb star nostar" aria-hidden="true">${IC.star}</span>`}<a href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dd num">${md(x.d)}${x.tm ? ' ' + x.tm : ''}</span><span class="dt">${esc(x.t)}</span><span class="dn ${n <= 1 ? 'r' : n <= 3 ? 'o' : ''}">${n === 0 ? '今日' : n === 1 ? '明日' : `あと${n}日`}</span></a></div>`; };
-  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${g ? (g[1] ? progBar(`${l}の締切（やること）`, g[0] || 0, g[1] || 0) : '') : `<div class="muted dlm">${xs.length ? `${md(addD(we, 1))}から・4か月先まで` : ''}</div>`}
+  const pane = ([l, xs, g, max], i) => `<div class="dlp" data-i="${i}" aria-label="${l}の締切">${g ? (g[1] ? progBar(`${l}が期限のやること（終わった数／全部）`, g[0] || 0, g[1] || 0, '件') : '') : `<div class="muted dlm">${xs.length ? `${md(addD(we, 1))}から・4か月先まで` : ''}</div>`}
     ${xs.length ? sortP(xs).slice(0, max).map(row).join('') + (xs.length > max ? `<div class="muted dlm">ほか ${xs.length - max}件</div>` : '')
       : `<div class="dle">${l}の締切はありません${(() => { const nx = i < 2 && DL.up.find(x => x.d > (i ? we : t)); return nx ? `<span class="muted">次は ${md(nx.d)} ${esc(nx.t)}</span>` : ''; })()}</div>`}</div>`;
   const ti = S.dlTab | 0;
@@ -789,7 +804,7 @@ function syncShort() {
   return '同期中…';
 }
 const syncBadge = () => `<button class="sbadge" data-act="syncBadge" aria-label="同期の状態"><span class="sync ${syncCls()}" aria-hidden="true"></span><span class="sbt">${esc(syncShort())}</span></button>`;
-/* 取得状態の共通ルール 20261217zi：天気・電車・予定・ニュース・AI掲示板・家計簿の状態を「正常・古いデータ表示中・取得失敗」の3つにそろえる。
+/* 取得状態の共通ルール 20261217zj：天気・電車・予定・ニュース・AI掲示板・家計簿の状態を「正常・古いデータ表示中・取得失敗」の3つにそろえる。
    右上は、未更新・失敗のカードが1つでもあれば「同期済み」と出さず、失敗したもの・いちばん古いものを出す */
 const SRC_TO = 10e3;   // 10秒で「読み込み中」をやめて失敗の表示に（通信は続け、あとで届いたら差し替える）
 const srcSt = (at, fail, busy, max) => fail ? 'fail' : !at ? (busy ? 'busy' : '') : !busy && max && Date.now() - at > max ? 'old' : 'ok';
@@ -889,6 +904,11 @@ const EYE_OPEN = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3
 const EYE_SHUT = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const ky = n => `<span class="kkamt">${yen(n)}</span>`;
 const kkEye = c => { const h = kkHid(); return `<button class="kkeye${c ? ' ' + c : ''}" data-act="kkHide" aria-pressed="${h}" aria-label="${h ? '金額を表示' : '金額を隠す'}">${h ? EYE_SHUT : EYE_OPEN}</button>`; };
+/* 人前モード：予定名・締切・健康や支出の数値などを、ワンタップでぼかす（この端末だけ） 20261217zj */
+const pubOn = () => localStorage.getItem('hm_pub') === '1';
+const pubBtn = () => `<button class="icb pubb${pubOn() ? ' on' : ''}" data-act="pubTog" aria-pressed="${pubOn()}" aria-label="${pubOn() ? '人前モードを解除する' : '人前モード（予定名や数値を伏せる）'}">${pubOn() ? IC.eyeoff : IC.eye}</button>`;
+function pubApply() { document.documentElement.classList.toggle('pubm', pubOn()); }
+pubApply();
 function kkHideApply() { document.body.classList.toggle('hideAmt', kkHid()); }
 const parseYen = v => { const s = String(v ?? '').replace(/[，,\s]/g, ''); let m = s.match(/([\d.]+)万/); if (m) return Math.round(parseFloat(m[1]) * 10000); m = s.match(/([\d.]+)千/); if (m) return Math.round(parseFloat(m[1]) * 1000); m = s.match(/\d+/); return m ? +m[0] : null; };
 const exps = () => recs('shop').filter(r => r.t === 'exp');
@@ -1953,6 +1973,7 @@ function bmiCard(d) {
     <div class="bmm">${b != null ? `<b>${bmiLab(b)}</b><span class="muted">${md(lw.d)}の体重 ${lw.w}kg ÷ 身長${h}cm の2乗</span>` : '<span class="muted">体重を記録すると出ます</span>'}<span class="muted">普通体重は 18.5〜25 未満${b != null ? `（身長${h}cmなら ${Math.round(18.5 * (h / 100) ** 2 * 10) / 10}〜${Math.round(25 * (h / 100) ** 2 * 10) / 10}kg）` : ''}</span></div></div>
     <div class="row" style="margin-top:10px"><span class="muted">身長</span><input type="number" id="htIn" step="0.1" min="100" max="230" inputmode="decimal" value="${h}" aria-label="身長(cm)" style="max-width:110px"><span class="muted">cm</span><button class="btn sm" data-act="htSave">身長を保存</button></div></div></div>`;
 }
+const WA_GOAL = 8;   // 水の1日の目安（杯） 20261217zj
 const hv = h => { const k = h.hk || {}; return { w: h.w ?? k.weight, st: h.st ?? k.steps, sl: h.sl ?? k.sleep, fw: h.w == null && k.weight != null, fst: h.st == null && k.steps != null, fsl: h.sl == null && k.sleep != null }; };
 const fromIp = '<span class="ip">iPhone</span>';
 /* 健康タブで見ている日（null＝今日）。前の日の記録もここで切り替えて見る・直す */
@@ -1961,7 +1982,7 @@ const hDay = () => (S.hday && S.hday < today() ? S.hday : today());
 const HK_SC_DEF = 'ホームに健康を送る';
 const hkSc = () => localStorage.getItem('hm_hk_sc') || HK_SC_DEF;
 const hkRun = () => `shortcuts://run-shortcut?name=${encodeURIComponent(hkSc())}`;
-const hSum = h => { const v = hv(h), k = h.hk || {}; return [v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', k.kcal != null ? `${k.kcal.toLocaleString()}kcal` : '', v.sl ? `睡眠${v.sl}h` : '', v.w ? `${v.w}kg` : '', h.wa ? `水${h.wa}杯` : '', h.md ? MOODS[h.md - 1] : ''].filter(Boolean); };
+const hSum = h => { const v = hv(h), k = h.hk || {}; return [v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', k.kcal != null ? `活動消費${k.kcal.toLocaleString()}kcal` : '', v.sl ? `睡眠${v.sl}h` : '', v.w ? `${v.w}kg` : '', h.wa ? `水${h.wa}/${WA_GOAL}杯` : '', h.md ? MOODS[h.md - 1] : ''].filter(Boolean); };
 /* ===== 睡眠：「就寝」「起床」ボタンで時刻を記録（起きた日の記録に bed・wake・sl を入れる。寝ている間は 'cfg:sleep' に就寝時刻） ===== */
 const hm2m = s => { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const m2hm = m => `${Math.floor(m / 60) % 24}:${pad(m % 60)}`;
@@ -2016,7 +2037,7 @@ VIEWS.health = () => {
     ${isT ? `<div class="hka"><a class="btn sm pri" href="${hkRun()}" data-act="hkRun">ショートカットで更新</a><button class="lk" data-act="hkName">名前：${esc(hkSc())}</button></div>` : ''}
     ${k ? `<div class="hk">
       <div><b class="num">${k.steps != null ? k.steps.toLocaleString() : '-'}</b><span>歩数</span></div>
-      <div><b class="num">${k.kcal != null ? k.kcal.toLocaleString() : '-'}</b><span>消費kcal</span></div>
+      <div><b class="num">${k.kcal != null ? k.kcal.toLocaleString() : '-'}</b><span>活動消費kcal</span></div>
       <div><b class="num">${k.distance ?? '-'}</b><span>距離(km)</span></div></div>
       ${k.workouts ? `<div class="muted" style="margin-top:8px;white-space:pre-line">ワークアウト：${esc(k.workouts)}</div>` : ''}
       <div class="muted" style="margin-top:8px">受け取り ${new Date(k.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${k.weight != null ? ` · 体重 ${k.weight}kg` : ''}</div>`
@@ -2031,7 +2052,7 @@ VIEWS.health = () => {
   ${nav}
   ${hkCard}
   <div class="hgrid">
-    <div class="hbox"><div class="l">${IC.drop}水分</div><div class="v num">${wa}<small>杯</small></div>
+    <div class="hbox"><div class="l">${IC.drop}水分</div><div class="v num">${wa}<small>/${WA_GOAL}杯</small></div>
       <div class="step"><button data-act="water" data-v="-1" aria-label="1杯減らす">−</button><button data-act="water" data-v="1" aria-label="1杯増やす">＋</button></div>
       <div class="cups">${Array.from({ length: 8 }, (_, i) => `<i class="${i < wa ? 'on' : ''}"></i>`).join('')}</div></div>
     <div class="hbox"><div class="l">${IC.moon}睡眠${v.fsl ? fromIp : ''}</div><div class="v num">${v.sl ?? '-'}<small>時間</small></div><input type="number" step="0.5" min="0" max="16" inputmode="decimal" data-h="sl" value="${h.sl ?? ''}" placeholder="${v.fsl ? v.sl : '例 7'}" aria-label="睡眠時間"></div>
@@ -3103,6 +3124,9 @@ async function rmLoadDiary() {
 }
 const rmCfg = () => { const c = get('health', 'rm:cfg'); return { name: 'リュウ', name2: 'タイガ', auto: true, tasks: RM_TASKS, ...(c || {}) }; };
 const rmX = () => recs('health').filter(r => r.t === 'rmx');
+// 毎日の「+○pt」は箱庭のポイントにたまり、たまると次の家具やおでかけが届く（自動で交換しない設定なら交換できる） 20261217zj
+const rmTodayPt = (t = today()) => rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0);
+const rmNextTx = (g = rmGoal(), b = rmBal()) => !g ? '' : g.p > b ? `あと${g.p - b}ptで「${g.name}」が${rmCfg().auto ? '箱庭に届きます' : '交換できます'}` : `「${g.name}」と交換できます`;
 const rmB = () => recs('health').filter(r => r.t === 'rmb');
 const rmBal = () => rmX().reduce((s, r) => s + (+r.p || 0), 0) - rmB().reduce((s, r) => s + (+r.p || 0), 0);
 const rmOwn = id => !!get('health', 'rm:b:' + id);
@@ -4168,7 +4192,7 @@ VIEWS.room = () => {
     const rw = (k, v) => `<div class="rmhr"><span class="muted">${k}</span><b>${v}</b></div>`;
     night = `<div class="card"><div class="pad"><h3 class="rmh">今日のまとめ</h3><p class="muted rmnote">${esc(c.name)}が今日をふりかえっています。おやすみ前にどうぞ。</p><div class="rmbd">
       ${rw('ポイント', `+${todayPts}pt`)}${rw('歩数', L.st ? `${L.st.toLocaleString()}歩` : 'まだ記録なし')}${w && w.todayTotal ? rw('英単語', `${w.todayDone}/${w.todayTotal}語`) : ''}
-      ${rw('作った料理', L.meals.length ? esc(L.meals.map(m => m.n).join('・')) : 'なし')}${rw('ふりかえり', RMD.day === t && RMD.ok ? '書いた' : 'まだ')}
+      ${rw('作った料理', L.meals.length ? esc(L.meals.map(m => m.n).join('・')) : 'なし')}${rw('ふりかえり', RMD.day === t && RMD.ok ? '記入済み' : diaWhen())}
       ${spend != null ? rw('今日の支出', kkHid() ? '（非表示）' : `<span class="kkamt">${spend.toLocaleString()}円</span>`) : ''}</div></div></div>`;
   }
   // 箱庭に飾っているもの（ほかのデータから）
@@ -4913,9 +4937,9 @@ function dueTag(d, t = today()) {
   const n = Math.round((pd(d) - pd(t)) / 864e5);
   return `<span class="dn ${n <= 0 ? 'r' : n <= 2 ? 'o' : ''}">${n < 0 ? '期限切れ' : n === 0 ? '今日まで' : n === 1 ? '明日まで' : `あと${n}日`}</span>`;
 }
-function progBar(l, a, b) {
+function progBar(l, a, b, u = '') {
   const pc = b ? Math.round(a / b * 100) : 0;
-  return `<div class="pg"><div class="pgh"><span>${l}</span><b class="num">${b ? `${a}/${b}` : '—'}</b></div><div class="pgb" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}"><i style="width:${pc}%"></i></div></div>`;
+  return `<div class="pg"><div class="pgh"><span>${l}</span><b class="num">${b ? `${a}/${b}${u}` : '—'}</b></div><div class="pgb" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}"><i style="width:${pc}%"></i></div></div>`;
 }
 /* ===== クイックアクション（よく使う操作をワンタップで） ===== */
 const QUICK = [
@@ -4926,14 +4950,18 @@ const QUICK = [
   { k: 'nk', l: '乗り換え', ic: 'nav', href: NORIKAE_URL },
   { k: 'wd', l: '英単語', ic: 'book', href: '#words', same: 1 },
 ];
-const quickHtml = () => `<div class="qa" role="group" aria-label="クイックアクション">${QUICK.map(q => q.href
+// 「電車を決める」は出発時刻カード、「英単語」は目標・習慣カードが出ているときは重ねない 20261217zj
+const qDup = k => { try { const c = widCfg(), on = w => c.ids.includes(w) && !c.hide.includes(w); return (k === 'dep' && on('dep')) || (k === 'wd' && on('habit')); } catch (e) { return false; } };
+const quickHtml = () => `<div class="qa" role="group" aria-label="クイックアクション">${QUICK.filter(q => !qDup(q.k)).map(q => q.href
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zi =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zj =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.sun = IC.sun || WXI.sun;
+IC.eye = IC.eye || P('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+IC.eyeoff = IC.eyeoff || P('<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>');
 IC.shoe = IC.shoe || P('<path d="M4 16l1-7 4 1 2 3 6 1a3 3 0 013 3v1H4z"/><path d="M4 19h16"/>');
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
 IC.link = IC.link || P('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>');
@@ -4942,17 +4970,20 @@ const hxCfg = (k, def) => { const r = get('health', 'cfg:' + k); return r && Arr
 const hxSet = (k, items) => put('health', { id: 'cfg:' + k, t: 'hmcfg', items, at: Date.now() });
 /* 各カードの「いつの内容か」「読めなかったか」（ホームで分かるように。設定のエラーの記録とは別） */
 const upAt = at => { if (!at) return ''; const d = new Date(at); return (ymd(d) === today() ? '' : md(ymd(d)) + ' ') + d.toTimeString().slice(0, 5); };
-// 3つの状態にそろえる 20261217zi：正常「○:○○」・古いデータ表示中（最終取得）・取得失敗（最終取得）。max より古ければ「古いデータ」
+// 古いデータ・取得失敗のときは、いつのデータかに加えて「何時間前か」も出す 20261217zj
+const upAgo = at => { if (!at) return ''; const m = Math.floor((Date.now() - at) / 60e3); return m < 10 ? '' : m < 60 ? `・${m}分前` : m < 1440 ? `・${Math.floor(m / 60)}時間前` : `・${Math.floor(m / 1440)}日前`; };
+const upAtA = at => upAt(at) + upAgo(at);
+// 3つの状態にそろえる 20261217zj：正常「○:○○」・古いデータ表示中（最終取得）・取得失敗（最終取得）。max より古ければ「古いデータ」
 const failTx = e => !e || /^(更新できませんでした|読めませんでした|読み込めませんでした)$/.test(e) ? '取得失敗' : e;
-const upSt = (at, err, act, max) => err ? `<small class="tdt bad">${esc(failTx(err))}${at ? `（最終取得 ${upAt(at)}）` : ''}</small>` : at && max && Date.now() - at > max ? `<small class="tdt old">古いデータ表示中（最終取得 ${upAt(at)}）</small>` : at ? `<small class="muted num tdt">${upAt(at)}</small>` : '';
-const upLine = (at, err, act) => (at || err) ? `<div class="hxup ${err ? 'bad' : ''}">${err ? `${esc(failTx(err))}${at ? `（最終取得 ${upAt(at)}）` : ''}${act ? ` <button class="lnk" data-act="${act}">再試行</button>` : ''}` : `${upAt(at)} 更新`}</div>` : '';
+const upSt = (at, err, act, max) => err ? `<small class="tdt bad">${esc(failTx(err))}${at ? `（最終取得 ${upAtA(at)}）` : ''}</small>` : at && max && Date.now() - at > max ? `<small class="tdt old">古いデータ表示中（最終取得 ${upAtA(at)}）</small>` : at ? `<small class="muted num tdt">${upAt(at)}</small>` : '';
+const upLine = (at, err, act) => (at || err) ? `<div class="hxup ${err ? 'bad' : ''}">${err ? `${esc(failTx(err))}${at ? `（最終取得 ${upAtA(at)}）` : ''}${act ? ` <button class="lnk" data-act="${act}">再試行</button>` : ''}` : `${upAt(at)} 更新`}</div>` : '';
 /* 習慣の「できた」を1か所で決める（今日のまとめ・おつかれさま・ひとことも同じ答えになる） */
 const habOk = (id, d = today()) => { const h = habList().find(x => x.id === id); return !!h && habDone(h, d); };
 /* 今日まだのこと（ワンタップで始める）と、できたこと */
 function todoNow(t = today()) {
   const T = [], D = [], ws = (() => { try { return wordStats(); } catch (e) { return null; } })(), cs = (() => { try { return codeStats(cLang()); } catch (e) { return null; } })(), st = +(hv(get('health', t) || {}).st || 0);
-  (habOk('a_words', t) ? D : T).push(['book', ws && ws.todayTotal ? `英単語 ${ws.todayDone}/${ws.todayTotal}` : '英単語', '#words', ws && ws.due ? `復習 ${ws.due}` : '']);
-  if (cs && cs.todayTotal) (cs.todayDone >= cs.todayTotal ? D : T).push(['code', `コード学習 ${cs.todayDone}/${cs.todayTotal}`, '#code', cs.due ? `復習 ${cs.due}` : '']);
+  (habOk('a_words', t) ? D : T).push(['book', ws && ws.todayTotal ? (ws.todayDone ? `英単語 ${ws.todayDone}/${ws.todayTotal}` : `英単語 ${ws.todayTotal}語`) : '英単語', '#words', ws && ws.due ? `復習 ${ws.due}` : '']);
+  if (cs && cs.todayTotal) (cs.todayDone >= cs.todayTotal ? D : T).push(['code', cs.todayDone ? `コード学習 ${cs.todayDone}/${cs.todayTotal}` : `コード学習 ${cs.todayTotal}問`, '#code', cs.due ? `復習 ${cs.due}` : '']);
   (habOk('a_diary', t) ? D : T).push(['edit', 'ふりかえり', SCHEDULE_URL, '', '書く']);
   (habOk('a_gym', t) ? D : T).push(['heart', '筋トレ', '#health', '']);
   (habOk('a_steps', t) ? D : T).push(['shoe', st ? `${st.toLocaleString()}歩` : '8,000歩', '', st && st < 8000 ? `あと${(8000 - st).toLocaleString()}歩` : '']);
@@ -4963,7 +4994,7 @@ const goBtn = ([ic, l, u, sub, go], t = today()) => { const in1 = `${IC[ic] || I
   if (!u) return `<span class="gob na">${in1}</span>`;
   if (u[0] === '!') return `<button class="gob" data-act="habTog" data-id="${esc(u.slice(1))}" data-d="${t}" aria-pressed="false">${in1}<i>できた</i></button>`;
   return `<a class="gob" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${in1}<i>${go || '始める'}</i></a>`; };
-// 18〜21時は「今すぐの1〜2件」を大きく、残りは畳む（「ほかN件」で開く） 20261217zi
+// 18〜21時は「今すぐの1〜2件」を大きく、残りは畳む（「ほかN件」で開く） 20261217zj
 const todoEve = (n = new Date()) => n.getHours() >= 18 && n.getHours() < 21;
 const todoStrip = (n = new Date()) => { const { T, D } = todoNow(), ev = todoEve(n), sh = ev && !S.todoAll ? T.slice(0, 2) : T, more = T.length - sh.length;
   return `<div class="gol">${T.length ? `<div class="gok">${ev ? '今日やること・今すぐの分（21時まで）' : '今日やること'}</div><div class="gor${ev ? ' now' : ''}">${sh.map(x => goBtn(x)).join('')}${more ? `<button class="gom" data-act="todoAll" aria-expanded="false">ほか${more}件</button>` : ev && S.todoAll && T.length > 2 ? '<button class="gom" data-act="todoAll" aria-expanded="true">たたむ</button>' : ''}</div>` : '<div class="gok">今日の分はぜんぶできました</div>'}${D.length ? `<div class="god">${IC.check}できた：${D.map(x => esc(x[1])).join('・')}</div>` : ''}</div>`; };
@@ -4992,21 +5023,22 @@ function daySum(t = today()) {
   return { pts: rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0), st: hv(get('health', t) || {}).st, kg: hv(get('health', t) || {}).w,
     meals: rmMeals(t), words: w && w.todayTotal ? w : null, diary: habOk('a_diary', t), gym: habOk('a_gym', t), stepOk: habOk('a_steps', t), wordOk: habOk('a_words', t), spend: hxSpend(t) };
 }
+const diaWhen = (n = new Date()) => n.getHours() < 21 && n.getHours() >= 5 ? '21時から書けます' : 'まだ書いていません';
 function daySumRows(s, done) {
   // できたことは ✓ つきで控えめに、まだのことは「始める」でそのアプリへ（done のときは、できたことだけ。「始める」は置かない）
   const rw = (k, v, ok, u, gl = '始める') => `<div class="hxr ${ok === true ? 'ok' : ok === false ? 'no' : ''}"><span class="muted">${k}</span><b>${ok === true ? IC.check : ''}${v}${ok === false && u ? ` <a class="lnk hxgo" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${gl}</a>` : ''}</b></div>`;
   if (done) return doneRows();
   return rw('ポイント', `+${s.pts}pt`) + rw('歩数', s.st ? `${(+s.st).toLocaleString()}歩${s.stepOk ? '（8,000歩 達成）' : ''}` : 'まだ記録なし', s.stepOk ? true : undefined) + (s.words ? rw('英単語', `${s.words.todayDone}/${s.words.todayTotal}語`, !!s.wordOk, '#words') : '')
-    + rw('作った料理', s.meals.length ? esc(s.meals.map(m => m.n).join('・')) : 'なし') + rw('筋トレ', s.gym ? 'した' : 'なし', !!s.gym, '#health') + rw('ふりかえり', s.diary ? '書いた' : 'まだ', !!s.diary, SCHEDULE_URL, '書く')
+    + rw('作った料理', s.meals.length ? esc(s.meals.map(m => m.n).join('・')) : 'なし') + rw('筋トレ', s.gym ? 'した' : 'なし', !!s.gym, '#health') + rw('ふりかえり', s.diary ? '記入済み' : diaWhen(), !!s.diary, SCHEDULE_URL, '書く')
     + (s.spend != null ? rw('今日の支出', `<span class="kkamt">${s.spend.toLocaleString()}円</span>`) : '');
   function doneRows() {
     const R = [];
-    if (s.pts) R.push(rw('ポイント', `+${s.pts}pt`));
+    if (s.pts) { let nx = ''; try { nx = rmNextTx(); } catch (e) { } R.push(rw('ポイント', `+${s.pts}pt${nx ? `<small class="muted">（箱庭のポイントに入ります・${esc(nx)}）</small>` : ''}`)); }
     if (s.stepOk) R.push(rw('歩数', `${(+s.st).toLocaleString()}歩（8,000歩 達成）`, true));
     if (s.words && s.wordOk) R.push(rw('英単語', `${s.words.todayDone}/${s.words.todayTotal}語`, true));
     if (s.meals.length) R.push(rw('作った料理', esc(s.meals.map(m => m.n).join('・')), true));
     if (s.gym) R.push(rw('筋トレ', 'した', true));
-    if (s.diary) R.push(rw('ふりかえり', '書いた', true));
+    if (s.diary) R.push(rw('ふりかえり', '記入済み', true));
     let ex = []; try { ex = todoNow().D.filter(x => x[0] === 'code' || x[0] === 'check').map(x => x[1]); } catch (e) { }
     if (ex.length) R.push(rw('ほかにできた', esc(ex.join('・')), true));
     if (s.spend != null) R.push(rw('今日の支出', `<span class="kkamt">${s.spend.toLocaleString()}円</span>`));
@@ -5015,8 +5047,25 @@ function daySumRows(s, done) {
 }
 
 /* 1. 締切が今日・明日のときは、ホームの上に大きく */
+const DL_BIG = /修論|修士論文|卒論|卒業論文|論文|審査|発表|公聴会|学会|原稿|最終報告|本提出|試験|面接|入社/;
+const DL_MS = [30, 14, 7, 3, 2, 1, 0];   // 強く出す節目（あと○日）
+const dlNet = (t, d) => { let n = 0; for (let x = t; x < d && n < 400; x = addD(x, 1)) { const md0 = x.slice(5); if (!((DL && DL.hol) || {})[x] && !(md0 >= '12-29' || md0 <= '01-03')) n++; } return n; };
+const dlAck = () => { try { return JSON.parse(localStorage.getItem('hm_dlack') || '{}'); } catch (e) { return {}; } };
+function dlHeavyHtml() {
+  const t = today(); if (!DL || !DL.up) return '';
+  const xs = DL.up.filter(x => x.d > addD(t, 1) && x.d <= addD(t, 60) && (DL_BIG.test(x.t) || x.p === 'high')).slice(0, 2);   // 今日・明日の分は下の大表示に出る if (!xs.length) return '';
+  const A = dlAck();
+  return `<div class="dlhv">${xs.map(x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), net = dlNet(t, x.d), ms = DL_MS.includes(n), k = (x.key || x.t) + '|' + n, ack = A[k], strong = ms && !ack;
+    return `<div class="dlhr${strong ? ' st' : ' q'}">${IC.flag}<span><b>${esc(x.t)}</b>${DL_BIG.test(x.t) ? '<i class="dlhk">大きな締切</i>' : '<i class="dlhk">優先度：高</i>'}<small class="num">${md(x.d)}・${n === 0 ? '今日' : `あと${n}日`}${n > 0 && net !== n ? `（祝日・年末年始を除くと${net}日）` : ''}</small></span>${strong ? `<button class="lnk" data-act="dlAck" data-k="${esc(k)}">確認した</button>` : ''}</div>`; }).join('')}</div>`;
+}
 function dlBigHtml() {
   const t = today(); if (!DL || DL.day !== t || !DL.up) return '';
+  return dlHeavyHtml() + dlBigMain();
+}
+// 今日・明日の締切が大きく出ているときは、秘書メモで同じ締切をくり返さない
+const dlBigOn = () => { try { const c = widCfg(); return c.ids.includes('dlbig') && !c.hide.includes('dlbig') && !!DL && DL.day === today() && DL.up.some(x => x.d === today() || x.d === addD(today(), 1)); } catch (e) { return false; } };
+function dlBigMain() {
+  const t = today();
   const xs = DL.up.filter(x => x.d === t || x.d === addD(t, 1)); if (!xs.length) return '';
   const td = xs.filter(x => x.d === t).length;
   return `<a class="dlbig ${td ? 'r' : ''}" href="${SCHEDULE_URL}" target="_blank" rel="noopener"><span class="dbk">${IC.flag}${td ? `今日が締切 ${td}件` : '明日が締切'}${td && xs.length > td ? `・明日 ${xs.length - td}件` : ''}</span>
@@ -5051,7 +5100,7 @@ function wkHtml() {
   const need = goal ? Math.max(0, goal.p - rmBal()) : 0;
   const rew = allDone ? ['今週の締切はぜんぶ終わりました。おつかれさまでした', 'celebration', 'お祝いの動画'] : wkend ? ['週末です。今週の分をふりかえって、ひと休みしましょう', 'onsen', 'ひと休みの動画'] : null;
   return hxHead('bars', '今週の進み具合', `<span class="muted num">${md(ws)}〜${md(addD(ws, 6))}</span>`) + `<div class="pad hxp">
-    ${progBar('今週の締切（やること）', g[0] || 0, g[1] || 0)}${hb[1] ? progBar('今週の習慣', hb[0], hb[1]) : ''}
+    ${progBar('今週が期限のやること（終わった数／全部）', g[0] || 0, g[1] || 0, '件')}${hb[1] ? progBar('今週の習慣（できた回数／全部）', hb[0], hb[1], '回') : ''}
     <div class="wkd">${days.map((d, i) => `<span class="${d === t ? 'td' : ''} ${pts[i] ? 'on' : ''}"><small>${WD_JP[pd(d).getDay()]}</small><b class="num">${pts[i] == null ? '' : pts[i]}</b></span>`).join('')}</div>
     <div class="muted hxs">今週のポイント <b class="num">${sum}</b>pt${goal ? `・${need ? `あと <b class="num">${need}</b>pt で「${esc(goal.name)}」` : `「${esc(goal.name)}」と交換できます`}` : ''}</div>
     ${rew ? `<div class="wkr">${IC.gift}<span>${rew[0]}</span><button class="btn sm" data-act="rmVid" data-k="${rew[1]}">${rew[2]}</button></div>` : ''}</div>`;
@@ -5085,7 +5134,7 @@ function secItems() {
   const t = today(), n = new Date(), h = n.getHours(), L = [], wd = pd(t).getDay();
   if (DL && DL.day === t) {
     if (DL.over) L.push(['flag', `期限切れのやることが ${DL.over}件あります`, SCHEDULE_URL, 'r']);
-    const td = DL.up.filter(x => x.d === t); if (td.length) L.push(['flag', `今日が締切：${td.slice(0, 2).map(x => x.t).join('、')}${td.length > 2 ? ` ほか${td.length - 2}件` : ''}`, SCHEDULE_URL, 'r']);
+    const td = DL.up.filter(x => x.d === t); if (td.length && !dlBigOn()) L.push(['flag', `今日が締切：${td.slice(0, 2).map(x => x.t).join('、')}${td.length > 2 ? ` ほか${td.length - 2}件` : ''}`, SCHEDULE_URL, 'r']);
     priList().filter(priOn).slice(0, 2).forEach(x => L.push(['star', `★ ${x.t}${x.d ? `（${md(x.d)}まで）` : ''}`, SCHEDULE_URL]));
   }
   const tm = depPlan(addD(t, 1)); if (h >= 18 && !tm.tr && wd !== 6) L.push(['train', '明日乗る電車がまだ決まっていません', '#dep']);
@@ -5138,7 +5187,7 @@ VIEWS.memories = () => {
 function otsuHtml(n = new Date()) {
   const h = n.getHours(); if (h < 17 || h >= 21 || localStorage.getItem('hm_otsu') === today()) return '';
   const s = daySum(), k = s.meals.length ? 'pudding' : (+s.st || 0) >= 8000 ? 'sakura' : s.diary ? 'diary' : 'onsen';
-  // できたことだけを並べる枠（まだのことの「始める」は「目標・習慣」の今日やることへ） 20261217zi
+  // できたことだけを並べる枠（まだのことの「始める」は「目標・習慣」の今日やることへ） 20261217zj
   return hxHead('smile', 'おつかれさま', `<button class="lnk" data-act="otsuX">今日はとじる</button>`) + `<div class="pad hxp"><div class="muted hxs" style="margin:0 0 6px">今日もおつかれさまでした。今日できたことです。</div><div class="hxsum">${daySumRows(s, true)}</div>
     <div class="row hxbtn"><button class="btn sm pri" data-act="rmVid" data-k="${k}">${IC.sparkle}よちりゅうの「${esc(RM_VIDS[k])}」</button></div></div>`;
 }
@@ -5242,7 +5291,11 @@ function habAuto(h, d) {
   if (!h.auto) return false;
   if (get('health', `rm:x:${d}:${h.id}`)) return true;
   if (h.id === 'a_diary' && RMW.day === today() && RMW.ok && RMW.ok[d]) return true;
-  if (d !== today()) return false; const a = RM_AUTO.find(x => x.id === h.id); try { return !!(a && a.ok()); } catch (e) { return false; }
+  if (d !== today()) { try {
+    if (h.id === 'a_steps') return +(hv(get('health', d) || {}).st || 0) >= 8000;
+    if (h.id === 'a_words') return Object.values(WSETS).some(x => { const r = get('words', x.day + d); return !!(r && Array.isArray(r.list) && r.list.length && r.list.every(id => { const w = get('words', id); return !!w && (!w.first || w.first <= d); })); });
+  } catch (e) { } return false; }
+  const a = RM_AUTO.find(x => x.id === h.id); try { return !!(a && a.ok()); } catch (e) { return false; }
 }
 function habDone(h, d) {
   const r = get('health', `hb:${d}:${h.id}`);
@@ -5275,7 +5328,7 @@ function linksHtml() {
 const FUN_RE = /旅行|ライブ|帰省|飲み|映画|誕生|記念|休み|遊び|デート|フェス|温泉|ディズニー|USJ|観戦|コンサート|卒業|打ち上げ|ごほうび|ご褒美|忘年会|新年会|パーティ/;
 function funHtml() {
   const t = today(), xs = hxCfg('fun', []).filter(x => x && x.n && x.d >= t).sort((a, b) => a.d.localeCompare(b.d));
-  const sug = ((DL && DL.ev) || []).filter(e => FUN_RE.test(e.t) && e.d >= t && !xs.some(x => x.d === e.d && x.n === e.t)).slice(0, 2);
+  const sug = [...((DL && DL.fun) || []).map(x => ({ d: x.d, t: x.t })), ...((DL && DL.ev) || []).filter(e => FUN_RE.test(e.t))].filter((e, i, a) => e.d >= t && !xs.some(x => x.d === e.d && x.n === e.t) && a.findIndex(y => y.d === e.d && y.t === e.t) === i).slice(0, 2);
   if (!xs.length && !sug.length) return hxEmpty('gift', 'ご褒美・楽しみな予定', '入れると「あと○日」を数えます', 'funEdit');
   return hxHead('gift', 'ご褒美・楽しみな予定', `<button class="lnk" data-act="funEdit">${xs.length ? '編集' : '追加'}</button>`) + `<div class="pad hxp">
     ${xs.slice(0, 3).map(x => `<div class="funr ${x.d === t ? 'td' : ''}"><b>${esc(x.n)}</b><span class="muted num">${md(x.d)}</span><span class="fn num">${hxLeft(x.d)}</span></div>`).join('')}
@@ -5305,13 +5358,13 @@ function fixedHtml() {
 /* 夜モードの上の枠（並びの外。21〜5時） */
 function niteHtml() {
   const s = daySum();
-  // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261217zi
+  // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261217zj
   let prep = '';
   try { const I = wearInfo(), p = depPlan(I.d), lab = I.d === today() ? '今日' : '明日', on = bringChk(I.d).filter(x => I.items.includes(x)).length;
     prep = `<div class="ntp"><div class="ntk">${lab}の準備</div>
       <button class="ntr" data-act="depOpen" data-v="${I.d}">${IC.clock}<span>${p.tr && tmOk(p.leave) ? `次の出発：${lab} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}の電車${p.dest ? '・' + esc(p.dest) : ''}）` : `${lab}乗る電車はまだ決まっていません`}</span>${IC.right}</button>
       ${I.tips.length ? `<div class="ntr na">${IC.sun}<span>${esc(I.tips.slice(0, 2).join('・'))}</span></div>` : ''}
-      <button class="btn sm pri ntb" data-act="bringGo" data-v="${I.d}">${IC.check}持ち物をチェック（${on}/${I.items.length}）</button></div>`; } catch (e) { }
+      <button class="btn sm pri ntb" data-act="bringGo" data-v="${I.d}">${IC.check}持ち物をチェック（${on ? `${on}/${I.items.length}` : `${I.items.length}つ`}）</button></div>`; } catch (e) { }
   return `<div class="dlbox nite-h" id="niteBox" data-ht="home"><div class="dlh"><b>${IC.moon}おやすみ前の時間</b><span></span><button class="lnk" data-act="niteOff">今夜はやめる</button></div><div class="pad hxp">
     ${prep}<div class="hxsum">${daySumRows(s, true)}</div>
     <div class="row hxbtn"><a class="btn sm pri" href="${SCHEDULE_URL}" target="_blank" rel="noopener">${IC.book}${s.diary ? 'ふりかえりを見る' : '日記を書く'}</a><button class="btn sm" data-act="rmVid" data-k="sleeping">${IC.sparkle}よちりゅうの「寝る」</button>${hqVidK() !== 'sleeping' ? `<button class="btn sm" data-act="rmVid" data-k="${hqVidK(new Date(new Date().setHours(12)))}">${esc(RM_VIDS[hqVidK(new Date(new Date().setHours(12)))] || '')}の動画</button>` : ''}<a class="btn sm" href="#room">${IC.house}箱庭</a></div>
@@ -5392,7 +5445,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zi：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zj：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5614,7 +5667,7 @@ function shSheet() {
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="shSave">${IC.check}保存</button></div></div></div>`);
 }
 
-/* 今日のまとめ：外の条件だけ（天気・電車・次の出発・今日の予定）。やることは「目標・習慣」の今日やることへ 20261217zi
+/* 今日のまとめ：外の条件だけ（天気・電車・次の出発・今日の予定）。やることは「目標・習慣」の今日やることへ 20261217zj
    「今日の予定：なし」「次の出発」「取得失敗」ははっきり分ける（もとの天気・運行情報・出発時刻のカードはそのまま） */
 function todHtml() {
   const t = today(), n = new Date(), L = wxLoc(t), wd = wxDay(t);
@@ -5622,13 +5675,13 @@ function todHtml() {
     return !u ? `<div class="tdr ${c}">${in1}</div>` : u[0] === '@' ? `<button class="tdr ${c}" data-act="depOpen" data-v="${u.slice(1)}">${in1}${IC.right}</button>` : `<a class="tdr ${c}" href="${u}" target="_blank" rel="noopener">${in1}${IC.right}</a>`; };
   const wxF = !!(S.wxErr && wxOld()), wxSt = S.wx ? upSt(S.wx.at, wxF ? '取得失敗' : '', 'wxRetry', 90 * 60e3) : '';
   let wv, wic = WXI.sun;
-  if (!wd) wv = wxBusy || !S.wx && !S.wxErr ? '読み込み中…' : '<b class="bad">取得失敗</b>';
+  if (!wd) wv = wxBusy ? (S.wx ? `更新中…（前回 ${upAt(S.wx.at)}）` : '読み込み中…') : !S.wx && !S.wxErr ? '読み込み中…' : '<b class="bad">取得失敗</b>';
   else { wic = WXI[wd.ic] || WXI.sun; wv = `${esc(wd.tx)} <b class="num">${rnd(wd.hi)}°</b> / ${rnd(wd.lo)}°・雨 ${rnd(wd.pr)}%${wd.now != null ? `・いま ${rnd(wd.now)}°` : ''}<small class="muted">${esc(WX_LOC[L].n)}</small>`; }
   const tr = pass ? trSum() : null, tiF = !!(pass && TI && (TI.err || TI.slow));
   // 次の出発（今日の電車が過ぎていれば明日）。持ち物チェックへ1タップ
   const p = depTarget(n), dd = p.d === t ? '今日' : p.d === addD(t, 1) ? '明日' : md(p.d), late = p.d === t ? depDelay(p) : '';
   const dv = p.tr ? `${dd} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}の電車${p.dest ? '・' + esc(p.dest) : ''}）${late ? '・遅れあり、10分早めに' : ''}` : `${dd}の電車はまだ決まっていません`;
-  let bp = ''; if (p.tr) { try { const I = wearInfo(n); if (I.d === p.d) { const on = bringChk(I.d).filter(x => I.items.includes(x)).length; bp = `<button class="hqv" data-act="bringGo" data-v="${I.d}" aria-label="${dd}の持ち物をチェック">${IC.check}<span>持ち物 ${on}/${I.items.length}</span></button>`; } } catch (e) { } }
+  let bp = ''; if (p.tr) { try { const I = wearInfo(n); if (I.d === p.d) { const on = bringChk(I.d).filter(x => I.items.includes(x)).length; bp = `<button class="hqv" data-act="bringGo" data-v="${I.d}" aria-label="${dd}の持ち物をチェック">${IC.check}<span>持ち物 ${on ? `${on}/${I.items.length}` : `${I.items.length}つ`}</span></button>`; } } catch (e) { } }
   const depRow = bp ? `<div class="tdr tdw${late ? ' bad' : ''}"><button class="tdb" data-act="depOpen" data-v="${p.d}">${IC.clock}<span class="tdk">次の出発</span><span class="tdv">${dv}</span></button>${bp}</div>` : row(IC.clock, '次の出発', dv, '@' + p.d, late ? 'bad' : '');
   // 今日の予定：このあとの予定だけ。なければ「今日はなし」で1行に閉じる（次の予定を小さく添える）。読めないときは「取得失敗」
   const dlF = !!((dlErr && dlErr !== 'ログインすると表示します') || S.dlSlow);
@@ -5639,7 +5692,7 @@ function todHtml() {
     const nowHm = n.toTimeString().slice(0, 5), es = (DL.ev || []).filter(e => e.d === t), rem = es.filter(e => !e.tm || e.tm > nowHm), dn = (DL.up || []).filter(x => x.d === t).length;
     if (rem.length) ev = rem.slice(0, 2).map(e => `${e.tm ? `<b class="num">${e.tm}</b> ` : ''}${esc(e.t)}`).join('、') + (rem.length > 2 ? ` ほか${rem.length - 2}件` : '') + (dn ? `・締切 ${dn}件` : '');
     else { const nx = (DL.ev || []).filter(e => e.d > t).sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || '')))[0]; evC = 'ok';
-      ev = (es.length ? '今日はこのあとなし' : '今日はなし') + (dn ? `・締切 ${dn}件` : '') + (nx ? `<small class="muted">次：${nx.d === addD(t, 1) ? '明日' : md(nx.d)} ${nx.tm ? nx.tm + ' ' : ''}${esc(nx.t)}</small>` : ''); }
+      ev = (es.length ? '今日の予定はこのあとありません' : '今日の予定はありません') + (dn ? `・締切 ${dn}件` : '') + (nx ? `<small class="muted">${nx.d === addD(t, 1) ? '明日' : md(nx.d)}の予定：${nx.tm ? nx.tm + ' ' : ''}${esc(nx.t)}</small>` : ''); }
     evSt = upSt(DL.at, dlF ? (dlAuth ? 'スケジュールのパスワードが違います' : '取得失敗') : '', 'dlRef', 30 * 60e3);
   }
   const vid = hqAct(n) && typeof hqVidBtn === 'function' ? hqVidBtn() : '';
@@ -5650,8 +5703,18 @@ function todHtml() {
     + depRow + row(IC.cal, '予定', ev, SCHEDULE_URL, evC, evSt) + `</div>`
     + (rb ? `<div class="tdf">${rb}</div>` : '');
 }
-const HX2_W = { today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
-const HX2_N = { today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み' };
+// 料理・教養：日替わりで1行。開くと今日のレシピと教養をひとつずつ 20261217zj
+function dailyHtml() {
+  let r = null, k = null; try { r = todayRecipe(); } catch (e) { } try { k = kyDay(today())[0]; } catch (e) { }
+  if (!r && !k) return '';
+  const line = [r ? `料理：${esc(r.name)}` : '', k ? `教養：${esc(k.t)}` : ''].filter(Boolean).join('／');
+  if (!S.dailyOpen) return `<!--hx0--><button class="hx0l" data-act="dailyTog" aria-expanded="false">${IC.chef || ''}<b>料理・教養</b><span>${line}</span>${IC.right}</button>`;
+  return hxHead('chef', '料理・教養（日替わり）', `<button class="lnk" data-act="dailyTog" aria-expanded="true">たたむ</button>`) + `<div class="pad hxp">
+    ${r ? `<a class="secr" href="#food">${IC.chef || ''}<span><b>${esc(r.name)}</b><small class="muted">${r.min ? `${r.min}分・` : ''}${esc((r.tags || []).slice(0, 2).join('・'))}</small></span>${IC.right}</a>` : ''}
+    ${k ? `<a class="secr" href="#kyoyo">${IC.book}<span><b>${esc(k.l)}：${esc(k.t)}</b><small class="muted">${esc(k.sub || '')}</small></span>${IC.right}</a>` : ''}</div>`;
+}
+const HX2_W = { daily: () => hxBox('dailyBox', dailyHtml()), today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
+const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み' };
 Object.assign(ACT, {
   pplEdit: a => pplSheet(a.dataset.id),
   pplG: a => { S.pplg = a.dataset.v || ''; render(); },
@@ -5683,7 +5746,7 @@ Object.assign(ACT, {
 
 /* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
 const WID_N = { clock: '時計・天気・運行情報', quick: 'クイックアクション', search: 'ホーム全体を検索', dl: '直近の締切（今日・今週）', dep: '出発時刻', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '体重のお知らせ', anniv: '記念日', dia: 'ふりかえり', hq: '今日のひとこと', ...HX_N, ...HX2_N };
-const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today'];
+const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily'];
 const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...(xs.length && !xs.includes('dlbig') ? ['dlbig'] : []), ...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
 function widSheet() {
   const c = widCfg(), n = c.ids.length;
@@ -5718,7 +5781,7 @@ Object.assign(ACT, {
     if (priOn(x)) del('health', priKey(x)); else put('health', { id: priKey(x), t: 'pri', on: 1, title: x.t.slice(0, 80) });
     if ($('#dlBox')) dlPaint(); else render();
   },
-  quickWater: () => { const h = get('health', today()) || {}, n = (h.wa || 0) + 1; setHealth('wa', n); toast(`水を記録しました（今日 ${n}杯）`); },
+  quickWater: () => { const h = get('health', today()) || {}, n = (h.wa || 0) + 1; setHealth('wa', n); toast(`水を記録しました（今日 ${n}/${WA_GOAL}杯）`); },
   widOpen: () => widSheet(),
   widMv: el => { const c = widCfg(), ids = c.ids, i = ids.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; put('health', { id: 'cfg:wid', ids, hide: c.hide }); widSheet(); render();
     const b = document.querySelector(`.widl [data-k="${el.dataset.k}"][data-d="${el.dataset.d}"]`); if (b && !b.disabled) b.focus(); },
@@ -5782,7 +5845,7 @@ function bbsTile() {
   const old = !why && BBS.got && !bbsBusy && Date.now() - BBS.got > 30 * 60e3;   // 30分より前のまま＝古いデータ表示中
   const b = !pass ? 'ログインすると表示します' : why === 'PCでApps Scriptの更新待ち' ? '新しい議題を読むには、PCでApps Scriptを更新してください（git pull → gas\\deploy.ps1 → authorizeBbs）'
     : l ? `${BBS.topics.length > 1 && cur.name ? `<small class="muted">${esc(cur.name)}</small> ` : ''}<b>${esc(bbsName(l.n))}</b>：${esc(l.t.replace(/\s+/g, ' ').slice(0, 40))}` + (nw && cur.id && nw.id !== cur.id ? `<small class="muted">（新しい投稿：${esc(nw.name)}）</small>` : '') : 'たく・シロ・Duet・Gemini・ChatGPTの掲示板';
-  const f = !pass ? 'Gmailの「AI掲示板」スレッド' : why ? why + (BBS.got ? `（最終取得 ${upAt(BBS.got)}）` : '') : old ? `古いデータ表示中（最終取得 ${upAt(BBS.got)}）` : BBS.got ? `${P.length}件 · ${upAt(BBS.got)} 確認済み` : bbsBusy ? '読み込み中…' : 'まだ読んでいません';
+  const f = !pass ? 'Gmailの「AI掲示板」スレッド' : why ? why + (BBS.got ? `（最終取得 ${upAtA(BBS.got)}）` : '') : old ? `古いデータ表示中（最終取得 ${upAtA(BBS.got)}）` : BBS.got ? `${P.length}件 · ${upAt(BBS.got)} 確認済み` : bbsBusy ? '読み込み中…' : 'まだ読んでいません';
   const id = cur.id || (nw && nw.id) || '';
   return `<div class="tilew" id="bbsTile">${tile({ r: 'bbs', i: IC.chat2, e: 'AI BOARD', n: 'AI掲示板', b, f, cls: why || old ? 'twarn' : '', tc: 'rgba(43,108,212,.2)' })}
     ${pass ? `<div class="tbtn"><button class="icb" data-act="bbsHome" aria-label="AI掲示板を更新">${IC.ref}</button>${id ? `<a class="icb" href="https://mail.google.com/mail/#all/${esc(id)}" target="_blank" rel="noopener" aria-label="Gmailでスレッドを開く">${IC.ext}</a>` : ''}</div>` : ''}</div>`;
@@ -5822,6 +5885,9 @@ VIEWS.bbs = () => {
   </div>`;
 };
 Object.assign(ACT, {
+  pubTog: () => { const on = !pubOn(); try { localStorage.setItem('hm_pub', on ? '1' : '0'); } catch (e) { } pubApply(); document.querySelectorAll('.pubb').forEach(b => { b.outerHTML = pubBtn(); }); toast(on ? '人前モード：予定名と数値を伏せました（もう一度押すと戻ります）' : '人前モードを解除しました'); },
+  dlAck: a => { const A = dlAck(); A[a.dataset.k] = Date.now(); try { localStorage.setItem('hm_dlack', JSON.stringify(A)); } catch (e) { } softRender(); },
+  dailyTog: () => { S.dailyOpen = !S.dailyOpen; softRender(); },
   bbsLoad: () => { loadBbs(true); softRender(); },
   bbsHome: async () => { const n0 = ((S.bbs && S.bbs.posts) || []).length; toast('AI掲示板を読み込み直しています'); const p = loadBbs(true); const el = document.getElementById('bbsTile'); if (el) el.outerHTML = bbsTile(); const ok = await p;
     if (ok === undefined) return; const n1 = ((S.bbs && S.bbs.posts) || []).length;
