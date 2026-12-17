@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217w';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217x';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -4787,7 +4787,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217w =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217x =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -5176,7 +5176,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217w：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217x：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5236,9 +5236,19 @@ const MD_L = { book: ['本', '読みたい', '読んだ'], movie: ['映画', '�
 const mdAll = k => recs('health').filter(r => r.t === 'md' && r.k === k);
 const mdHas = (k, ti) => mdAll(k).some(r => norm(r.ti) === norm(ti));
 const stars = (n, id) => `<span class="mdst">${[1, 2, 3, 4, 5].map(i => id ? `<button class="mdsb${i <= (n || 0) ? ' on' : ''}" data-act="mdRate" data-id="${esc(id)}" data-v="${i}" aria-label="${i}点">★</button>` : `<span class="${i <= (n || 0) ? 'on' : ''}">★</span>`).join('')}</span>`;
+// Amazon・インスタ・ホームページへのリンク。URLを入れた分はそれを開き、ないときは題名で探す
+const mdTag = t => String(t || '').replace(/[\s　、。・,.!?！？「」『』（）()【】…:：\-－―〜~'"＆&／\/]/g, '').slice(0, 30);
+function mdLinks(o, k) {
+  const q = [o.ti, k === 'book' ? o.by : ''].filter(Boolean).join(' '), tg = mdTag(o.ti);
+  const amz = safeUrl(o.amz) && /amazon\.|amzn\./i.test(o.amz) ? o.amz : 'https://www.amazon.co.jp/s?k=' + encodeURIComponent(q) + (k === 'book' ? '&i=stripbooks' : '');
+  const ig = safeUrl(o.ig) || (tg ? 'https://www.instagram.com/explore/tags/' + encodeURIComponent(tg) + '/' : '');
+  const hp = safeUrl(o.hp) || 'https://www.google.com/search?q=' + encodeURIComponent(o.ti + (k === 'book' ? ' 本 公式' : ' 映画 公式サイト'));
+  const a = (u, c, ic, t) => `<a class="btn sm${c}" href="${esc(u)}" target="_blank" rel="noopener">${ic}${t}</a>`;
+  return `<div class="mdl">${a(amz, ' amz', IC.cart, safeUrl(o.amz) ? 'Amazon' : 'Amazonで探す')}${ig ? a(ig, '', IC.ig, safeUrl(o.ig) ? '投稿' : 'インスタ') : ''}${a(hp, '', IC.globe, safeUrl(o.hp) ? 'ホームページ' : 'ホームページを探す')}</div>`;
+}
 VIEWS.media = () => {
   const k = S.mdk === 'movie' ? 'movie' : 'book', L = MD_L[k], xs = mdAll(k), want = xs.filter(r => r.st !== 'done').sort((a, b) => (b.at || 0) - (a.at || 0)), done = xs.filter(r => r.st === 'done').sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))), R = MD_REC[k];
-  const row = r => `<div class="mdr"><div class="memt"><b>${esc(r.ti)}</b><span class="muted">${[r.by, r.st === 'done' && r.dt ? md(r.dt) : ''].filter(Boolean).map(esc).join(' · ')}</span>${r.memo ? `<span class="muted">${esc(String(r.memo).slice(0, 80))}</span>` : ''}${r.st === 'done' ? stars(r.rt, r.id) : ''}</div>
+  const row = r => `<div class="mdr"><div class="memt"><b>${esc(r.ti)}</b><span class="muted">${[r.by, r.st === 'done' && r.dt ? md(r.dt) : ''].filter(Boolean).map(esc).join(' · ')}</span>${r.memo ? `<span class="muted">${esc(String(r.memo).slice(0, 80))}</span>` : ''}${r.st === 'done' ? stars(r.rt, r.id) : ''}${mdLinks(r, k)}</div>
     <div class="mdb">${r.st === 'done' ? '' : `<button class="btn sm" data-act="mdDone" data-id="${esc(r.id)}">${IC.check}${L[2]}</button>`}<button class="icb" data-act="mdEdit" data-id="${esc(r.id)}" aria-label="直す">${IC.edit}</button><button class="icb" data-act="mdDel" data-id="${esc(r.id)}" aria-label="消す">${IC.trash}</button></div></div>`;
   return hd('本と映画') + `<div class="page">
   <div class="chips" style="margin:4px 0 8px"><button class="chip${k === 'book' ? ' on' : ''}" data-act="mdK" data-v="book">${IC.book}本</button><button class="chip${k === 'movie' ? ' on' : ''}" data-act="mdK" data-v="movie">${IC.film}映画</button></div>
@@ -5246,7 +5256,7 @@ VIEWS.media = () => {
   <div class="sec"><h3>${L[1]}</h3><span class="muted">${want.length}${k === 'book' ? '冊' : '本'}</span></div><div class="card">${want.length ? want.map(row).join('') : `<div class="empty">まだありません。下のおすすめからも入れられます。</div>`}</div>
   <div class="sec"><h3>${L[2]}</h3><span class="muted">${done.length}${k === 'book' ? '冊' : '本'}・★で評価</span></div><div class="card">${done.length ? done.map(row).join('') : `<div class="empty">${L[2]}${L[0]}はここに並びます。</div>`}</div>
   <div class="sec"><h3>おすすめ</h3><span class="muted">出典つき</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc)">出典を開く</a></div></div>
-    ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`;
+    ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`;
 };
 function mdSheet(id) {
   const r = get('health', id); if (!r) return; const L = MD_L[r.k];
@@ -5254,6 +5264,10 @@ function mdSheet(id) {
     <label class="f"><span>タイトル</span><input id="meT" maxlength="80" value="${esc(r.ti)}"></label><label class="f"><span>${r.k === 'book' ? '著者' : '監督・メモ'}</span><input id="meB" maxlength="60" value="${esc(r.by || '')}"></label>
     <label class="f"><span>状態</span><select id="meS"><option value="want" ${r.st !== 'done' ? 'selected' : ''}>${L[1]}</option><option value="done" ${r.st === 'done' ? 'selected' : ''}>${L[2]}</option></select></label>
     <label class="f"><span>${L[2]}日</span><input id="meD" type="date" value="${esc(r.dt || '')}"></label><label class="f"><span>感想</span><textarea id="meM" rows="3" maxlength="400">${esc(r.memo || '')}</textarea></label>
+    <label class="f"><span>AmazonのURL（なくても可）</span><input id="meA" type="url" maxlength="500" placeholder="https://www.amazon.co.jp/dp/..." value="${esc(r.amz || '')}"></label>
+    <label class="f"><span>インスタの投稿のURL（なくても可）</span><input id="meI" type="url" maxlength="500" placeholder="https://www.instagram.com/p/..." value="${esc(r.ig || '')}"></label>
+    <label class="f"><span>ホームページのURL（なくても可）</span><input id="meH" type="url" maxlength="500" placeholder="https://..." value="${esc(r.hp || '')}"></label>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">URLがないときは、題名で Amazon・インスタ・ホームページを探すリンクになります。</p>
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="mdSave" data-id="${esc(r.id)}">${IC.check}保存</button></div></div></div>`);
 }
 
@@ -5343,7 +5357,7 @@ Object.assign(ACT, {
   mdDone: a => { const r = get('health', a.dataset.id); if (!r) return; put('health', { ...r, st: 'done', dt: today() }); toast('★で評価できます'); render(); },
   mdRate: a => { const r = get('health', a.dataset.id); if (!r) return; put('health', { ...r, rt: +a.dataset.v === r.rt ? 0 : +a.dataset.v }); render(); },
   mdEdit: a => mdSheet(a.dataset.id),
-  mdSave: a => { const r = get('health', a.dataset.id); if (!r) return; const ti = ($('#meT').value || '').trim().slice(0, 80) || r.ti, st = $('#meS').value === 'done' ? 'done' : 'want'; put('health', { ...r, ti, by: ($('#meB').value || '').trim().slice(0, 60), st, dt: /^\d{4}-\d{2}-\d{2}$/.test($('#meD').value) ? $('#meD').value : (st === 'done' ? (r.dt || today()) : ''), memo: ($('#meM').value || '').trim().slice(0, 400) }); closeSheet(); render(); },
+  mdSave: a => { const r = get('health', a.dataset.id); if (!r) return; const ti = ($('#meT').value || '').trim().slice(0, 80) || r.ti, st = $('#meS').value === 'done' ? 'done' : 'want'; put('health', { ...r, ti, by: ($('#meB').value || '').trim().slice(0, 60), st, dt: /^\d{4}-\d{2}-\d{2}$/.test($('#meD').value) ? $('#meD').value : (st === 'done' ? (r.dt || today()) : ''), memo: ($('#meM').value || '').trim().slice(0, 400), amz: safeUrl(($('#meA').value || '').trim()).slice(0, 500), ig: safeUrl(($('#meI').value || '').trim()).slice(0, 500), hp: safeUrl(($('#meH').value || '').trim()).slice(0, 500) }); closeSheet(); render(); },
   mdDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？`)) return; del('health', r.id); render(); },
   tvWent: a => { const p = get('travel', a.dataset.id); if (!p) return; put('travel', { ...p, went: today() }); toast(`${p.name}：行った、にしました（旅行で戻せます）`); const b = $('#placesBox'); if (b) b.innerHTML = placesHtml(); else if (route() !== 'home') render(); },
   tvUnwent: a => { const p = get('travel', a.dataset.id); if (!p) return; const q = { ...p }; delete q.went; put('travel', q); render(); },
