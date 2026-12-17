@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217x';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217y';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -3615,6 +3615,11 @@ let BG = null, bgArm = false;
 const bgNote = n => 440 * Math.pow(2, (n - 69) / 12);
 // クリスマス時期（12/1〜12/25）は「オルゴール」がクリスマスソングになる。曲はどれも作曲が古く著作権の切れたもの（旋律だけを使い、音はアプリで作る）
 const rmXmas = (d = today()) => { const md = d.slice(5); return md >= '12-01' && md <= '12-25'; };
+// 12/1〜12/25 は部屋そのものをクリスマスの動画にする（「絵の部屋にする」で戻せる。家具を動かすときは絵の部屋）
+const rmXv = () => rmXmas() && !S.rmLay && rmCfg().xv !== false;
+const rmXvHtml = () => rmCalm()
+  ? `<img class="rmxvid" src="${rmVidPoster('xmas')}" alt="クリスマスの部屋のリュウ">`
+  : `<video class="rmxvid" src="${rmVidSrc('xmas')}" poster="${rmVidPoster('xmas')}" muted loop autoplay playsinline preload="auto" aria-label="クリスマスの部屋のリュウ（動画）"></video>`;
 const rmBgmKind = k => k === 'box' && rmXmas() ? 'xmas' : k;
 const RM_XSONG = [
   ['ジングルベル', 4, .3, 'E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4'],
@@ -3990,6 +3995,7 @@ function rmCeleNext() {
 }
 VIEWS.room = () => {
   loadWx(); loadGym(); rmLoadDiary(); rmBgmArm();
+  setTimeout(() => { const v = document.querySelector('video.rmxvid'); if (v) { v.muted = true; const p = v.play && v.play(); if (p && p.catch) p.catch(() => {}); } }, 0);
   const { got, bought } = rmTick();
   if (got.length || (bought && bought.id !== 'tiger')) S.then = () => { toast(bought && bought.id !== 'tiger' ? `${rmCfg().name}が「${bought.name}」を買いました` : `${got.map(a => a.name).join('・')} で +${got.reduce((s, a) => s + a.pts, 0)}pt`); if (got.length) rmFloat(document.querySelector('.rmbal b'), got.reduce((s, a) => s + a.pts, 0)); };
   const c = rmCfg(), t = today(), bal = rmBal(), sc = rmScene(), g = rmGoal(), who = rmWho(), L = sc.L;
@@ -4059,10 +4065,10 @@ VIEWS.room = () => {
   const shop = cat => RM_SHOP.filter(i => i.cat === cat).map(i => { const once = rmOnce(i.cat), own = once && rmOwn(i.id), td = !once && get('health', `rm:b:${i.id}:${t}`), dk = RM_DECO[i.id], use = dk && c[dk.k] === i.id;
     return `<div class="rmi ${own || td ? 'own' : ''}"><div><b>${esc(i.name)}</b><span class="muted">${i.p}pt</span></div>${own && dk ? (use ? '<span class="rmtag">使っている</span>' : `<button class="btn sm" data-act="rmDeco" data-id="${i.id}">使う</button>`) : own ? `<span class="rmtag">${i.cat === 'なかま' ? 'いっしょに暮らしている' : '箱庭にある'}</span>` : td ? '<span class="rmtag">今日もらった</span>' : `<button class="btn sm" data-act="rmBuy" data-id="${i.id}" ${bal < i.p ? 'disabled' : ''}>買ってあげる</button>`}</div>`; }).join('');
   return `<section>${hd('箱庭', `<button class="icb" data-act="rmEdit" aria-label="タスクを編集">${IC.edit}</button>`)}
-  <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}">${sc.svg}</div>
+  <div class="card rmcard"><div class="rmscene${S.rmLay ? ' rmedit' : ''}${rmXv() ? ' rmxv' : ''}">${rmXv() ? rmXvHtml() : sc.svg}</div>
     <div class="pad">${S.rmLay ? `<div class="rmlay"><span>家具をドラッグして動かせます。動かした場所はほかの端末にも反映されます。</span><div class="row" style="gap:6px"><button class="btn sm" data-act="rmLayReset">元の位置にもどす</button><button class="btn sm pri" data-act="rmLayEnd">おわる</button></div></div>` : ''}<div class="rmst"><span class="rmph">${RM_PHN[sc.ph]}</span>${sc.doing}</div>
     <div class="rmbgm" role="group" aria-label="BGM"><span class="muted">BGM</span>${RM_BGM.map(([k, l]) => `<button class="chip${(c.bgm || 'off') === k ? ' on' : ''}" data-act="rmBgm" data-v="${k}" aria-pressed="${(c.bgm || 'off') === k}">${k === 'box' && rmXmas() ? 'クリスマス（12/25まで）' : l}</button>`).join('')}</div>
-    <div class="rmtools">${rmXmas() ? '<button class="btn sm pri rmvbtn" data-act="rmVid">動画を見る</button>' : ''}<button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><button class="lnk" data-act="rmFsea" aria-pressed="${c.fsea !== false}">季節の家具：${c.fsea !== false ? RM_FSEAN[rmWinSea()] : 'オフ'}</button><span class="muted">${sc.away ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
+    <div class="rmtools">${rmXmas() ? `<button class="btn sm pri rmvbtn" data-act="rmVid">動画を見る</button><button class="lnk" data-act="rmXv">${rmXv() ? '絵の部屋にする' : 'クリスマスの動画の部屋にする'}</button>` : ''}<button class="lnk" data-act="rmLayGo">家具を動かす</button><button class="lnk" data-act="rmSnd" aria-pressed="${c.sound !== false}">鳴き声：${c.sound !== false ? 'オン' : 'オフ'}</button><button class="lnk" data-act="rmWear" aria-pressed="${c.wear !== false}">季節の服：${c.wear !== false ? RM_WEARN[rmWearSea()] : 'オフ'}</button><button class="lnk" data-act="rmFsea" aria-pressed="${c.fsea !== false}">季節の家具：${c.fsea !== false ? RM_FSEAN[rmWinSea()] : 'オフ'}</button><span class="muted">${sc.away ? '' : `${esc(rmWho())}をタップすると反応します`}</span></div>
     <div class="rmbal"><div><span class="muted">${esc(who)}のポイント</span><b class="num">${bal}<small>pt</small></b></div><div><span class="muted">今日</span><b class="num">+${todayPts}</b></div></div>
     ${g ? `<div class="rmgoal"><span class="muted">${c.auto ? 'いま貯めているもの' : '次のおすすめ'}：<b>${esc(g.name)}</b>（${g.p}pt）</span><div class="rmbar"><i style="width:${Math.min(100, bal / g.p * 100)}%"></i></div></div>` : ''}</div></div>
   ${night}
@@ -4126,6 +4132,7 @@ Object.assign(ACT, {
     if (!xs.length) return toast('買うものはありません');
     const tx = `買い物リスト（${box.dataset.name}）\n${xs.join('\n')}`;
     try { await navigator.clipboard.writeText(tx); toast('買うものをコピーしました'); } catch (e) { toast('コピーできませんでした'); } },
+  rmXv: () => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', xv: rmCfg().xv === false }); render(); },
   rmSnd: () => { const on = rmCfg().sound === false; put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', sound: on }); render(); if (on) rmCry('d'); },
   rmPoke: el => {
     if (S.rmLay) return;
@@ -4787,7 +4794,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217x =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217y =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -5176,7 +5183,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217x：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217y：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5190,9 +5197,9 @@ const pplOld = p => !p.last || (pd(today()) - pd(p.last)) / 864e5 > 180;
 function pplHtml() {
   const xs = pplAll(), soon = xs.map(p => ({ p, d: bdNext(p.bd) })).filter(x => x.d && x.d <= addD(today(), 30)).sort((a, b) => a.d.localeCompare(b.d));
   const side = `<a class="lnk" href="#people">一覧 ›</a>`;
-  if (!xs.length) return hxHead('ppl', 'お世話になった人', side) + `<div class="pad hxp"><div class="muted hxs">卒業後も連絡したい人を、自分で書きとめておくリストです。</div><div class="row hxbtn"><button class="btn sm pri" data-act="pplEdit">${IC.plus}人を追加</button></div></div>`;
+  if (!xs.length) return hxHead('ppl', '名前一覧<span class="hxsub">忘れないように</span>', side) + `<div class="pad hxp"><div class="muted hxs">会った人・お世話になった人の名前を、忘れないように自分で書きとめておく一覧です。</div><div class="row hxbtn"><button class="btn sm pri" data-act="pplEdit">${IC.plus}人を追加</button></div></div>`;
   const old = xs.filter(pplOld).length;
-  return hxHead('ppl', 'お世話になった人', side) + `<div class="pad hxp"><div class="muted hxs">${xs.length}人${old ? `・半年以上連絡していない人 ${old}人` : ''}</div>
+  return hxHead('ppl', '名前一覧<span class="hxsub">忘れないように</span>', side) + `<div class="pad hxp"><div class="muted hxs">${xs.length}人${old ? `・半年以上連絡していない人 ${old}人` : ''}</div>
     ${soon.length ? soon.slice(0, 3).map(x => `<button class="pplr" data-act="pplEdit" data-id="${esc(x.p.id)}">${IC.cake || ''}<b>${esc(x.p.nm)}</b><span class="muted">${bdLabel(x.p.bd)} の誕生日</span><b class="num">${hxLeft(x.d)}</b></button>`).join('') : '<div class="muted hxs">30日以内の誕生日はありません。</div>'}
     <div class="row hxbtn"><a class="btn sm" href="#people">${IC.ppl}一覧を見る</a><button class="btn sm" data-act="pplEdit">${IC.plus}追加</button></div></div>`;
 }
@@ -5203,7 +5210,7 @@ function pplList() {
   return Object.entries(by).map(([gr, ys]) => `<div class="sec"><h3>${esc(gr)}</h3><span class="muted">${ys.length}人</span></div><div class="card">${ys.map(p => `<button class="srr pplr2" data-act="pplEdit" data-id="${esc(p.id)}"><span class="memt"><b>${esc(p.nm)}</b><span class="muted">${[p.org, p.bd ? bdLabel(p.bd) + ' 誕生日' : '', p.last ? md(p.last) + ' に連絡' : ''].filter(Boolean).map(esc).join(' · ')}</span>${p.nw ? `<span class="muted pplnw">${esc(String(p.nw).slice(0, 60))}</span>` : ''}</span>${IC.right}</button>`).join('')}</div>`).join('');
 }
 function updPpl() { const b = $('#pplRes'); if (b) b.innerHTML = pplList(); }
-VIEWS.people = () => hd('お世話になった人') + `<div class="page">
+VIEWS.people = () => hd('名前一覧（忘れないように）') + `<div class="page">
   <div class="search">${IC.search}<input id="pplq" data-on="pplq" type="search" value="${esc(S.pplq || '')}" placeholder="名前・所属・メモで探す" aria-label="人を探す" autocomplete="off"></div>
   <div class="chips" style="margin:8px 0 2px">${['', ...PPL_G].map(g => `<button class="chip${(S.pplg || '') === g ? ' on' : ''}" data-act="pplG" data-v="${g}">${g || 'すべて'}</button>`).join('')}</div>
   <p class="muted" style="margin:8px 2px 4px;line-height:1.6">卒業後も連絡したい研究室の人・先生・バイト先の人などを、自分で書きとめるリストです。メールなどから自動では入れません。ホームの他のデータと同じく、パスワード付きの同期で保存します。</p>
@@ -5229,6 +5236,8 @@ function pplSheet(id) {
 const MD_REC = {
   book: { src: '日販「2026年 年間ベストセラー」総合（2026年12月1日発表）', url: 'https://limo.media/articles/-/150560?page=1', note: '総合TOP10から、児童書と70〜80代向けの本を除いています。',
     xs: [[1, 'ハーバード、スタンフォード、オックスフォード… 科学的に証明された すごい習慣大百科', ''], [2, 'イン・ザ・メガチャーチ', '朝井リョウ'], [3, '永遠の記憶', '東野圭吾'], [4, 'TOEIC L＆R TEST 出る単特急 金のフレーズ 増補改訂版', 'TEX加藤'], [6, '変な地図', '雨穴'], [7, '成瀬は都を駆け抜ける', '宮島未奈'], [8, '夏帆 The Tale of KAHO', '村上春樹'], [9, '100日後に英語がものになる1日10分 ネイティブ英語書き写し', 'ブレット・リンゼイ、井上麻衣']] },
+  now: { src: '映画.com「国内映画ランキング」（全国週末興行成績・2026年12月11日〜13日）', url: 'https://eiga.com/ranking/jp/', note: '12月17日に読んだ時点の上位10本です。ランキングは毎週かわるので、最新は出典で見られます。', more: '最新のランキングを開く',
+    xs: [[1, 'VIVANT', '公開2週目'], [2, '劇場版 薬屋のひとりごと 亡妃の秘宝', '新作'], [3, 'ゴジラ－0.0', '公開6週目'], [4, '映画ちいかわ 人魚の島のひみつ', '公開21週目'], [5, 'ビリーと魔法のはじまり', '公開2週目'], [6, '魔法使いの夜', '公開4週目'], [7, 'ママがもうこの世界にいなくても 私の命の日記', '公開11週目'], [8, 'お姉ちゃんの翠くん', '公開2週目'], [9, '超宇宙刑事ギャバン インフィニティ VS ライヤ', '新作'], [10, '君の話', '公開3週目']] },
   movie: { src: '映画.com「2026年上半期 10億円超の国内映画ランキング」（2026年7月18日）', url: 'https://eiga.com/news/20260718/5/', note: '上位10本から、子ども向けの1本を除いています。下半期の年間ランキングはまだ出ていません。',
     xs: [[1, 'ズートピア2', '157.4億円'], [2, '名探偵コナン　ハイウェイの堕天使', '135.7億円'], [3, 'ザ・スーパーマリオギャラクシー・ムービー', '78.5億円'], [4, 'Michael マイケル', '57.2億円'], [5, 'プラダを着た悪魔2', '54億円'], [6, 'ほどなく、お別れです', '46.6億円'], [8, 'スター・ウォーズ　マンダロリアン・アンド・グローグ', '30億円'], [9, 'SAKAMOTO DAYS', '28億円'], [10, '機動戦士ガンダム 閃光のハサウェイ キルケーの魔女', '27億円']] },
 };
@@ -5255,8 +5264,8 @@ VIEWS.media = () => {
   <div class="card"><div class="pad"><label class="f"><span>${L[1]}${L[0]}を追加</span><input id="mdT" maxlength="80" placeholder="タイトル"></label><label class="f"><span>${k === 'book' ? '著者' : '監督・メモ'}（なくても可）</span><input id="mdB" maxlength="60"></label><div class="row" style="margin-top:8px"><button class="btn pri" data-act="mdAdd">${IC.plus}${L[1]}に入れる</button></div></div></div>
   <div class="sec"><h3>${L[1]}</h3><span class="muted">${want.length}${k === 'book' ? '冊' : '本'}</span></div><div class="card">${want.length ? want.map(row).join('') : `<div class="empty">まだありません。下のおすすめからも入れられます。</div>`}</div>
   <div class="sec"><h3>${L[2]}</h3><span class="muted">${done.length}${k === 'book' ? '冊' : '本'}・★で評価</span></div><div class="card">${done.length ? done.map(row).join('') : `<div class="empty">${L[2]}${L[0]}はここに並びます。</div>`}</div>
-  <div class="sec"><h3>おすすめ</h3><span class="muted">出典つき</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc)">出典を開く</a></div></div>
-    ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`;
+  ${(k === 'movie' ? [[MD_REC.now, 'いま上映中', '週末の興行ランキング'], [R, '映画.comランキング', '2026年上半期']] : [[R, 'おすすめ', '出典つき']]).map(([R, h, sub]) => `<div class="sec"><h3>${h}</h3><span class="muted">${sub}</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc)">${esc(R.more || '出典を開く')}</a></div></div>
+    ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`).join('')}`;
 };
 function mdSheet(id) {
   const r = get('health', id); if (!r) return; const L = MD_L[r.k];
@@ -5338,7 +5347,7 @@ function shSheet() {
 }
 
 const HX2_W = { ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
-const HX2_N = { ppl: 'お世話になった人', places: '行きたい場所', shift: 'バイトの見込み' };
+const HX2_N = { ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み' };
 Object.assign(ACT, {
   pplEdit: a => pplSheet(a.dataset.id),
   pplG: a => { S.pplg = a.dataset.v || ''; render(); },
