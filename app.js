@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217zf';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217zg';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -4876,7 +4876,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zf =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217zg =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.sun = IC.sun || WXI.sun;
@@ -4897,16 +4897,16 @@ function todoNow(t = today()) {
   const T = [], D = [], ws = (() => { try { return wordStats(); } catch (e) { return null; } })(), cs = (() => { try { return codeStats(cLang()); } catch (e) { return null; } })(), st = +(hv(get('health', t) || {}).st || 0);
   (habOk('a_words', t) ? D : T).push(['book', ws && ws.todayTotal ? `英単語 ${ws.todayDone}/${ws.todayTotal}` : '英単語', '#words', ws && ws.due ? `復習 ${ws.due}` : '']);
   if (cs && cs.todayTotal) (cs.todayDone >= cs.todayTotal ? D : T).push(['code', `コード学習 ${cs.todayDone}/${cs.todayTotal}`, '#code', cs.due ? `復習 ${cs.due}` : '']);
-  (habOk('a_diary', t) ? D : T).push(['edit', 'ふりかえり', SCHEDULE_URL, '書く']);
+  (habOk('a_diary', t) ? D : T).push(['edit', 'ふりかえり', SCHEDULE_URL, '', '書く']);
   (habOk('a_gym', t) ? D : T).push(['heart', '筋トレ', '#health', '']);
   (habOk('a_steps', t) ? D : T).push(['shoe', st ? `${st.toLocaleString()}歩` : '8,000歩', '', st && st < 8000 ? `あと${(8000 - st).toLocaleString()}歩` : '']);
   hxCfg('habits', []).filter(x => x && x.id && x.n).forEach(x => (habDone(x, t) ? D : T).push(['check', x.n, '!' + x.id, '']));
   return { T, D };
 }
-const goBtn = ([ic, l, u, sub], t = today()) => { const in1 = `${IC[ic] || IC.check}<b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+const goBtn = ([ic, l, u, sub, go], t = today()) => { const in1 = `${IC[ic] || IC.check}<b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   if (!u) return `<span class="gob na">${in1}</span>`;
   if (u[0] === '!') return `<button class="gob" data-act="habTog" data-id="${esc(u.slice(1))}" data-d="${t}" aria-pressed="false">${in1}<i>できた</i></button>`;
-  return `<a class="gob" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${in1}<i>始める</i></a>`; };
+  return `<a class="gob" href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${in1}<i>${go || '始める'}</i></a>`; };
 const todoStrip = () => { const { T, D } = todoNow(); return `<div class="gol">${T.length ? `<div class="gok">今日やること</div><div class="gor">${T.map(x => goBtn(x)).join('')}</div>` : '<div class="gok">今日の分はぜんぶできました</div>'}${D.length ? `<div class="god">${IC.check}できた：${D.map(x => esc(x[1])).join('・')}</div>` : ''}</div>`; };
 /* 中身がまだ無いカードは1行に畳む（先頭に <!--hx0--> の印） */
 const hxEmpty = (ic, ttl, txt, act) => `<!--hx0-->${act[0] === '#' ? `<a class="hx0l" href="${act}">` : `<button class="hx0l" data-act="${act}">`}${IC[ic] || ''}<b>${ttl}</b><span>${txt}</span>${act[0] === '#' ? IC.right + '</a>' : IC.plus + '</button>'}`;
@@ -5306,7 +5306,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217zf：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217zg：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5528,7 +5528,7 @@ function shSheet() {
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="shSave">${IC.check}保存</button></div></div></div>`);
 }
 
-/* 今日のまとめ：天気・電車・出発・予定を1枚に（もとの天気・運行情報・出発時刻のカードはそのまま） 20261217zf */
+/* 今日のまとめ：天気・電車・出発・予定を1枚に（もとの天気・運行情報・出発時刻のカードはそのまま） 20261217zg */
 function todHtml() {
   const t = today(), n = new Date(), L = wxLoc(t), wd = wxDay(t);
   const row = (ic, k, v, u, c = '', st = '') => { const in1 = `${ic}<span class="tdk">${k}</span><span class="tdv">${v}${st}</span>`;
