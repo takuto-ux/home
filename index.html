@@ -772,7 +772,7 @@ body.hideAmt .kkamt{filter:blur(7px);user-select:none}
 /* 今日のひとこと・カードの並び替え */
 .hq{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;max-width:1148px;width:calc(100% - 32px);margin:8px auto 0;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);font-size:13.5px;line-height:1.55}
 .hq .hqk{font-size:11px;font-weight:700;color:var(--acc);letter-spacing:.06em;flex:none}.hq .hqt{flex:1 1 200px;color:var(--ink)}.hq small{font-size:11px}
-/* MY HOME 追加案（20261217ze） */
+/* MY HOME 追加案（20261217zf） */
 .hqv{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card2);font-size:11.5px;color:var(--acc);font-weight:700}.hqv svg{width:13px;height:13px}
 .hx .hxp{padding:2px 14px 12px}.hxs{margin-top:6px;font-size:11px;line-height:1.6}.hxbtn{gap:8px;flex-wrap:wrap;margin-top:8px}
 .hxsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px}.hxr{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}.hxr b{font-weight:700;text-align:right}
@@ -805,7 +805,7 @@ button.secr{width:100%;background:none;border:0;border-bottom:1px dashed var(--l
 .lke{margin-bottom:4px}
 /* 夜モード：並びはそのまま、締切とニュースを小さく、日記と動画を上に */
 .nite-h{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}.nite-h .dlh b svg{color:#c9a7ff}
-/* 20261217ze 人リスト・本と映画・行きたい場所・バイト */
+/* 20261217zf 人リスト・本と映画・行きたい場所・バイト */
 .pplr{display:flex;align-items:center;gap:8px;width:100%;padding:7px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-top:1px solid var(--line,rgba(127,127,127,.15));cursor:pointer}
 .pplr svg{width:16px;height:16px;flex:none;color:#e05a7a}.pplr b:first-of-type{flex:none}.pplr .muted{flex:1;min-width:0;font-size:12px}.pplr .num{font-size:12px}
 .pplr2 .memt,.mdr .memt,.plr .memt{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}.pplr2 .muted,.mdr .muted,.plr .muted{font-size:12px}.pplnw{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -896,7 +896,7 @@ button.secr{width:100%;background:none;border:0;border-bottom:1px dashed var(--l
 .widl .ordr.off b{opacity:.45;text-decoration:line-through}
 .bbstp{padding:10px 16px 0}.bbstp .chip small{margin-left:6px;opacity:.7}
 
-/* ===== 20261217ze 見た目の仕上げ（全アプリ共通） ===== */
+/* ===== 20261217zf 見た目の仕上げ（全アプリ共通） ===== */
 .hd{background:linear-gradient(180deg,var(--g2) -40%,var(--g) 70%);box-shadow:0 1px 0 rgba(255,255,255,.06),0 6px 18px rgba(0,48,31,.18)}
 [data-theme=dark] .hd{background:linear-gradient(180deg,#123a2b,#0b2219);box-shadow:0 1px 0 rgba(143,224,182,.08)}
 .hd h1{font-weight:700}
@@ -923,7 +923,7 @@ button.secr{width:100%;background:none;border:0;border-bottom:1px dashed var(--l
 .sheet h2{font-weight:800}
 @media (prefers-reduced-motion:reduce){.btn,.chip,.seg button,.qab,.icb,.gt,.tile{transition:none}.btn:active,.chip:active,.qab:active,.gt:active{transform:none}}
 
-/* 20261217ze：締切がない面の1行表示・今日のまとめ・ひとことの行動・余白 */
+/* 20261217zf：締切がない面の1行表示・今日のまとめ・ひとことの行動・余白 */
 .dle{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:8px 14px 11px;font-size:13px;color:var(--sub)}.dle .muted{font-size:12px}
 .dlm:empty{display:none}
 .tdl{padding:0 0 4px}
@@ -941,6 +941,24 @@ a.tdr,button.tdr{cursor:pointer}
   #home .hx .hxp{padding-bottom:10px}
   #home .depn{padding-bottom:8px}
 }
+
+/* 20261217zf：更新時刻・始めるボタン・畳む表示 */
+.tdt{margin-left:6px;font-size:11px;white-space:nowrap}.tdt.bad{color:#d9480f;font-weight:700;white-space:normal}
+.tdf{display:flex;gap:14px;padding:2px 14px 8px;font-size:12px}
+.hxup{margin-top:6px;font-size:11px;color:var(--sub)}.hxup.bad{color:#d9480f;font-weight:700}
+.nwst{flex:1;text-align:right;font-size:11px}.nwst.bad{color:#d9480f;font-weight:700}
+.gol{margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.gok{font-size:11px;font-weight:700;color:var(--acc);letter-spacing:.04em;margin-bottom:6px}
+.gor{display:flex;flex-wrap:wrap;gap:6px}
+.gob{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;border-radius:12px;border:1px solid var(--acc);background:var(--soft);color:var(--tx);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.gob svg{width:15px;height:15px;color:var(--acc);flex:none}.gob small{font-size:11px;color:var(--sub)}
+.gob i{font-style:normal;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--acc);color:#fff}
+.gob.na{border-style:dashed;padding-right:10px;cursor:default}
+.god{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;color:var(--sub)}.god svg{width:13px;height:13px;color:var(--acc)}
+.hxr.ok b{color:var(--sub);font-weight:500}.hxr.ok b svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px;color:var(--acc)}
+.hxr.no b{color:var(--tx)}.hxgo{font-size:12px;margin-left:4px}
+.tile.tmin{min-height:0}.tile.tmin .tb{font-size:12px}.tile.tmin .tf span{font-weight:700;color:var(--acc)}
+.nowx .num{font-weight:700}
 </style>
 </head>
 <body>
@@ -961,10 +979,10 @@ a.tdr,button.tdr{cursor:pointer}
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261217ze"></script>
-<script src="words.js?v=20261217ze"></script>
-<script src="toeic.js?v=20261217ze"></script>
-<script src="code.js?v=20261217ze"></script>
-<script src="app.js?v=20261217ze"></script>
+<script src="data.js?v=20261217zf"></script>
+<script src="words.js?v=20261217zf"></script>
+<script src="toeic.js?v=20261217zf"></script>
+<script src="code.js?v=20261217zf"></script>
+<script src="app.js?v=20261217zf"></script>
 </body>
 </html>
