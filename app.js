@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217s';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217t';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -4773,7 +4773,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217s =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217t =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -4861,7 +4861,7 @@ function logHtml() {
 VIEWS.log = () => {
   const t = today(), gym = hxGym(), days = Array.from({ length: 14 }, (_, i) => addD(t, -i));
   const row = d => { const h = hv(get('health', d) || {}), p = rmX().filter(r => r.d === d).reduce((s, r) => s + (+r.p || 0), 0), m = rmMeals(d), sp = hxSpend(d);
-    return `<div class="lgr"><b class="num">${md(d)}<small>${WD_JP[pd(d).getDay()]}</small></b><span class="num">${h.st ? (+h.st).toLocaleString() + '歩' : '—'}</span><span class="num">${h.w != null ? h.w + 'kg' : '—'}</span><span class="num">${p ? '+' + p + 'pt' : '—'}</span><span>${m.length ? esc(m.map(x => x.n).join('・')) : '—'}</span><span>${gym.has(d) ? '筋トレ' : '—'}</span><span class="num">${sp == null ? '—' : `<span class="kkamt">${sp.toLocaleString()}円</span>`}</span></div>`; };
+    return `<div class="lgr"><b class="num">${md(d)}</b><span class="num">${h.st ? (+h.st).toLocaleString() + '歩' : '—'}</span><span class="num">${h.w != null ? h.w + 'kg' : '—'}</span><span class="num">${p ? '+' + p + 'pt' : '—'}</span><span>${m.length ? esc(m.map(x => x.n).join('・')) : '—'}</span><span>${gym.has(d) ? '筋トレ' : '—'}</span><span class="num">${sp == null ? '—' : `<span class="kkamt">${sp.toLocaleString()}円</span>`}</span></div>`; };
   const wk = i => { const ws = addD(weekStart(), -7 * i), ds = Array.from({ length: 7 }, (_, j) => addD(ws, j)).filter(d => d <= t), st = ds.map(d => +(hv(get('health', d) || {}).st || 0));
     const sp = ds.map(hxSpend); return { ws, avg: ds.length ? Math.round(st.reduce((a, b) => a + b, 0) / ds.length) : 0, gym: ds.filter(d => gym.has(d)).length, meal: ds.reduce((a, d) => a + rmMeals(d).length, 0),
       pt: ds.reduce((a, d) => a + rmX().filter(r => r.d === d).reduce((s, r) => s + (+r.p || 0), 0), 0), sp: sp.some(v => v == null) ? null : sp.reduce((a, b) => a + b, 0) }; };
@@ -4944,7 +4944,7 @@ function wkendHtml() {
   const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter(d => d >= from);
   const busy = d => ev.filter(e => e.d === d).length >= 2;
   const rows = days.map(d => { const w = pd(d).getDay(), es = ev.filter(e => e.d === d), ms = meals.filter(m => m.d === w);
-    if (!es.length && !ms.length) return ''; return `<div class="wkn"><b class="num">${md(d)}<small>${WD_JP[w]}</small></b><span>${es.length ? es.slice(0, 2).map(e => `<span class="wke">${e.tm ? `<i class="num">${e.tm}</i>` : ''}${esc(e.t)}</span>`).join('') + (es.length > 2 ? `<small class="muted">ほか${es.length - 2}件</small>` : '') : '<small class="muted">予定なし</small>'}
+    if (!es.length && !ms.length) return ''; return `<div class="wkn"><b class="num">${md(d)}</b><span>${es.length ? es.slice(0, 2).map(e => `<span class="wke">${e.tm ? `<i class="num">${e.tm}</i>` : ''}${esc(e.t)}</span>`).join('') + (es.length > 2 ? `<small class="muted">ほか${es.length - 2}件</small>` : '') : '<small class="muted">予定なし</small>'}
       ${ms.length ? `<span class="wkm">${IC.chef}${esc(ms.map(m => `${m.t}：${String((m.dish || [])[0] || m.q || '').replace(/（.*?）/g, '')}`).join(' / '))}</span>` : ''}${busy(d) && ms.length ? '<small class="wkb">予定が多い日。作り置きか簡単なものに</small>' : ''}</span></div>`; }).join('');
   return hxHead('cal', wd === 0 ? '今週の予定と献立' : '来週の予定と献立', `<button class="lnk" data-act="wkendFood" data-v="${ws === weekStart() ? 0 : 1}">献立 ›</button>`) + `<div class="pad hxp">${rows || '<div class="muted">予定と献立はまだありません。</div>'}
     ${!DL ? '<div class="muted hxs">予定はスケジュールアプリから読み込み中です</div>' : ''}</div>`;
@@ -5051,7 +5051,7 @@ function funHtml() {
   const t = today(), xs = hxCfg('fun', []).filter(x => x && x.n && x.d >= t).sort((a, b) => a.d.localeCompare(b.d));
   const sug = ((DL && DL.ev) || []).filter(e => FUN_RE.test(e.t) && e.d >= t && !xs.some(x => x.d === e.d && x.n === e.t)).slice(0, 2);
   return hxHead('gift', 'ご褒美・楽しみな予定', `<button class="lnk" data-act="funEdit">${xs.length ? '編集' : '追加'}</button>`) + `<div class="pad hxp">
-    ${xs.slice(0, 3).map(x => `<div class="funr ${x.d === t ? 'td' : ''}"><b>${esc(x.n)}</b><span class="muted num">${md(x.d)}（${WD_JP[pd(x.d).getDay()]}）</span><span class="fn num">${hxLeft(x.d)}</span></div>`).join('')}
+    ${xs.slice(0, 3).map(x => `<div class="funr ${x.d === t ? 'td' : ''}"><b>${esc(x.n)}</b><span class="muted num">${md(x.d)}</span><span class="fn num">${hxLeft(x.d)}</span></div>`).join('')}
     ${!xs.length ? '<div class="muted">楽しみにしている予定やごほうびを入れると、ここで「あと○日」を数えます。</div>' : ''}
     ${sug.map(e => `<button class="funs" data-act="funAdd" data-n="${esc(e.t)}" data-d="${e.d}">${IC.plus}<span>予定から：${esc(e.t)}（${md(e.d)}）</span></button>`).join('')}</div>`;
 }
@@ -5080,7 +5080,7 @@ function niteHtml() {
   const s = daySum();
   return `<div class="dlbox nite-h" data-ht="home"><div class="dlh"><b>${IC.moon}おやすみ前の時間</b><span></span><button class="lnk" data-act="niteOff">夜モードをやめる</button></div><div class="pad hxp">
     <div class="hxsum">${daySumRows(s)}</div>
-    <div class="row hxbtn"><a class="btn sm pri" href="${SCHEDULE_URL}" target="_blank" rel="noopener">${IC.book}${s.diary ? 'ふりかえりを見る' : '日記を書く'}</a><button class="btn sm" data-act="rmVid" data-k="sleeping">${IC.sparkle}よちりゅうの「寝る」</button>${hqVidK() !== 'sleeping' ? `<button class="btn sm" data-act="rmVid" data-k="${hqVidK(new Date(new Date().setHours(12)))}">${esc(RM_VIDS[hqVidK(new Date(new Date().setHours(12)))] || '')}</button>` : ''}<a class="btn sm" href="#room">${IC.house}箱庭</a></div>
+    <div class="row hxbtn"><a class="btn sm pri" href="${SCHEDULE_URL}" target="_blank" rel="noopener">${IC.book}${s.diary ? 'ふりかえりを見る' : '日記を書く'}</a><button class="btn sm" data-act="rmVid" data-k="sleeping">${IC.sparkle}よちりゅうの「寝る」</button>${hqVidK() !== 'sleeping' ? `<button class="btn sm" data-act="rmVid" data-k="${hqVidK(new Date(new Date().setHours(12)))}">${esc(RM_VIDS[hqVidK(new Date(new Date().setHours(12)))] || '')}の動画</button>` : ''}<a class="btn sm" href="#room">${IC.house}箱庭</a></div>
     <div class="muted hxs">夜は締切とニュースを小さくしています（21時〜5時）</div></div></div>`;
 }
 /* DL や運行情報が届いたら、関係するカードだけ描き直す */
