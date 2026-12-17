@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217z';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217za';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2164,7 +2164,7 @@ VIEWS.travel = () => {
   else if (T.view === 'jp') { after = drawJapan; body = `<div class="card jp"><div id="jpMap" class="empty">地図を読み込み中…</div><div class="lg"><span><i style="background:#0b7a52"></i>行きつけあり</span><span><i style="background:#c5d800"></i>行きたいだけ</span><span><i style="background:var(--line)"></i>まだなし</span><span>濃いほど件数が多い</span></div></div>`; }
   if (T.view !== 'map') body += ps.length ? (T.view === 'card' ? `<div class="pgrid">${ps.map(card).join('')}</div>` : `<div class="card" style="margin-top:14px">${ps.map(line).join('')}</div>`)
     : `<div class="card" style="margin-top:14px"><div class="empty">${all.length ? '条件に合う場所がありません' : '右下の＋から、行きたい場所や行きつけのお店を追加しましょう'}</div></div>`;
-  return hd('旅行・行きたい場所') + `<div class="page" style="padding-bottom:100px">${heroX('TRAVEL · PLACES', '行きたい場所と、行った場所', `${all.filter(p => !p.del && !p.went).length}か所が行きたい・${all.filter(p => !p.del && p.went).length}か所に行った`)}
+  return hd('旅行・行きたい場所') + `<div class="page" style="padding-bottom:100px">${heroX('TRAVEL · PLACES', '行きたい場所と、行きつけの場所', `行きたい ${all.filter(p => p.list === 'want').length}か所・行きつけ ${all.filter(p => p.list === 'reg').length}か所`)}
   <div class="seg">${[['all', 'すべて', all.length], ['want', '行きたい', all.filter(p => p.list === 'want').length], ['reg', '行きつけ', all.filter(p => p.list === 'reg').length]].map(([k, l, n]) => `<button data-act="tvList" data-v="${k}" class="${T.list === k ? 'on' : ''}">${l} <span class="num" style="opacity:.6">${n}</span></button>`).join('')}</div>
   <div class="search">${IC.search}<input data-on="tvQ" value="${esc(T.q)}" placeholder="名前・地名・タグ・メモで探す" aria-label="検索"></div>
   <div class="chips sm"><button class="chip ${!T.cat ? 'on' : ''}" data-act="tvCat" data-v="">全カテゴリ</button>${TCATS.map(c => `<button class="chip ${T.cat === c.k ? 'on' : ''}" data-act="tvCat" data-v="${esc(c.k)}">${esc(c.k)}</button>`).join('')}</div>
@@ -4795,7 +4795,7 @@ const quickHtml = () => `<div class="qa" role="group" aria-label="クイック�
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217z =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261217za =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.clock = IC.clock || P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -5184,7 +5184,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261217z：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261217za：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5214,8 +5214,8 @@ function updPpl() { const b = $('#pplRes'); if (b) b.innerHTML = pplList(); }
 VIEWS.people = () => hd('名前一覧（忘れないように）') + `<div class="page">${heroX('NAMES · 忘れないように', '会った人の名前を、書きとめておく', pplAll().length ? `${pplAll().length}人` : 'まだ誰もいません')}
   <div class="search">${IC.search}<input id="pplq" data-on="pplq" type="search" value="${esc(S.pplq || '')}" placeholder="名前・所属・メモで探す" aria-label="人を探す" autocomplete="off"></div>
   <div class="chips" style="margin:8px 0 2px">${['', ...PPL_G].map(g => `<button class="chip${(S.pplg || '') === g ? ' on' : ''}" data-act="pplG" data-v="${g}">${g || 'すべて'}</button>`).join('')}</div>
-  <p class="muted" style="margin:10px 16px 4px;line-height:1.6">卒業後も連絡したい研究室の人・先生・バイト先の人などを、自分で書きとめるリストです。メールなどから自動では入れません。ホームの他のデータと同じく、パスワード付きの同期で保存します。</p>
-  <div class="row" style="margin:6px 0 4px"><button class="btn pri" data-act="pplEdit">${IC.plus}人を追加</button></div>
+  <p class="muted" style="margin:10px 16px 4px;line-height:1.6">会った人・お世話になった人の名前を、忘れないように自分で書きとめる一覧です。メールなどから自動では入れません。ホームの他のデータと同じく、パスワード付きの同期で保存します。</p>
+  <div class="row" style="margin:8px 16px 4px"><button class="btn pri" data-act="pplEdit">${IC.plus}人を追加</button></div>
   <div id="pplRes">${pplList()}</div></div>`;
 function pplSheet(id) {
   const p = (id && get('health', id)) || {}, v = k => esc(p[k] || '');
