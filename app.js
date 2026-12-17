@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261217q';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261217r';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -3825,7 +3825,7 @@ function rmScene() {
   const seaTx = sea.length ? `部屋には${sea.map(x => x.name).join('と')}の飾り。` : '';
   const exTx = [L.av.length ? `今日は${L.av.map(a => esc(a.name)).join('・')}の日なので、部屋を飾っています` : '', L.wk && !away && ds.i ? `週末のイベント「${L.wk.name}」。${esc(nm)}は${L.wk.tx}` : '', L.steps ? `今日は${L.st.toLocaleString()}歩ぶん、いっしょに箱庭を散歩しました` : ''].filter(Boolean).join('。');
   const main = away ? `${esc(rmWho())}は${away.place}へおでかけ中。${rmBack(away.until)}帰ってきます` : `${esc(nm)}は${mode === 'santa' ? 'サンタの帽子をかぶってプレゼントを持っている' : doing}${two ? `。${esc(nm2)}は${doing2}` : ''}`;
-  return { svg: s, ph, sl, away, mode, sea, BD, L, mealFresh, doing: `${bdTx ? bdTx + '。' : ''}${main}${seaTx ? '。' + seaTx.slice(0, -1) : ''}${exTx ? '。' + exTx : ''}` };
+  return { svg: s, ph, sl, away, mode, sea, wx, BD, L, mealFresh, doing: `${bdTx ? bdTx + '。' : ''}${main}${seaTx ? '。' + seaTx.slice(0, -1) : ''}${exTx ? '。' + exTx : ''}` };
 }
 // お祝いの演出（リュウの誕生・タイガを迎えた日）。見たら health に rm:seen:* を残して同期し、ほかの端末でも二度出さない
 const rmSeen = k => !!get('health', 'rm:seen:' + k);
@@ -3835,7 +3835,7 @@ let rmCQ = [], rmCOpen = false;
    iPhoneは音つきの自動再生ができないので、お祝いでは音なしで始めて「音を出す」で音を入れる。動画の間はBGMを止め、閉じたらもとにもどす */
 const RM_VID = 'img/room/video/yochiryu_';
 // 場面ごとの動画（どれもMuseで作った8秒・音つき）
-const RM_VIDS = { xmas: '12月のくつろぎ', celebration: '締切のお祝い', birthday: '誕生日', hatching: '孵化', pudding: 'ごはん', morning: '朝', diary: '日記', sakura: '散歩', sleeping: '寝る' };
+const RM_VIDS = { newyear: 'お正月', setsubun: '節分', valentine: 'バレンタイン', hinamatsuri: 'ひな祭り', koinobori: 'こいのぼり', tanabata: '七夕', beach: '海', moon: 'お月見', halloween: 'ハロウィン', rain: '雨', snowman: '雪だるま', onsen: '温泉', xmas: '12月のくつろぎ', celebration: '締切のお祝い', birthday: '誕生日', hatching: '孵化', pudding: 'ごはん', morning: '朝', diary: '日記', sakura: '散歩', sleeping: '寝る' };
 const rmVidSrc = (k = 'xmas') => `${RM_VID}${k}.mp4?v=${APP_VER}`, rmVidPoster = (k = 'xmas') => `${RM_VID}${k}.webp?v=${APP_VER}`;
 function rmVidWire(box, sound) {
   const v = box && box.querySelector('video'); if (!v) return () => {};
@@ -3859,10 +3859,16 @@ function rmVidOpen() {
   el.querySelector('.rmvd-x').focus({ preventScroll: true });
 }
 let rmSvLast = 0, rmSvSeen = {}; try { rmSvSeen = JSON.parse(localStorage.getItem('hm_rmv') || '{}') || {}; } catch (e) { }
+// 季節の飾り（rmSeason の id）→ 季節の動画。飾りが出ている期間に1日1回
+const RM_SEAV = { kadomatsu: 'newyear', setsubun: 'setsubun', valentine: 'valentine', hina: 'hinamatsuri', koinobori: 'koinobori', tanabata: 'tanabata', summer: 'beach', tsukimi: 'moon', halloween: 'halloween' };
 function rmScVidPick(sc) {
-  if (rmCalm() || sc.away || Date.now() - rmSvLast < 10 * 60e3 || rmCOpen || rmCQ.length) return '';
-  const t = today(), x = id => !!get('health', `rm:x:${t}:${id}`), seen = k => rmSvSeen[k] === t;
-  const L = [['morning', sc.ph === 'am'], ['diary', x('a_diary')], ['pudding', !!(sc.L && sc.L.meals && sc.L.meals.length)], ['sakura', x('m2') || x('a_steps')], ['sleeping', sc.ph === 'night' || sc.ph === 'sleep']];
+  if (rmCalm() || Date.now() - rmSvLast < 10 * 60e3 || rmCOpen || rmCQ.length) return '';
+  const t = today(), x = id => !!get('health', `rm:x:${t}:${id}`), seen = k => rmSvSeen[k] === t, md = t.slice(5), wx = sc.wx || '';
+  // おでかけ中は、出かけた先（海・温泉）の動画だけ
+  if (sc.away) { const k = sc.away.item === 'onsen' ? 'onsen' : 'beach'; return seen(k) ? '' : k; }
+  const sv = (sc.sea || []).map(z => RM_SEAV[z.id]).filter(Boolean);
+  const L = [...sv.map(k => [k, true]), ['rain', wx === 'rain' || wx === 'thunder'], ['snowman', wx === 'snow' || ((md >= '12-26' || md <= '02-29') && new Date(t + 'T12:00').getDay() === 0)],
+    ['morning', sc.ph === 'am'], ['diary', x('a_diary')], ['pudding', !!(sc.L && sc.L.meals && sc.L.meals.length)], ['sakura', x('m2') || x('a_steps')], ['sleeping', sc.ph === 'night' || sc.ph === 'sleep']];
   const h = L.find(([k, ok]) => ok && !seen(k)); return h ? h[0] : '';
 }
 function rmScVidPlay(k) {
