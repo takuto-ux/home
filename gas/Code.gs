@@ -131,6 +131,7 @@ function route_(req) {
     case 'bbs': return bbs_(req);
     case 'bbsPost': return bbsPost_(req);
     case 'grokRep': return grokRep_();
+    case 'jpq': return jpq_(req);
     case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
   throw new Error('unknown action');
@@ -442,7 +443,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261217zv';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261217zy';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
@@ -525,6 +526,19 @@ function bbsPost_(req) {
 /* ===== Grok朝レポート（件名「Grok朝レポート」のメールを読むだけ。送らない） 20261217zv =====
  *  Grok（クロ）が毎朝送るレポートを、ホームの「Grok朝レポート」タブで読むため。返すのは本文・件名・時刻だけ（アドレスは返さない）。 */
 const GROK_SUBJECT = 'Grok朝レポート';
+/* 日本株の日足（トレーディングデスクの本物の値動き用）。Yahoo!ファイナンスの公開チャートを読むだけで、注文などはしない。20261217zy */
+function jpq_(req) {
+  const code = String(req.code || '').trim().toUpperCase();
+  if (!/^[0-9][0-9A-Z]{3}$/.test(code)) throw new Error('bad code');
+  const res = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + code + '.T?range=6mo&interval=1d', { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (res.getResponseCode() !== 200) throw new Error('yahoo ' + res.getResponseCode());
+  const j = JSON.parse(res.getContentText()), r = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!r || !r.timestamp) throw new Error('no data');
+  const q = r.indicators.quote[0], xs = [];
+  r.timestamp.forEach((t, i) => { if (q.close[i] == null) return; xs.push({ d: Utilities.formatDate(new Date(t * 1000), 'Asia/Tokyo', 'yyyy-MM-dd'), c: q.close[i], v: q.volume[i] || 0 }); });
+  return { code, nm: r.meta.shortName || '', xs, at: (r.meta.regularMarketTime || 0) * 1000, price: r.meta.regularMarketPrice, cur: r.meta.currency || 'JPY', gv: GAS_VER };
+}
+
 function grokRep_() {
   const ts = GmailApp.search('subject:"' + GROK_SUBJECT + '"', 0, 30), out = [];
   ts.forEach(t => t.getMessages().forEach(m => {
