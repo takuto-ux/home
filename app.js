@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261218i';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261218j';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -51,6 +51,10 @@ const IC = {
   pillar: P('<path d="M3 9l9-5 9 5M4 9h16M6 9v8M10 9v8M14 9v8M18 9v8M4 20h16M3 17h18"/>'),
   ext: P('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),
   right: P('<path d="M9 5l7 7-7 7"/>'),
+  chart: P('<path d="M4 20V4M4 20h16"/><path d="M7 16l4-5 3 3 5-7"/>'),
+  film: P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>'),
+  link: P('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>'),
+  pulse: P('<path d="M3 12h4l2-6 4 12 2-6h6"/>'),
   cal: P('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/>'),
   bag: P('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/>'),
   chef: P('<path d="M7 14a4 4 0 01-.5-7.9A5 5 0 0117.5 6.1 4 4 0 0117 14"/><path d="M7 14v6h10v-6M7 17h10"/>'),
@@ -169,7 +173,7 @@ async function api(action, data = {}, pw = pass) {
   try {
     let r;
     try {
-      // 応答がないまま待ち続けない（45秒で打ち切り、次の同期でやり直す） 20261218i
+      // 応答がないまま待ち続けない（45秒で打ち切り、次の同期でやり直す） 20261218j
       const ac = typeof AbortController !== 'undefined' ? new AbortController() : null, tmo = ac && setTimeout(() => ac.abort(), API_TO);
       try { r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, pass: pw, ...data }), ...(ac ? { signal: ac.signal } : {}) }); }
       finally { if (tmo) clearTimeout(tmo); }
@@ -241,7 +245,7 @@ function schedulePush() { if (!pass) return; setSync('wait'); clearTimeout(pushT
 async function sync() {
   if (!pass) return false;
   if (syncing) return syncing;
-  // 10秒たっても終わらなければ「同期中…」のままにせず、前回の同期時刻を出す 20261218i
+  // 10秒たっても終わらなければ「同期中…」のままにせず、前回の同期時刻を出す 20261218j
   const slowT = setTimeout(() => { if (syncing && syncState !== 'off') setSync('slow'); }, SRC_TO);
   syncing = (async () => {
     let changed = false;
@@ -337,7 +341,7 @@ function hd(title, extra = '') {
 /* ===== 天気（Open-Meteo・キー不要）: 日曜・月曜は小山市、火曜〜土曜は御茶ノ水 ===== */
 const WX_LOC = { oya: { n: '小山', full: '栃木県小山市', lat: 36.3127, lon: 139.8063 }, och: { n: '御茶ノ水', full: '東京都千代田区（御茶ノ水）', lat: 35.6995, lon: 139.765 } };
 const wxLoc = s => { const w = pd(s).getDay(); return w === 0 || w === 1 ? 'oya' : 'och'; };
-const locN = k => pass ? WX_LOC[k].n : '';   // 地名はログインしたときだけ出す 20261218i
+const locN = k => pass ? WX_LOC[k].n : '';   // 地名はログインしたときだけ出す 20261218j
 const locF = k => pass ? WX_LOC[k].full : 'ログインすると地名を表示します';
 const WX_URL = k => `https://api.open-meteo.com/v1/forecast?latitude=${WX_LOC[k].lat}&longitude=${WX_LOC[k].lon}`
   + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m'
@@ -363,10 +367,10 @@ function wxAtHtml() {
   if (wxBusy && !S.wx) return '<span class="wxst">読み込み中…</span>';
   if (!S.wx) return S.wxErr ? `<button class="wxst bad" data-act="wxRetry">${IC.ref}取得失敗・再試行</button>` : '';
   const hm = new Date(S.wx.at).toTimeString().slice(0, 5) + upAgo(S.wx.at);
-  if (wxBusy) return `<span class="wxst">更新中…（前回 ${hm} の値を表示中）</span>`;   // 更新中も空にせず前回の値を出す 20261218i
+  if (wxBusy) return `<span class="wxst">更新中…（前回 ${hm} の値を表示中）</span>`;   // 更新中も空にせず前回の値を出す 20261218j
   if (S.wxErr && wxOld()) return `<button class="wxst bad" data-act="wxRetry">${IC.ref}取得失敗（最終取得 ${hm}）・再試行</button>`;
   if (!wxFresh()) return `<button class="wxst old" data-act="wxRetry">${IC.ref}古いデータ表示中（最終取得 ${hm}）</button>`;
-  const nx = S.wx.at + 30 * 60e3;   // 正常なときは次に取り直す目安を出す 20261218i
+  const nx = S.wx.at + 30 * 60e3;   // 正常なときは次に取り直す目安を出す 20261218j
   return `更新 ${hhmm(S.wx.at)}・${nx > Date.now() ? `次は${hhmm(nx)}ごろ` : 'まもなく更新'}`;
 }
 const rnd = v => v == null ? '-' : Math.round(v);
@@ -374,7 +378,7 @@ function wxHtml() {
   if (!S.wx) return `<div class="wx2"><div class="wxc" style="grid-column:1/-1;justify-content:center">${S.wxErr || '天気を読み込み中…'}</div></div>`;
   const card = (i, l) => {
     const day = addD(today(), i), L = wxLoc(day), dl = (S.wx.d[L] || {}).daily || {};
-    const j = (dl.time || []).indexOf(day);   // 前回の取得にその日がなければ、別の日の値を出さない 20261218i
+    const j = (dl.time || []).indexOf(day);   // 前回の取得にその日がなければ、別の日の値を出さない 20261218j
     if (j < 0) return `<div class="wxc"><div><div class="l">${l}${pass ? ' · ' + locN(L) : ''}</div><div class="p muted">${wxBusy ? '更新中…' : 'この日の予報はまだ届いていません'}</div></div></div>`;
     const [ic, tx] = WMO((dl.weather_code || [])[j]);
     return `<div class="wxc"><div class="wi">${WXI[ic]}</div><div><div class="l">${l}${pass ? ' · ' + locN(L) : ''}</div>
@@ -403,7 +407,7 @@ function wxHrHtml() {
   const xs = []; for (let i = i0; i < hr.time.length && xs.length < 6; i += 3) xs.push(i);
   return `<div class="wxh" aria-label="3時間ごとの天気">${xs.map(i => { const [ic] = WMO((hr.weather_code || [])[i]); return `<div><small class="num">${+hr.time[i].slice(11, 13)}時</small>${WXI[ic] || ''}<b class="num">${rnd((hr.temperature_2m || [])[i])}°</b><small class="num">${rnd((hr.precipitation_probability || [])[i])}%</small></div>`; }).join('')}</div>`;
 }
-// 今の時刻から今日の終わりまでの降水確率の最大（1時間ごとの予報から）20261218i
+// 今の時刻から今日の終わりまでの降水確率の最大（1時間ごとの予報から）20261218j
 function wxRest(L) {
   try { const hr = S.wx && S.wx.d && (S.wx.d[L] || {}).hourly; if (!hr || !hr.time) return null; const n = new Date(), t = ymd(n), h0 = n.getHours(); let m = null;
     hr.time.forEach((x, i) => { if (x.slice(0, 10) === t && +x.slice(11, 13) >= h0) { const v = (hr.precipitation_probability || [])[i]; if (v != null) m = Math.max(m == null ? 0 : m, v); } }); return m; } catch (e) { return null; }
@@ -489,17 +493,17 @@ const HQ = [['千里の道も一歩から', '老子'], ['継続は力なり', '�
 function wxToday() {
   return wxDay(today());   // 時計・天気カード・今日のまとめと同じ元（S.wx の今日の予報）
 }
-/* 今日の予定・天気・締切・習慣から、今の1手を1つだけ（例「傘を持って8:10に家を出る」）。右のボタンと1対1 20261218i */
+/* 今日の予定・天気・締切・習慣から、今の1手を1つだけ（例「傘を持って8:10に家を出る」）。右のボタンと1対1 20261218j */
 let HQ_GO = null;   // ひとことに合わせた「始める」ボタン [文字, 行き先]
 const EAT_OUT = /懇親会|飲み会|食事会|会食|忘年会|新年会|送別会|歓迎会|打ち上げ|外食|ディナー|デート/;
-const eatOut = (t = today()) => DL && DL.day === t ? (DL.ev || []).find(e => e.d === t && EAT_OUT.test(e.t) && (!e.tm || e.tm >= '16:00')) || null : null;   // 20261218i 夜に外で食べる予定
+const eatOut = (t = today()) => DL && DL.day === t ? (DL.ev || []).find(e => e.d === t && EAT_OUT.test(e.t) && (!e.tm || e.tm >= '16:00')) || null : null;   // 20261218j 夜に外で食べる予定
 const HQ_BIG = /発表|セミナー|面接|試験|学会|審査|報告会|説明会|公聴会|講演/;
 function hqAct(n = new Date()) {
   const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], G = [], w = wxToday();
   const Y = [], go = (x, l, u, y = '') => { A.push(x); G.push(l ? [l, u] : null); Y.push(y); };
   const rain = !!w && (w.ic === 'rain' || w.ic === 'thunder' || w.pr >= 50), snow = !!w && w.ic === 'snow';
   let p = null; try { p = depTarget(n); } catch (e) { }
-  const nowHm = minTm(now), big = h >= 5 && h < 19 && DL && DL.day === t ? (DL.ev || []).filter(e => e.d === t && e.tm && e.tm > nowHm && HQ_BIG.test(e.t)) : [];   // 20261218i
+  const nowHm = minTm(now), big = h >= 5 && h < 19 && DL && DL.day === t ? (DL.ev || []).filter(e => e.d === t && e.tm && e.tm > nowHm && HQ_BIG.test(e.t)) : [];   // 20261218j
   if (big.length) go(`今日は${big.slice(0, 2).map(e => `${tmJp(e.tm)}「${String(e.t).slice(0, 16)}」${evRemote(e) ? '（リモート）' : ''}`).join('・')}${big.length > 2 ? 'など' : ''}。始まる前に資料を見直しておく`, '予定を見る', SCHEDULE_URL, '今日は大事な予定があるため');
   if (h < 19 && h >= 5) {
     if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; go(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`, '出発時刻を見る', '@' + p.d, '今日の出発がいちばん近いため'); }
@@ -508,7 +512,7 @@ function hqAct(n = new Date()) {
     if (dl.length) go(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`, '締切を開く', SCHEDULE_URL, '今日が締切のため');
     if (w && w.lo != null && w.lo <= 3 && h < 12) go('一枚多めに着ていく', '', '', '最低気温が3℃以下の予報のため');
     if (w && w.hi >= 30) go('こまめに水を飲む', '', '', '最高気温が30℃以上の予報のため');
-  } else if (p && p.tr && (p.d === addD(t, 1) || (h < 5 && p.d === t))) {   // 出発時刻は今日のまとめと出発時刻カードにあるので、ここでは今夜できることを 20261218i
+  } else if (p && p.tr && (p.d === addD(t, 1) || (h < 5 && p.d === t))) {   // 出発時刻は今日のまとめと出発時刻カードにあるので、ここでは今夜できることを 20261218j
     let bl = 0; try { const I = wearInfo(n); if (I.d === p.d) bl = I.items.length - bringChk(I.d).filter(x => I.items.includes(x)).length; } catch (e) { }
     if (bl > 0) go(`寝る前に${h < 5 ? '' : '明日の'}持ち物を確認する（あと${bl}つ）`, '持ち物を見る', '!bring:' + p.d, `${h < 5 ? '今日' : '明日'}は朝から出かけるため`);
     else if (h >= 22 || h < 5) go(`${h < 5 ? '今日' : '明日'}にそなえて早めに寝る`, '', '', `${h < 5 ? '今日' : '明日'}の持ち物はチェック済みのため`);
@@ -612,7 +616,7 @@ VIEWS.home = () => {
       : tile({ r: 'kakei', i: IC.wallet, e: 'MONEY', n: '家計簿', b: `<span class="muted">まだつないでいません</span>`, f: '接続設定へ', cls: 'tmin', tc: 'rgba(0,112,79,.25)' })) + (K ? kkEye('t') : '') + '</div>'; })(),
     tile({ r: 'health', i: IC.heart, e: 'HEALTH', n: '健康', b: (() => { const v = hv(h), x = [h.wa ? `水 ${h.wa}/${WA_GOAL}杯` : '', v.st != null ? `${Number(v.st).toLocaleString()}歩` : '', (h.hk || {}).kcal != null ? `活動消費 ${h.hk.kcal}kcal` : '', v.w ? `${v.w}kg` : ''].filter(Boolean);
       let gw = 0; try { const ws0 = weekStart(); hxGym().forEach(d => { if (d >= ws0 && d <= today()) gw++; }); } catch (e) { }
-      return `今週の筋トレ <b class="num">${gw}/2回</b> · 睡眠 ${v.sl ? `<b class="num">${v.sl}h</b>` : '未記録'}` + (x.length ? '<br>' + x.join(' · ') : '');   // 20261218i 数字を先に
+      return `今週の筋トレ <b class="num">${gw}/2回</b> · 睡眠 ${v.sl ? `<b class="num">${v.sl}h</b>` : '未記録'}` + (x.length ? '<br>' + x.join(' · ') : '');   // 20261218j 数字を先に
     })(), f: '今日の記録', tc: 'rgba(224,90,122,.25)' }),
     (() => { rmTick(); const g = rmGoal(), b = rmBal(), tp = rmTodayPt(); const sp = tp > b ? rmB().reduce((s, r) => s + (+r.p || 0), 0) : 0; return tile({ r: 'room', i: IC.house, e: 'HAKONIWA', n: '箱庭', b: `${esc(rmWho())}のポイント いま <b class="num">${b}pt</b>${tp ? `<small class="muted">（今日もらった +${tp}pt${sp ? `・交換で使った −${sp}pt` : ''}）${rmTodayWhy() ? `<br>内訳：${esc(rmTodayWhy())}` : ''}</small>` : ''}`, f: g ? rmNextTx(g, b) : 'タスクでポイントをためる', tc: 'rgba(255,170,120,.3)' }); })(),
     tile({ r: 'speaker', href: SPEAKER_URL, i: IC.mic, e: 'SPEAKER MEMO', n: '話者メモ', b: '録音して、話した人ごとに分けて文字起こし', f: '別のアプリで開く', tc: 'rgba(224,90,122,.22)' }),
@@ -682,7 +686,7 @@ VIEWS.home = () => {
 /* ===== 直近の締切（スケジュールアプリの Apps Script から、やることの期限と「締切・期限・提出」の予定を読む） ===== */
 const SCH_API = 'https://script.google.com/macros/s/AKfycbyGuSNbMsxw1zoEoODkCMI7ML_lWTB3yb60f4FX5W83Kl5wMeU__QJs53daxe7KorNa/exec';
 const DL_RE = /締切|締め切り|〆切|しめきり|期限|提出/;
-// 楽しみな予定（ライブ・旅行など）は締切に混ぜず「ご褒美・楽しみな予定」へ。「ご褒美・楽しみな予定」に入れた名前も同じ扱い 20261218i
+// 楽しみな予定（ライブ・旅行など）は締切に混ぜず「ご褒美・楽しみな予定」へ。「ご褒美・楽しみな予定」に入れた名前も同じ扱い 20261218j
 const DL_TASK = /課題|宿題|レポート|論文|原稿|資料|準備|申込|申し込|予約|支払|振込|手続|返信|連絡|卒論|修論|発表|試験|勉強|買う|購入/;
 const dlIsFun = t => { t = String(t || ''); if (DL_RE.test(t)) return false; const n = norm(t); return hxCfg('fun', []).some(f => f && f.n && norm(f.n) === n) || (FUN_RE.test(t) && !DL_TASK.test(t)); };
 let DL = null; try { DL = JSON.parse(localStorage.getItem('hm_dl') || 'null'); } catch (e) { }
@@ -795,7 +799,7 @@ function trSum() {
     tx = bad.length ? bad.join('・') : '小山⇔御茶ノ水 平常運転';
     const a = d.asOf && !/^\d{4}-\d\d-\d\dT/.test(d.asOf) ? d.asOf : d.at ? hhmm(d.at) : '';
     const pre = d.at && ymd(new Date(d.at)) !== today() ? '前日' : '', hN = new Date().getHours();
-    tm = old && a ? `${pre}${a}にショートカットで送った情報（${TI.ok ? hhmm(TI.ok) + 'に確認' : '確認待ち'}）${hN >= 1 && hN < 5 ? '・いまは運行時間外、朝の電車の前に再確認' : hN >= 5 && hN < 21 ? '・出かける前に「更新」で最新に' : ''}` : a;   // 20261218i
+    tm = old && a ? `${pre}${a}にショートカットで送った情報（${TI.ok ? hhmm(TI.ok) + 'に確認' : '確認待ち'}）${hN >= 1 && hN < 5 ? '・いまは運行時間外、朝の電車の前に再確認' : hN >= 5 && hN < 21 ? '・出かける前に「更新」で最新に' : ''}` : a;   // 20261218j
     cls = old ? 'old' : bad.length ? 'bad' : 'ok';
     if (TI.err || TI.slow) { tx = `前回${a ? ' ' + a : ''}の情報：${tx}`; tm = `取得失敗（最終取得 ${TI.ok ? upAt(TI.ok) : '-'}）・再試行できます`; if (!bad.length) cls = 'old'; }
   }
@@ -837,7 +841,7 @@ function syncShort() {
   return lastSyncAt() ? `同期中…（前回 ${hhmm(lastSyncAt())}）` : '同期中…';
 }
 const syncBadge = () => `<button class="sbadge" data-act="syncBadge" aria-label="同期の状態"><span class="sync ${syncCls()}" aria-hidden="true"></span><span class="sbt">${esc(syncShort())}</span></button>`;
-/* 取得状態の共通ルール 20261218i：天気・電車・予定・ニュース・AI掲示板・家計簿の状態を「正常・古いデータ表示中・取得失敗」の3つにそろえる。
+/* 取得状態の共通ルール 20261218j：天気・電車・予定・ニュース・AI掲示板・家計簿の状態を「正常・古いデータ表示中・取得失敗」の3つにそろえる。
    右上は、未更新・失敗のカードが1つでもあれば「同期済み」と出さず、失敗したもの・いちばん古いものを出す */
 const SRC_TO = 10e3;   // 10秒で「読み込み中」をやめて失敗の表示に（通信は続け、あとで届いたら差し替える）
 const srcSt = (at, fail, busy, max) => fail ? 'fail' : !at ? (busy ? 'busy' : '') : !busy && max && Date.now() - at > max ? 'old' : 'ok';
@@ -932,12 +936,12 @@ function renameCat(a, b) {
 }
 const yen = n => n == null || isNaN(n) ? '—' : '¥' + Math.round(n).toLocaleString();
 /* 家計簿の金額を隠す（目のアイコン）。隠したかどうかはこの端末にだけ覚える hm_kk_hide（同期には載せない） */
-const kkHid = () => localStorage.getItem('hm_kk_hide') === '1' || pubOn();   // 人前モード中は家計簿の金額もまとめて隠す 20261218i
+const kkHid = () => localStorage.getItem('hm_kk_hide') === '1' || pubOn();   // 人前モード中は家計簿の金額もまとめて隠す 20261218j
 const EYE_OPEN = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_SHUT = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const ky = n => `<span class="kkamt">${yen(n)}</span>`;
 const kkEye = c => { const h = kkHid(); return `<button class="kkeye${c ? ' ' + c : ''}" data-act="kkHide" aria-pressed="${h}" aria-label="${h ? '金額を表示' : '金額を隠す'}">${h ? EYE_SHUT : EYE_OPEN}</button>`; };
-/* 人前モード：予定名・締切・健康や支出の数値などを、ワンタップでぼかす（この端末だけ） 20261218i */
+/* 人前モード：予定名・締切・健康や支出の数値などを、ワンタップでぼかす（この端末だけ） 20261218j */
 const pubOn = () => localStorage.getItem('hm_pub') === '1';
 const pubBtn = () => `<button class="icb pubb${pubOn() ? ' on' : ''}" data-act="pubTog" aria-pressed="${pubOn()}" aria-label="${pubOn() ? '人前モードを解除する' : '人前モード（予定名や数値を伏せる）'}">${pubOn() ? IC.eyeoff + '<span class="pubt">人前モード</span>' : IC.eye}</button>`;
 function pubApply() { document.documentElement.classList.toggle('pubm', pubOn()); }
@@ -2007,7 +2011,7 @@ function bmiCard(d) {
     <div class="bmm">${b != null ? `<b>${bmiLab(b)}</b><span class="muted">${md(lw.d)}の体重 ${lw.w}kg ÷ 身長${h}cm の2乗</span>` : '<span class="muted">体重を記録すると出ます</span>'}<span class="muted">普通体重は 18.5〜25 未満${b != null ? `（身長${h}cmなら ${Math.round(18.5 * (h / 100) ** 2 * 10) / 10}〜${Math.round(25 * (h / 100) ** 2 * 10) / 10}kg）` : ''}</span></div></div>
     <div class="row" style="margin-top:10px"><span class="muted">身長</span><input type="number" id="htIn" step="0.1" min="100" max="230" inputmode="decimal" value="${h}" aria-label="身長(cm)" style="max-width:110px"><span class="muted">cm</span><button class="btn sm" data-act="htSave">身長を保存</button></div></div></div>`;
 }
-const WA_GOAL = 8;   // 水の1日の目安（杯） 20261218i
+const WA_GOAL = 8;   // 水の1日の目安（杯） 20261218j
 const hv = h => { const k = h.hk || {}; return { w: h.w ?? k.weight, st: h.st ?? k.steps, sl: h.sl ?? k.sleep, fw: h.w == null && k.weight != null, fst: h.st == null && k.steps != null, fsl: h.sl == null && k.sleep != null }; };
 const fromIp = '<span class="ip">iPhone</span>';
 /* 健康タブで見ている日（null＝今日）。前の日の記録もここで切り替えて見る・直す */
@@ -2074,6 +2078,7 @@ VIEWS.health = () => {
       <div><b class="num">${k.kcal != null ? k.kcal.toLocaleString() : '-'}</b><span>活動消費kcal</span></div>
       <div><b class="num">${k.distance ?? '-'}</b><span>距離(km)</span></div></div>
       ${k.workouts ? `<div class="muted" style="margin-top:8px;white-space:pre-line">ワークアウト：${esc(k.workouts)}</div>` : ''}
+      ${k.steps == null && k.kcal == null && k.distance == null && k.weight == null && k.sleep == null ? `<div class="dkwarn" style="margin:8px 0 0">iPhoneから届きましたが、数値が1つも入っていませんでした。${k.none ? `届いた項目名：${esc(k.none)}。` : ''}ショートカットの「URLの内容を取得」で、項目名を steps・kcal・distance・weight（半角小文字）にして、値にそれぞれの変数を入れてください。</div>` : ''}
       <div class="muted" style="margin-top:8px">受け取り ${new Date(k.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${k.weight != null ? ` · 体重 ${k.weight}kg` : ''}</div>`
       : `<div class="muted" style="margin-top:8px;line-height:1.7">${!isT ? 'この日はiPhoneから届いていません。' : last ? `今日の分はまだ届いていません（最後に届いたのは ${md(last.id)}）。毎晩の自動実行で届きます。今すぐなら「ショートカットで更新」。` : 'iPhoneの「ショートカット」アプリで毎晩、歩数・消費カロリー・距離（・体重）をここへ送れます。右上のボタンから設定方法を見られます。'}</div>`}
   </div></div>`;
@@ -3159,9 +3164,9 @@ async function rmLoadDiary() {
 }
 const rmCfg = () => { const c = get('health', 'rm:cfg'); return { name: 'リュウ', name2: 'タイガ', auto: true, tasks: RM_TASKS, ...(c || {}) }; };
 const rmX = () => recs('health').filter(r => r.t === 'rmx');
-// 毎日の「+○pt」は箱庭のポイントにたまり、たまると次の家具やおでかけが届く（自動で交換しない設定なら交換できる） 20261218i
+// 毎日の「+○pt」は箱庭のポイントにたまり、たまると次の家具やおでかけが届く（自動で交換しない設定なら交換できる） 20261218j
 const rmTodayPt = (t = today()) => rmX().filter(r => r.d === t).reduce((s, r) => s + (+r.p || 0), 0);
-const rmTodayWhy = (t = today()) => rmX().filter(r => r.d === t && r.name).map(r => `${r.name} +${+r.p || 0}`).join('・');   // 20261218i 内訳
+const rmTodayWhy = (t = today()) => rmX().filter(r => r.d === t && r.name).map(r => `${r.name} +${+r.p || 0}`).join('・');   // 20261218j 内訳
 const rmNextTx = (g = rmGoal(), b = rmBal()) => !g ? '' : g.p > b ? `あと${g.p - b}ptで「${g.name}」が${rmCfg().auto ? '箱庭に届きます' : '交換できます'}` : `「${g.name}」と交換できます`;
 const rmB = () => recs('health').filter(r => r.t === 'rmb');
 const rmBal = () => rmX().reduce((s, r) => s + (+r.p || 0), 0) - rmB().reduce((s, r) => s + (+r.p || 0), 0);
@@ -4928,7 +4933,7 @@ function depPlan(d) {
   const m = tmMin(p.tr), mg = Math.max(0, Math.min(15, +c.margin || 0));
   return { ...p, d, w, margin: mg, leave: m == null ? '' : minTm(m - DEP_WALK - mg), usual: !r && !!p.tr };
 }
-/* 今日の電車がまだなら今日。過ぎていても、このあと出かける予定があればその予定から逆算。どちらもなければ明日 20261218i */
+/* 今日の電車がまだなら今日。過ぎていても、このあと出かける予定があればその予定から逆算。どちらもなければ明日 20261218j */
 const EV_REMOTE = /リモート|オンライン|online|zoom|teams|meet|webex|ウェビナー|配信|在宅/i;
 const evRemote = e => EV_REMOTE.test((e.loc || '') + ' ' + (e.t || ''));
 const DEP_RIDE = 105, DEP_EARLY = 10;   // いつもの電車がないときの、家の最寄り駅から着くまでの目安（8:15→10:00）と、予定の何分前に着くか
@@ -4949,7 +4954,7 @@ function depTarget(n = new Date()) {
   return depPlan(addD(t, 1));
 }
 const depHol = d => { const w = pd(d).getDay(); return w === 0 || w === 6 || !!((DL && DL.hol) || {})[d]; };
-// 夜は「あと何時間」ではなく、休むための目安を出す（起きるのは家を出る1時間前として） 20261218i
+// 夜は「あと何時間」ではなく、休むための目安を出す（起きるのは家を出る1時間前として） 20261218j
 const WAKE_PREP = 60;
 function depWake(p, n = new Date()) {
   const w = tmMin(p.leave) - WAKE_PREP; if (w == null || isNaN(w)) return '';
@@ -5023,13 +5028,13 @@ const QUICK = [
   { k: 'nk', l: '乗り換え', ic: 'nav', href: NORIKAE_URL },
   { k: 'wd', l: '英単語', ic: 'book', href: '#words', same: 1 },
 ];
-// 「電車を決める」は出発時刻カード、「英単語」は目標・習慣カードが出ているときは重ねない 20261218i
+// 「電車を決める」は出発時刻カード、「英単語」は目標・習慣カードが出ているときは重ねない 20261218j
 const qDup = k => { try { const c = widCfg(), on = w => c.ids.includes(w) && !c.hide.includes(w); return (k === 'dep' && on('dep')) || (k === 'wd' && on('habit')); } catch (e) { return false; } };
 const quickHtml = () => `<div class="qa" role="group" aria-label="クイックアクション">${QUICK.map(q => q.href
   ? `<a class="qab" href="${q.href}" ${q.same ? '' : 'target="_blank" rel="noopener"'}>${IC[q.ic] || ''}<span>${q.l}</span></a>`
   : `<button class="qab" data-act="${q.act}">${IC[q.ic] || ''}<span>${q.l}</span></button>`).join('')}</div>`;
 
-/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261218i =====
+/* ===== MY HOME 追加案（AI掲示板で採用したもの）20261218j =====
    新しいカードは「ホームの並び替え・表示」の最後に足すだけで、今の並びは変えない（締切の大表示だけは先頭に足す）。
    設定は健康の 'cfg:…'（同期する）、日ごとのチェックは 'hb:…' / 'memo:…'、集中タイマーと持ち物のチェックは端末の中だけ */
 IC.sun = IC.sun || WXI.sun;
@@ -5043,10 +5048,10 @@ const hxCfg = (k, def) => { const r = get('health', 'cfg:' + k); return r && Arr
 const hxSet = (k, items) => put('health', { id: 'cfg:' + k, t: 'hmcfg', items, at: Date.now() });
 /* 各カードの「いつの内容か」「読めなかったか」（ホームで分かるように。設定のエラーの記録とは別） */
 const upAt = at => { if (!at) return ''; const d = new Date(at); return (ymd(d) === today() ? '' : md(ymd(d)) + ' ') + d.toTimeString().slice(0, 5); };
-// 古いデータ・取得失敗のときは、いつのデータかに加えて「何時間前か」も出す 20261218i
+// 古いデータ・取得失敗のときは、いつのデータかに加えて「何時間前か」も出す 20261218j
 const upAgo = at => { if (!at) return ''; const m = Math.floor((Date.now() - at) / 60e3); return m < 10 ? '' : m < 60 ? `・${m}分前` : m < 1440 ? `・${Math.floor(m / 60)}時間前` : `・${Math.floor(m / 1440)}日前`; };
 const upAtA = at => upAt(at) + upAgo(at);
-// 3つの状態にそろえる 20261218i：正常「○:○○」・古いデータ表示中（最終取得）・取得失敗（最終取得）。max より古ければ「古いデータ」
+// 3つの状態にそろえる 20261218j：正常「○:○○」・古いデータ表示中（最終取得）・取得失敗（最終取得）。max より古ければ「古いデータ」
 const failTx = e => !e || /^(更新できませんでした|読めませんでした|読み込めませんでした)$/.test(e) ? '取得失敗' : e;
 const upSt = (at, err, act, max) => err ? `<small class="tdt bad">${esc(failTx(err))}${at ? `（最終取得 ${upAtA(at)}）` : ''}</small>` : at && max && Date.now() - at > max ? `<small class="tdt old">古いデータ表示中（最終取得 ${upAtA(at)}）</small>` : at ? `<small class="muted num tdt">${upAt(at)} 更新</small>` : '';
 const upLine = (at, err, act) => (at || err) ? `<div class="hxup ${err ? 'bad' : ''}">${err ? `${esc(failTx(err))}${at ? `（最終取得 ${upAtA(at)}）` : ''}${act ? ` <button class="lnk" data-act="${act}">再試行</button>` : ''}` : `${upAt(at)} 更新`}</div>` : '';
@@ -5067,14 +5072,14 @@ const goBtn = ([ic, l, u, sub, go, one], t = today()) => { const in1 = `${IC[ic]
   if (!u) return `<span class="gob na">${in1}</span>`;
   if (u[0] === '!') return `<button class="gob" data-act="habTog" data-id="${esc(u.slice(1))}" data-d="${t}" aria-pressed="false">${in1}<i>できた</i></button>`;
   return `<a class="gob" href="${u}"${one ? ` data-one="${one}"` : ''}${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${in1}<i>${go || '始める'}</i></a>`; };
-// 「まず1問」：英単語は今日の単語のまだの1語を開いた状態で、コード学習は今日の問題から 20261218i
+// 「まず1問」：英単語は今日の単語のまだの1語を開いた状態で、コード学習は今日の問題から 20261218j
 document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[data-one]'); if (!a) return;
   try { if (a.dataset.one === 'words') { const d = todaySet(wSet()), id = d.list.find(x => !get('words', x)); if (id) { S.wtab = 'today'; S.openW = id; } else if (wordStats().due) S.wtab = 'review'; } else S.ctab = 'today'; } catch (er) { } }, true);
-// 18〜21時は「今すぐの1〜2件」を大きく、残りは畳む（「ほかN件」で開く） 20261218i
+// 18〜21時は「今すぐの1〜2件」を大きく、残りは畳む（「ほかN件」で開く） 20261218j
 const todoEve = (n = new Date()) => n.getHours() >= 18 && n.getHours() < 21;
 const todoStrip = (n = new Date()) => { if (niteOn(n)) return todoNite(n); const { T, D } = todoNow(), ev = todoEve(n), sh = ev && !S.todoAll ? T.slice(0, 2) : T, more = T.length - sh.length;
   return `<div class="gol">${T.length ? `<div class="gok">${ev ? '今日やること・今すぐの分（21時まで）' : '今日やること'}</div><div class="gor${ev ? ' now' : ''}">${sh.map(x => goBtn(x)).join('')}${more ? `<button class="gom" data-act="todoAll" aria-expanded="false">ほか${more}件</button>` : ev && S.todoAll && T.length > 2 ? '<button class="gom" data-act="todoAll" aria-expanded="true">たたむ</button>' : ''}</div>` : '<div class="gok">今日の分はぜんぶできました</div>'}${D.length ? `<div class="god">${IC.check}できた：${D.map(x => esc(x[1])).join('・')}</div>` : ''}</div>`; };
-// 夜（21〜5時）：ふりかえりだけ残し、ほかは「明日やること（朝までお休み）」にたたむ。0〜4時は前の日のふりかえりを見る 20261218i
+// 夜（21〜5時）：ふりかえりだけ残し、ほかは「明日やること（朝までお休み）」にたたむ。0〜4時は前の日のふりかえりを見る 20261218j
 function todoNite(n = new Date()) {
   const ld = lifeDay(n), dOk = habOk('a_diary', ld) || habOk('a_diary', ymd(n)), { T } = todoNow(), rest = T.filter(x => x[0] !== 'edit');
   const dia = dOk ? `<div class="god">${IC.check}ふりかえり（${mdS(ld)}）は書きました</div>` : `<div class="gor">${goBtn(['edit', `ふりかえり（${mdS(ld)}）`, SCHEDULE_URL, '', '書く'])}</div>`;
@@ -5089,7 +5094,7 @@ const hxLeft = d => { const n = Math.round((pd(d) - pd(today())) / 864e5); retur
 
 /* 夜モード：21時〜5時。並びはそのままで、締切・ニュースを小さく、日記と動画を上に */
 // 夜の区切り：21時〜翌5時を「その日の夜」とする（0〜4時は前の日の夜）。「今夜はやめる」はその夜だけ
-// 生活の「今日」：記録やふりかえり、支出のまとめは朝5時で切り替える（予定・天気・出発は暦の日付のまま） 20261218i
+// 生活の「今日」：記録やふりかえり、支出のまとめは朝5時で切り替える（予定・天気・出発は暦の日付のまま） 20261218j
 const mdS = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 const lifeDay = (n = new Date()) => n.getHours() < 5 ? addD(ymd(n), -1) : ymd(n);
 const niteEve = (n = new Date()) => { const d = new Date(n); if (d.getHours() < 5) d.setDate(d.getDate() - 1); return ymd(d); };
@@ -5138,7 +5143,7 @@ const dlNet = (t, d) => { let n = 0; for (let x = t; x < d && n < 400; x = addD(
 const dlAck = () => { try { return JSON.parse(localStorage.getItem('hm_dlack') || '{}'); } catch (e) { return {}; } };
 function dlHeavyHtml() {
   const t = today(); if (!DL || !DL.up) return '';
-  const xs = DL.up.filter(x => x.d > addD(t, 1) && x.d <= addD(t, 60) && (DL_BIG.test(x.t) || x.p === 'high') && !dlIsFun(x.t)).slice(0, 2);   // 今日・明日の分は下の大表示に出る。楽しみな予定は出さない 20261218i
+  const xs = DL.up.filter(x => x.d > addD(t, 1) && x.d <= addD(t, 60) && (DL_BIG.test(x.t) || x.p === 'high') && !dlIsFun(x.t)).slice(0, 2);   // 今日・明日の分は下の大表示に出る。楽しみな予定は出さない 20261218j
   if (!xs.length) return '';
   const A = dlAck();
   return `<div class="dlhv">${xs.map(x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), net = dlNet(t, x.d), ms = DL_MS.includes(n), k = (x.key || x.t) + '|' + n, ack = A[k], strong = ms && !ack, nm = DL_MS.find(m => m < n);
@@ -5273,7 +5278,7 @@ VIEWS.memories = () => {
 function otsuHtml(n = new Date()) {
   const h = n.getHours(); if (h < 17 || h >= 21 || localStorage.getItem('hm_otsu') === today()) return '';
   const s = daySum(), k = s.meals.length ? 'pudding' : (+s.st || 0) >= 8000 ? 'sakura' : s.diary ? 'diary' : 'onsen';
-  // できたことだけを並べる枠（まだのことの「始める」は「目標・習慣」の今日やることへ） 20261218i
+  // できたことだけを並べる枠（まだのことの「始める」は「目標・習慣」の今日やることへ） 20261218j
   return hxHead('smile', 'おつかれさま', `<button class="lnk" data-act="otsuX">今日はとじる</button>`) + `<div class="pad hxp"><div class="muted hxs" style="margin:0 0 6px">今日もおつかれさまでした。今日できたことです。</div><div class="hxsum">${daySumRows(s, true)}</div>
     <div class="row hxbtn"><button class="btn sm pri" data-act="rmVid" data-k="${k}">${IC.sparkle}よちりゅうの「${esc(RM_VIDS[k])}」</button></div></div>`;
 }
@@ -5342,7 +5347,7 @@ function wearInfo(n = new Date()) {
   }
   const ev = ((DL && DL.ev) || []).filter(e => e.d === d), p = depPlan(d), txt = ev.map(e => e.t).join(' ') + ' ' + (p.dest || '') + ' ' + (p.after || '');
   BRING_RULE.forEach(([re, it]) => { if (re.test(txt)) add.push(it); });
-  if (/発表|セミナー|懇親会|面接|審査|会食/.test(txt)) tips.push('発表や懇親会がある日。きれいめで脱ぎ着しやすい服で');   // 20261218i
+  if (/発表|セミナー|懇親会|面接|審査|会食/.test(txt)) tips.push('発表や懇親会がある日。きれいめで脱ぎ着しやすい服で');   // 20261218j
   if (/発表|報告|審査/.test(txt)) add.push('USBメモリ（予備）・変換アダプタ');
   return { d, w, tips, items: [...new Set([...hxCfg('bring', BRING_DEF), ...add])], ev };
 }
@@ -5444,7 +5449,7 @@ function fixedHtml() {
     <div class="muted hxs">家計簿アプリのカテゴリ（家賃・光熱費・通信費・サブスク）の合計です${ok.length >= 2 ? `・この${ok.length}か月で ${y(ok.reduce((a, x) => a + x.sum, 0))}` : ''}</div></div>`;
 }
 
-/* 前夜チェック：あしたの予定をぜんぶ出し、発表などがあれば確かめることを1行 20261218i */
+/* 前夜チェック：あしたの予定をぜんぶ出し、発表などがあれば確かめることを1行 20261218j */
 function niteEvHtml(d) {
   if (!pass || !DL) return '';
   const es = (DL.ev || []).filter(e => e.d === d).sort((a, b) => (a.tm || '').localeCompare(b.tm || '')), up = (DL.up || []).filter(x => x.d === d);
@@ -5456,8 +5461,8 @@ function niteEvHtml(d) {
 }
 /* 夜モードの上の枠（並びの外。21〜5時） */
 function niteHtml() {
-  const s = daySum(lifeDay());   // 0〜5時は前の日のまとめ（支出・ポイント・ふりかえり） 20261218i
-  // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261218i
+  const s = daySum(lifeDay());   // 0〜5時は前の日のまとめ（支出・ポイント・ふりかえり） 20261218j
+  // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261218j
   let prep = '';
   try { const I = wearInfo(), p = depPlan(I.d), lab = I.d === today() ? '今日' : '明日', on = bringChk(I.d).filter(x => I.items.includes(x)).length;
     prep = `<div class="ntp"><div class="ntk">${lab}の準備</div>
@@ -5545,7 +5550,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'memoIn' && !e.isComposing) { e.preventDefault(); ACT.memoAdd(); } });
 
-/* ===== 20261218i：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
+/* ===== 20261218j：名刺・お世話になった人リスト／本と映画／行きたい場所／バイトの見込み ===== */
 IC.ppl = IC.ppl || P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>');
 IC.film = IC.film || P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>');
 IC.yen = IC.yen || P('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>');
@@ -5767,7 +5772,7 @@ function shSheet() {
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="shSave">${IC.check}保存</button></div></div></div>`);
 }
 
-/* 今日のまとめ：外の条件だけ（天気・電車・次の出発・今日の予定）。やることは「目標・習慣」の今日やることへ 20261218i
+/* 今日のまとめ：外の条件だけ（天気・電車・次の出発・今日の予定）。やることは「目標・習慣」の今日やることへ 20261218j
    「今日の予定：なし」「次の出発」「取得失敗」ははっきり分ける（もとの天気・運行情報・出発時刻のカードはそのまま） */
 function todHtml() {
   const t = today(), n = new Date(), L = wxLoc(t), wd = wxDay(t);
@@ -5790,7 +5795,7 @@ function todHtml() {
   else if (!DL) ev = dlAuth ? 'スケジュールのパスワードが必要です' : dlF ? '<b class="bad">取得失敗</b>' : '読み込み中…';
   else {
     const nowHm = n.toTimeString().slice(0, 5), es = (DL.ev || []).filter(e => e.d === t), rem = es.filter(e => !e.tm || e.tm > nowHm), dn = (DL.up || []).filter(x => x.d === t).length;
-    if (rem.length) ev = rem.slice(0, 6).map(e => `${e.tm ? `<b class="num">${e.tm}</b> ` : ''}${esc(e.t)}`).join('、') + (rem.length > 6 ? ` ほか${rem.length - 6}件` : '') + (dn ? `・締切 ${dn}件` : '');   // 予定が多い日も隠さない 20261218i
+    if (rem.length) ev = rem.slice(0, 6).map(e => `${e.tm ? `<b class="num">${e.tm}</b> ` : ''}${esc(e.t)}`).join('、') + (rem.length > 6 ? ` ほか${rem.length - 6}件` : '') + (dn ? `・締切 ${dn}件` : '');   // 予定が多い日も隠さない 20261218j
     else { const nx = (DL.ev || []).filter(e => e.d > t).sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || '')))[0]; evC = 'ok';
       ev = (es.length ? '今日の予定はこのあとありません' : '今日の予定はありません') + (dn ? `・締切 ${dn}件` : '') + (nx ? `<small class="muted">${nx.d === addD(t, 1) ? '明日' : md(nx.d)}の予定：${nx.tm ? nx.tm + ' ' : ''}${esc(nx.t)}</small>` : ''); }
     evSt = upSt(DL.at, dlF ? (dlAuth ? 'スケジュールのパスワードが違います' : '取得失敗') : '', 'dlRef', 30 * 60e3);
@@ -5803,7 +5808,7 @@ function todHtml() {
     + depRow + row(IC.cal, '予定', ev, SCHEDULE_URL, evC, evSt) + scDueRow() + `</div>`
     + (rb ? `<div class="tdf">${rb}</div>` : '');
 }
-// 料理・教養：日替わりで1行。開くと今日のレシピと教養をひとつずつ 20261218i
+// 料理・教養：日替わりで1行。開くと今日のレシピと教養をひとつずつ 20261218j
 function dailyHtml() {
   let r = null, k = null; try { r = todayRecipe(); } catch (e) { } try { k = kyDay(today())[0]; } catch (e) { }
   if (!r && !k) return '';
@@ -5910,12 +5915,12 @@ const bbsWhen = at => bbsDay(at) === today() ? bbsHm(at) : `${md(bbsDay(at))} ${
 /* 議題ごとのスレッド（件名「AI掲示板：議題名」）。控えは hm_bbs2 = { topics, by: { id: { posts, got, name } } }、開いている議題は hm_bbst */
 let BBS = { topics: [], by: {} }; try { BBS = Object.assign(BBS, JSON.parse(localStorage.getItem('hm_bbs2') || '{}')); } catch (e) { }
 S.bbsTopic = localStorage.getItem('hm_bbst') || '';
-// 本文中の【P0：最優先】のような見出しで分かれた分は、同じメールの前の発言にまとめる 20261218i
+// 本文中の【P0：最優先】のような見出しで分かれた分は、同じメールの前の発言にまとめる 20261218j
 const bbsMerge = P => { const o = []; (P || []).forEach(p => { const q = o[o.length - 1]; if (q && !BBS_WHO[bbsName(p.n)] && String(p.id).split(':')[0] === String(q.id).split(':')[0]) o[o.length - 1] = { ...q, t: `${q.t}\n【${p.n}】${p.t}` }; else o.push(p); }); return o; };
 const bbsCur = () => S.bbsTopic && BBS.by[S.bbsTopic] ? BBS.by[S.bbsTopic] : (!S.bbsTopic && BBS.topics[0] ? BBS.by[BBS.topics[0].id] : null);
 Object.defineProperty(S, 'bbs', { configurable: true, get: () => { const c = bbsCur(); return c ? { posts: bbsMerge(c.posts), found: true, got: c.got } : null; } });
 let bbsBusy = false;
-/* Grokの投稿：古いApps Scriptは【Grok】で分けないので、ページ側でも分ける（20261218i） */
+/* Grokの投稿：古いApps Scriptは【Grok】で分けないので、ページ側でも分ける（20261218j） */
 function bbsReSplit(ps) {
   const re = /^[ \t\u3000]*【(Grok|grok|GROK|クロ)([（(][^】\n]*)?】/gm, out = [];
   (ps || []).forEach(p => { const t = String(p.t || ''); re.lastIndex = 0; let m, last = 0, who = p.n, k = 0; const segs = [];
@@ -5962,7 +5967,7 @@ function bbsTile() {
   const id = cur.id || (nw && nw.id) || '';
   const sn = bbsSeen(), nn = pass && id && P.length && sn[id] != null ? P.length - sn[id] : 0;
   if (pass && id && P.length && sn[id] == null) bbsSeenSet(id, P.length);
-  if (nn > 0) f = `<b class="bbsnew">新着 +${nn}件</b> · ` + f;   // 20261218i
+  if (nn > 0) f = `<b class="bbsnew">新着 +${nn}件</b> · ` + f;   // 20261218j
   return `<div class="tilew" id="bbsTile">${tile({ r: 'bbs', i: IC.chat2, e: 'AI BOARD', n: 'AI掲示板', b, f, cls: why || old ? 'twarn' : '', tc: 'rgba(43,108,212,.2)' })}
     ${pass ? `<div class="tbtn"><button class="icb" data-act="bbsHome" aria-label="AI掲示板を更新">${IC.ref}</button>${id ? `<a class="icb" href="https://mail.google.com/mail/#all/${esc(id)}" target="_blank" rel="noopener" aria-label="Gmailでスレッドを開く">${IC.ext}</a>` : ''}</div>` : ''}</div>`;
 }
@@ -5994,7 +5999,7 @@ VIEWS.bbs = () => {
   after = bbsBottom;
   const cur = S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '';
   const tabs = BBS.topics.length > 1 || (BBS.topics[0] && BBS.topics[0].name !== 'はじめの掲示板') ? `<div class="chips bbstp" role="tablist" aria-label="議題">${BBS.topics.map(t => `<button class="chip ${t.id === cur ? 'on' : ''}" role="tab" aria-selected="${t.id === cur}" data-act="bbsTopic" data-v="${esc(t.id)}">${esc(t.name)}<small class="num">${t.n}</small></button>`).join('')}</div>` : '';
-  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPT・Grokの書き込み${P.length ? ` ${P.length}件` : ''}`)}
+  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPT・Grokの書き込み${P.length ? ` ${P.length}件` : ''}`)}${aiuStrip()}
     ${tabs}
     ${S.bbsErr ? bbsHelp(S.bbsErr.k) : BBS.old ? bbsHelp('deploy') : BBS.got && !BBS.found ? bbsHelp('none') : ''}
     <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
@@ -6025,7 +6030,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bbsTx') S.bbsDraft = e.target.value; });
 
-/* ===== 20261218i：会社図鑑・トレーディングデスク（表示とチャートだけ。値はシミュレーション） ===== */
+/* ===== 20261218j：会社図鑑・トレーディングデスク（表示とチャートだけ。値はシミュレーション） ===== */
 IC.bldg = IC.bldg || P('<path d="M4 21V5l8-2v18M12 8h8v13M4 21h16M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/>');
 IC.pulse = IC.pulse || P('<path d="M3 12h4l2-6 4 12 2-6h6"/>');
 /* --- 会社図鑑（たくが手で入れた会社だけ。ホームの同期＝パスワード付きで保存） --- */
@@ -6085,7 +6090,7 @@ const CO_PICK = [["ソニーグループ", "6758", "電機・半導体", "イメ
 function coImport(txt, onlyNew, src, srcAt) {
   src = src || 'paste'; srcAt = srcAt || Date.now();
   const all = coAll(); let n = 0; const ls = String(txt || '').split(/\r?\n/);
-  // Grokの掲示板投稿をまるごと貼ったときは、縦棒のある行（会社の行）だけを読む（20261218i）
+  // Grokの掲示板投稿をまるごと貼ったときは、縦棒のある行（会社の行）だけを読む（20261218j）
   const pipeOnly = ls.some(l => /[|｜]/.test(l) && !/^[|｜\s:：\-ー—]+$/.test(l.trim()));
   ls.forEach(l => {
     l = l.trim(); if (!l || /^```/.test(l) || /^[|｜\s:：\-ー—]+$/.test(l) || (pipeOnly && !/[|｜]/.test(l))) return;
@@ -6138,7 +6143,7 @@ function dkInd(xs) {
     if (i >= 14) { let g = 0, l = 0; for (let k = i - 13; k <= i; k++) { const df = xs[k].c - xs[k - 1].c; if (df > 0) g += df; else l -= df; } x.rsi = l ? 100 - 100 / (1 + g / l) : 100; } });
   return xs;
 }
-/* レーダーの5軸＝総合スコアの材料そのもの（名前・重み・向き・元データ・計算） 20261218i */
+/* レーダーの5軸＝総合スコアの材料そのもの（名前・重み・向き・元データ・計算） 20261218j */
 const DK_W = [['トレンド', .3, '高いほど上向き', '5日線と25日線の比', '50＋(5日線÷25日線−1)×900'], ['勢い', .25, '高いほど上がってきた', '20営業日の騰落率（直近5日ではありません）', '50＋騰落率(%)×3'],
   ['過熱なし', .2, '高いほど行き過ぎが少ない', '14日RSI', '100−|RSI−55|×2（55に近いほど高い）'], ['出来高', .1, '高いほど売買が増えた', '直近5日と20日の平均出来高の比', '50＋(比−1)×120'],
   ['安定', .15, '高いほど値動きが穏やか', '20営業日の日々の値動きの大きさ', '100−日々の変動(%)×25']];
@@ -6200,7 +6205,7 @@ function dkBbs(c) {
   return `<div class="card"><div class="pad"><div class="dkh">${IC.chat2 || ''}<b>AIの見立て（AI掲示板から）</b><span class="muted">事実確認はまだ</span></div>${pass && ps.length ? '<p class="muted dks">書いたAIの名前と日時です。中身はホームでは確かめていません。</p>' : ''}${body}<div class="row" style="margin-top:8px"><a class="btn sm" href="#bbs">AI掲示板を開く</a></div></div></div>`;
 }
 const GROK_KURO = 'https://grok.com/bot/eac66e18-5b7c-420a-ada7-0c2ad8a8de9a';   // Grokのクロのチャット（2つのページはこの中にある）
-/* --- 本物の値動き：memecoinはCoinGeckoの無料の公開データ、日本株はApps Script経由でYahoo!ファイナンスの日足。表示だけで、注文はしない 20261218i --- */
+/* --- 本物の値動き：memecoinはCoinGeckoの無料の公開データ、日本株はApps Script経由でYahoo!ファイナンスの日足。表示だけで、注文はしない 20261218j --- */
 const CG_ID = { DOGE: 'dogecoin', PEPE: 'pepe', WIF: 'dogwifcoin', BONK: 'bonk', FARTCOIN: 'fartcoin', USELESS: 'useless-3', TRUMP: 'official-trump', SHIB: 'shiba-inu', NOT: 'notcoin', PENGU: 'pudgy-penguins', FLOKI: 'floki', SIREN: 'siren-2', BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', LINK: 'chainlink' };
 const CG_BASE = ['DOGE', 'PEPE', 'WIF', 'BONK', 'FARTCOIN'];
 const LV = { px: {}, ch: {}, at: 0, chAt: 0, err: '', sel: localStorage.getItem('hm_lvsel') || 'WIF', days: 1, ids: (() => { try { return JSON.parse(localStorage.getItem('hm_cgid') || '{}'); } catch (e) { return {}; } })(), timer: 0, busy: false, fl: {}, log: [], drawn: 0 };
@@ -6214,7 +6219,7 @@ async function lvResolve(syms) {   // 知らない銘柄はCoinGeckoの検索で
   }
   localStorage.setItem('hm_cgid', JSON.stringify(LV.ids));
 }
-/* 価格の取り方 20261218i：CoinGeckoが回数の上限や通信の失敗（スマホでは「Load failed」）で取れないときは、
+/* 価格の取り方 20261218j：CoinGeckoが回数の上限や通信の失敗（スマホでは「Load failed」）で取れないときは、
  *  BinanceとCoinbaseの公開データ（キーなし）で代わりに取る。チャートは最初からBinance/Coinbaseで取り、5分は使い回す。
  *  CoinGeckoで失敗したら2分→4分→8分と間をあけてから、もう一度CoinGeckoを試す。 */
 const lvF = u => { const c = typeof AbortController !== 'undefined' ? new AbortController() : null; let t; return Promise.race([fetch(u, c ? { signal: c.signal } : undefined), new Promise((_, rj) => { t = setTimeout(() => { if (c) c.abort(); rj(new Error('timeout')); }, 9000); })]).finally(() => clearTimeout(t)); };
@@ -6286,7 +6291,7 @@ function lvChart() {
     <text x="${W - 6}" y="12" text-anchor="end" font-size="9.5" fill="var(--sub)">$${lvFmt(hi)}</text><text x="${W - 6}" y="${H - 4}" text-anchor="end" font-size="9.5" fill="var(--sub)">$${lvFmt(lo)}</text>
     <text x="6" y="${H + 13}" font-size="9.5" fill="var(--sub)">${lab(t0)}</text><text x="${W - 6}" y="${H + 13}" text-anchor="end" font-size="9.5" fill="var(--sub)">${lab(t1)}</text></svg>`;
 }
-/* データの質 20261218i：CoinGecko・Binance・Coinbaseの最後の値と時刻を銘柄ごとに覚え、古い・取れない・ほかと2%以上ずれた値に印をつける */
+/* データの質 20261218j：CoinGecko・Binance・Coinbaseの最後の値と時刻を銘柄ごとに覚え、古い・取れない・ほかと2%以上ずれた値に印をつける */
 const DQ = {};
 function dqSet(sy, k, v) { if (sy) (DQ[sy] || (DQ[sy] = {}))[k] = { ...v, t: Date.now() }; }
 const dqAge = ms => ms < 60e3 ? Math.max(0, Math.round(ms / 1e3)) + '秒前' : Math.round(ms / 60e3) + '分前';
@@ -6324,7 +6329,7 @@ function lvStart() {
   const tick = () => { if (!/^(desk|kovn|kdesk)$/.test(route())) { clearInterval(LV.timer); LV.timer = 0; return; } if (document.visibilityState !== 'hidden') lvLoad(); };
   LV.timer = setInterval(tick, 60e3); if (Date.now() - LV.at > 55e3) lvLoad();
 }
-/* ===== ライブ配信（1秒ごと） 20261218i =====
+/* ===== ライブ配信（1秒ごと） 20261218j =====
  *  BinanceとCoinbaseの公開のWebSocket（キーなし）で価格を受け取り、画面を1秒ごとに書き換える。
  *  どちらにもない銘柄や、配信が切れている間は、1分ごとのCoinGecko等の読み直しで補う。iPhoneで画面に戻ったときはつなぎ直す。 */
 const LS = { bn: null, cb: null, live: {}, tk: {}, dirty: false, paintT: 0, retry: 0, rt: 0, touchAt: 0, prevShown: {}, lastLog: {}, on: false };
@@ -6413,9 +6418,9 @@ const OVN = { at: '2026-12-18 10:47〜10:52', src: 'CoinGecko・DexScreener・Ru
   rows: [['WIF', 100, 'BUY', '3/4', '流動性 $4.08M · 上位1保有 15.45% · 24h出来高 $38.97M · 24h +9.11%'], ['PEPE', 89, 'BUY', '2/4', '流動性 $25.05M · 上位1保有 11.92% · 24h出来高 $406.00M · 24h +1.38%'],
     ['BONK', 78, 'BUY', '2/4', '流動性 $500K · 上位1保有 10.94% · 24h出来高 $22.81M · 24h +5.24%'], ['DOGE', 55, 'BUY', '2/4', '開発者ウォレット・DEX流動性は取得不可'],
     ['HITLER', 39, 'SKIP', '', '流動性 $9.0K · 上位1保有 70.42% · 24h +120%。保有が集中、流動性が薄い'], ['ASSTRA', 25, 'SKIP', '', '流動性 $2.5K · 上位1保有 79.26% · 24h −99.42%。ラグプルの疑い']] };
-/* 3体（スカウト→ガーディアン→クロ）の判定：受け取り画面に保存された最新のレポートから読む 20261218i */
+/* 3体（スカウト→ガーディアン→クロ）の判定：受け取り画面に保存された最新のレポートから読む 20261218j */
 const G3V = [['REJECT', /\bREJECT\b|却下|エントリー不可/i, 's'], ['CAUTION', /\bCAUTION\b|要注意/i, 'c'], ['PASS', /\bPASS\b|通過/i, 'b'], ['仮の買い', /仮の買い|\bBUY\b/i, 'b'], ['見送り', /見送り|\bSKIP\b/i, 's']];
-const G3L = v => ({ PASS: '条件通過', CAUTION: '注意', REJECT: '除外', '仮の買い': '仮の買い（ペーパー）' })[v] || v;   // 表示名 20261218i
+const G3L = v => ({ PASS: '条件通過', CAUTION: '注意', REJECT: '除外', '仮の買い': '仮の買い（ペーパー）' })[v] || v;   // 表示名 20261218j
 const G3X = /^(PASS|CAUTION|REJECT|BUY|SKIP|DEX|CEX|FDV|LP|MC|TVL|JST|UTC|API|ETH|SOL|BSC|TON|USD|USDC|SNS|OK|NG|CA|X)$/;
 function grk3() {
   const r = recs('health').filter(x => x.t === 'grk' && x.txt).sort((a, b) => String(b.d).localeCompare(String(a.d)) || (b.at || 0) - (a.at || 0))[0];
@@ -6453,12 +6458,12 @@ function dkOvn() { const M = MEME, done = OVN.rows.map(r => r[0]), rest = [...M.
   <div class="mmrow" style="margin-top:8px"><span class="muted">ほかの${rest.length}銘柄（点数なし・スキャン判定）</span></div>
   <div class="chips" style="margin:4px 0 6px">${rest.map(x => { const [t, c] = tag(x); return `<span class="chip">${x}<small style="color:${c};margin-left:4px">${t}</small></span>`; }).join('')}</div>
   <p class="muted dks">ページのローソク足・約定・損益の動きは演出なので、ここには写していません。投資の助言ではありません。</p></div></div>`; }
-/* ===== クロ Overnight・クロ TRADING DESK のHTML版（1分ごとに自動更新） 20261218i =====
+/* ===== クロ Overnight・クロ TRADING DESK のHTML版（1分ごとに自動更新） 20261218j =====
  *  Grokのクロのページを、MY HOMEの中で本物の価格で見られるようにしたもの。価格はCoinGeckoの無料の公開データ。
  *  判定はGrokが受け取り画面に保存した最新のレポート（なければ12/18朝のスキャン）。ペーパートレードの計算だけで、注文・送金はしない。 */
 const KPOS = { at: '2026-12-18 14:36', cash: 9200, src: 'クロのTRADING DESKに記録された仮の建玉',
   pos: [['PEPE', 300, '0.00000375'], ['WIF', 200, '0.113077'], ['USELESS', 150, '0.093845'], ['FARTCOIN', 150, '0.06716']], watch: ['BTC', 'ETH', 'SOL', 'DOGE', 'LINK', 'PEPE'] };
-/* 動き（アニメーション）：動くのは見た目だけ。点の位置・色・数字・ログは、CoinGeckoの本物の値とGrokの判定から作る 20261218i */
+/* 動き（アニメーション）：動くのは見た目だけ。点の位置・色・数字・ログは、CoinGeckoの本物の値とGrokの判定から作る 20261218j */
 const kvSyms = () => [...new Set([...KPOS.pos.map(r => r[0]), ...KPOS.watch, ...CG_BASE])].slice(0, 10);
 function kvDots() {
   const ss = kvSyms(), n = ss.length;
@@ -6516,7 +6521,7 @@ function kdInner() {
     <div class="dkh" style="margin-top:10px"><b>${esc(LV.sel)}</b><span class="muted" style="margin-left:auto"><button class="chip${LV.days === 1 ? ' on' : ''}" data-act="lvDays" data-v="1">24時間</button><button class="chip${LV.days === 7 ? ' on' : ''}" data-act="lvDays" data-v="7">7日</button></span></div>
     ${dqLine(LV.sel)}${lvChart()}${lvTicks()}`;
 }
-/* ===== ローソク足（クロ TRADING DESK・選んだ銘柄） 20261218i =====
+/* ===== ローソク足（クロ TRADING DESK・選んだ銘柄） 20261218j =====
  *  Binance（なければCoinbase）の無料の公開データで足を読み、1秒ごとのライブ価格で最後の足を書き換える。30秒ごとに読み直して出来高を正す。
  *  ENTRY＝シミュレーション口座の平均取得単価、TP/SL＝自分で入れた値（なければGrokの判定に書かれた利確・損切りの%）、Buy/Sell＝シミュレーション売買の印。注文はしない。 */
 const KC = { iv: localStorage.getItem('hm_kciv') || '3m', key: '', c: [], at: 0, busy: false, err: '', pair: '', ex: '' };
@@ -6607,7 +6612,7 @@ Object.assign(ACT, {
     put('health', { ...old, id: 'ptlv:' + sy, t: 'ptlv', s: sy, tp: tp || '', sl: sl || '', at: Date.now() }); toast(`${sy}のTP・SLを保存しました`); kcPaint(); kcEdPaint(); },
   kcClr: () => { const sy = LV.sel; if (get('health', 'ptlv:' + sy)) del('health', 'ptlv:' + sy); toast('自分のTP・SLを消しました'); kcPaint(); const b = $('#kcEdBox'); if (b) b.innerHTML = kcEd(); },
 });
-/* ===== シミュレーション売買（あなたの口座） 20261218i =====
+/* ===== シミュレーション売買（あなたの口座） 20261218j =====
  *  本物の今の価格で、仮に買う・売るを記録する。お金は動かず、取引所にもつながない。
  *  記録は health の {t:'pt'}（ログイン中はスマホとPCで同期）。仮想資金 $10,000 から始め、平均取得単価で損益を計算する。 */
 const PT0 = 10000;
@@ -6700,7 +6705,7 @@ const kvView = (k) => {
 VIEWS.kovn = () => kvView('kovn');
 VIEWS.kdesk = () => kvView('kdesk');
 ACT.kvRef = () => { LV.at = 0; lvLoad(); };
-/* ===== Grok朝レポート（museの受け取りのような専用タブ） 20261218i =====
+/* ===== Grok朝レポート（museの受け取りのような専用タブ） 20261218j =====
  *  Grok（クロ）が毎朝8時に、件名「Grok朝レポート」のメールで送るレポートを Apps Script 経由で読む。掲示板には出さない。
  *  Apps Script が古いときや、メールを待たずに入れたいときは、本文を貼って保存もできる（この端末だけ）。 */
 let GRK = { reps: [], got: 0 }; try { GRK = Object.assign(GRK, JSON.parse(localStorage.getItem('hm_grok') || '{}')); } catch (e) { }
@@ -6729,7 +6734,7 @@ function grkCard(r, i) {
   <details class="grkd"${i === 0 && !cs.length ? ' open' : ''}><summary>レポート本文（memecoinの仮の売買などのX話題を含む）</summary><div class="grkt">${grkBody(r.t)}</div></details>
   ${r.src === 'paste' || r.src === 'form' ? `<div class="row" style="margin-top:6px"><button class="lnk" data-act="grkDel" data-v="${esc(r.id)}">このレポートを消す</button></div>` : ''}</div></div>`;
 }
-/* Grokの受け取り画面（museと同じく、機械がブラウザで操作しやすいラベルのはっきりした画面） 20261218i */
+/* Grokの受け取り画面（museと同じく、機械がブラウザで操作しやすいラベルのはっきりした画面） 20261218j */
 VIEWS.grokin = () => hd('Grok 受け取り') + `<div class="page" id="grok-in">
   <h1 id="grok-in-title" style="font-size:18px;margin:12px 16px 4px">Grok朝レポートの受け取り</h1>
   <p class="note" style="margin:0 16px 8px;line-height:1.6">${pass ? 'ログイン済みです。下の欄に入れて「保存する」を押すと、Grok朝レポートのタブに出ます。' : '<b>ログインしていません。</b>保存するにはログインが必要です。'}memecoinの部分はペーパートレードの分析だけを書きます。</p>
@@ -6754,7 +6759,7 @@ VIEWS.grok = () => {
   <div class="card"><div class="pad"><div class="dkh"><b>受け取り画面</b></div>
     <p class="muted dks">museの受け取りと同じように、Grokがブラウザでこの画面を開いて入れます。手で貼って入れることもできます。入れたレポートはほかの端末にも同期します。</p>
     <div class="row" style="margin-top:8px"><a class="btn sm lime" href="#grokin">${IC.inbox}受け取り画面を開く</a></div></div></div>
-  <div class="row" style="margin:6px 16px 16px"><a class="btn" href="#desk">${IC.pulse}トレーディングデスクへ</a><a class="btn" href="#co">${IC.bldg}会社図鑑へ</a></div></div>`;
+  <div class="row" style="margin:6px 16px 16px"><a class="btn" href="#grsim">${IC.chart}Grok予想シミュレーター</a><a class="btn" href="#desk">${IC.pulse}トレーディングデスクへ</a><a class="btn" href="#co">${IC.bldg}会社図鑑へ</a></div></div>`;
 };
 Object.assign(ACT, {
   grkRe: () => loadGrok(true),
@@ -6817,7 +6822,7 @@ function dkCoInfo(c, xs, real) {
     ${evHtml(c, xs, real)}
     <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="coEdit" data-id="${esc(c.id)}">${IC.edit || ''}メモを直す</button><button class="btn sm" data-act="coGrok" data-nm="${esc(c.nm)}">${IC.search}Grokで調べ直す</button>${safeUrl(c.url) ? `<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">${IC.globe}サイト</a>` : ''}</div></div></div>`;
 }
-/* 学習用シナリオ：自分の仮説（予想・入る値・利確・損切り・期間・重視した軸・根拠）を書いて、あとで答え合わせする。注文はしない 20261218i */
+/* 学習用シナリオ：自分の仮説（予想・入る値・利確・損切り・期間・重視した軸・根拠）を書いて、あとで答え合わせする。注文はしない 20261218j */
 const SC_REACT = ['好材料', '悪材料', '織り込み済み', '様子見'];
 const scRecs = id => recs('health').filter(r => r.t === 'dksc' && r.co === id).sort((a, b) => (b.at || 0) - (a.at || 0));
 function scForm(c, e) { if (!S.sc || S.sc.co !== c.id) S.sc = { co: c.id, dir: 'up', ent: String(e.last.c), tp: '', sl: '', hz: '短期', ax: [], react: '', why: '' }; return S.sc; }
@@ -6828,7 +6833,7 @@ function scCalc() {
   const g = Math.abs(tp - ent), l = Math.abs(ent - sl);
   return `損益の比 <b class="num">${(g / l).toFixed(2)}</b>（利確まで ${g.toLocaleString()}円 ÷ 損切りまで ${l.toLocaleString()}円）· 100株なら 利確で +${Math.round(g * 100).toLocaleString()}円、損切りで −${Math.round(l * 100).toLocaleString()}円`;
 }
-/* 振り返りの期限：短期は記録した日の7日後、中期は28日後 20261218i */
+/* 振り返りの期限：短期は記録した日の7日後、中期は28日後 20261218j */
 function scDue(r) { return r.due || addD(r.d, r.hz === '中期' ? 28 : 7); }
 function scDueList() { if (!pass) return []; const t = today(); return recs('health').filter(r => r.t === 'dksc' && !r.rev && !r.rp && scDue(r) <= t).sort((a, b) => scDue(a).localeCompare(scDue(b))); }
 function scDueRow() { const l = scDueList(); if (!l.length) return '';
@@ -6901,7 +6906,7 @@ VIEWS.desk = () => {
   ${dkOvn()}
   <div class="card"><div class="pad"><div class="dkh">${IC.inbox}<b>Grokのページ（クロ Overnight・クロ TRADING DESK）</b></div>
     <p class="muted dks">「自動更新」はMY HOMEの中のHTML版で、本物の価格を1分ごとに読み直します。Grokの中のページ（手動の更新ボタン付き）は「Grokで開く」から見られます（Grokにログインしているブラウザで開いてください）。</p>
-    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><a class="btn sm lime" href="#kovn">${IC.pulse}クロ Overnight（自動更新）</a><a class="btn sm lime" href="#kdesk">${IC.pulse}クロ TRADING DESK（自動更新）</a><a class="btn sm" href="${GROK_KURO}" target="_blank" rel="noopener">${IC.ext}Grokで開く</a><a class="btn sm" href="#grok">${IC.inbox}Grok朝レポート</a></div></div></div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><a class="btn sm lime" href="#kovn">${IC.pulse}クロ Overnight（自動更新）</a><a class="btn sm lime" href="#kdesk">${IC.pulse}クロ TRADING DESK（自動更新）</a><a class="btn sm" href="${GROK_KURO}" target="_blank" rel="noopener">${IC.ext}Grokで開く</a><a class="btn sm" href="#grok">${IC.inbox}Grok朝レポート</a><a class="btn sm lime" href="#grsim">${IC.chart}Grok予想シミュレーター</a><a class="btn sm" href="#keiba">${IC.flag}競馬予想ノート</a></div></div></div>
   ${unl.length ? `<p class="muted" style="margin:10px 16px;line-height:1.6">非上場の会社（${unl.slice(0, 3).map(x => esc(x.nm)).join('・')}${unl.length > 3 ? ' など' : ''}）は株価がないので、デスクには出しません。会社図鑑で見られます。</p>` : ''}
   ${cs.length ? '' : `<p class="muted" style="margin:10px 16px">会社図鑑に会社を入れると、その会社の名前でシミュレーションします。</p><div class="row" style="margin:0 16px"><a class="btn" href="#co">${IC.bldg}会社図鑑へ</a></div>`}</div>`;
 };
@@ -6976,12 +6981,474 @@ function start() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); loadDl(); loadTi(Date.now() - tiWait < 10 * 60e3); loadDia(); if (route() === 'home') render();
     if (Date.now() - tiWait < 10 * 60e3) { tiWait = 0; [3e3, 8e3].forEach(ms => setTimeout(() => loadTi(true), ms)); }
     if (Date.now() - hkWait < 10 * 60e3) { hkWait = 0; [3e3, 8e3, 15e3].forEach(ms => setTimeout(() => sync(), ms)); } } });
-  setInterval(() => { sync(); if (!document.hidden) loadWx(); }, 5 * 60e3);   // 天気も開いている間は30分ごとに取り直す 20261218i
+  setInterval(() => { sync(); if (!document.hidden) loadWx(); }, 5 * 60e3);   // 天気も開いている間は30分ごとに取り直す 20261218j
   const offl = () => { const b = $('#offl'); if (b) b.classList.toggle('hidden', navigator.onLine !== false); };
   window.addEventListener('offline', offl);
   window.addEventListener('online', () => { offl(); sync(); loadWx(true); if (route() === 'home') loadDl(); });
   offl();
 }
+/* ===== 競馬予想ノート・Grok予想シミュレーター 20261218j =====
+ *  レースの出走表と、Muse（スクリーンショットから）・Grok（貼りつけ）・自分の印を並べて、
+ *  印を強さに置き換えた仮のシミュレーションと、結果の答え合わせをする。お金を賭ける機能・馬券の購入先へのリンクはない。 */
+const KB_MK = ['◎', '○', '▲', '△', '☆', '注'];
+const KB_W = { '◎': 6, '○': 4, '▲': 3, '△': 2, '☆': 1.6, '注': 1.3 };
+const KB_FC = ['', '#ffffff', '#222222', '#e53935', '#1e5bd8', '#f5d000', '#2e9d4a', '#f08a00', '#f48fb1'];
+const KB_FT = ['', '#222', '#fff', '#fff', '#fff', '#222', '#fff', '#fff', '#222'];
+const KB_WHO = [['muse', 'Muse'], ['grok', 'Grok'], ['me', '自分']];
+const KB_R = {
+  id: 'afs2026', nm: '朝日杯フューチュリティステークス', no: '第78回', g: 'GⅠ', d: '2026-12-20', place: '阪神11R', course: '芝1600m（外回り・右）', t: '15:40', age: '2歳',
+  src: '馬番・騎手は競馬チャンネルの出馬表（12/18に読んだもの）、オッズ・戦績・前走はスクリーンショット（Museで作られた競馬アプリの画面）から写しました。最終の出走馬・枠順はJRA公式で確かめてください。',
+  hs: [[1, 1, 'ニシノフランケン', '幸英明'], [1, 2, 'ブルージェイ', 'C.ルメール'], [2, 3, 'レゾルーティオ', '西村淳也'], [2, 4, 'サトノハクマイ', '戸崎圭太'], [3, 5, 'ブレイクソロ', '横山武史'], [3, 6, 'ロンドンガーズ', '斎藤新'],
+    [4, 7, 'ティフォシ', 'M.デムーロ'], [4, 8, 'イッペイ', '浜中俊'], [5, 9, 'カレンハウ', '松若風馬'], [5, 10, 'トウシンマジック', '武豊'], [6, 11, 'ブラッドバローズ', '松山弘平'], [6, 12, 'ラスゲアード', '北村友一'],
+    [7, 13, 'シェフザーデ', '岩田望来'], [7, 14, 'ボーデコール', '津村明秀'], [7, 15, 'ホウキフジ', '原優介'], [8, 16, 'レッドレヴェリー', '吉村誠之助'], [8, 17, 'レッチュベルク', '坂井瑠星'], [8, 18, 'ディープリメンバー', '古川吉洋']],
+  // 画像から読めた分だけ（[日付, 場, レース, 格, 着, 頭数, 人気, 騎手, 馬体重, 距離・馬場, タイム, 通過, 上がり3F, 勝ち馬・着差]）
+  det: {
+    1: { odds: 102.3, pop: 13, rec: '4戦1勝 [1-0-1-2]', prize: '1,074万円', tr: '北出成人（栗東）', sire: 'タニノフランケル', sex: '牡2・鹿毛', kg: '56.0kg',
+      pv: [['2026-11-08', '東京', '百日草特別', '条件', 5, 9, 5, '横山武史', '438(0)kg', '芝2000 良', '2:02.2', '8-8-8', '34.1', 'エスクアドラ 1.0'], ['2026-10-10', '京都', '紫菊賞', '条件', 4, 6, 4, '幸英明', '438(+10)kg', '芝2000 良', '1:59.5', '6-6-6-6', '33.6', 'ビップヴィーナス 0.1']] },
+    2: { odds: 5.8, pop: 3, rec: '3戦3勝 [3-0-0-0]', prize: '6,545万円', tr: '加藤征弘（美浦）', sire: 'シスキン', sex: '牡2・黒鹿毛', kg: '56.0kg',
+      pv: [['2026-11-07', '東京', '京王杯2歳S', 'GⅡ', 1, 10, 1, 'C.ルメール', '460(0)kg', '芝1400 良', '1:21.3', '2-1', '35.1', '2着 フレイコン ハナ差'], ['2026-08-22', '札幌', 'クローバー賞', 'OP', 1, 14, 2, '鮫島克駿', '460(0)kg', '芝1500 良', '1:29.3', '3-4-4', '35.3', '2着 フレイコン 0.1']] },
+    3: { odds: 152.8, pop: 16, rec: '3戦1勝 [1-0-1-1]', prize: '860万円', tr: '坂口智康（栗東）', sire: 'サトノクラウン', sex: '牡2・鹿毛', kg: '56.0kg',
+      pv: [['2026-07-25', '新潟', '2歳未勝利', '条件', 1, 10, 1, '斎藤新', '452(+4)kg', '芝1800 良', '1:47.9', '1-1', '33.2', '2着 フルーツバスケット 0.1'], ['2026-07-04', '福島', '2歳未勝利', '条件', 3, 8, 2, '北村友一', '448(-2)kg', '芝1800 稍重', '1:48.5', '3-4-3-3', '35.7', 'コスモハナミズキ 0.4']] },
+    4: { odds: 5.1, pop: 2, rec: '2戦1勝 [1-1-0-0]', prize: '2,191万円', tr: '斎藤誠（美浦）', sire: 'シルバーステート', sex: '牡2・鹿毛', kg: '56.0kg',
+      pv: [['2026-10-10', '東京', 'サウジアラビアRC', 'GⅢ', 2, 11, 6, '戸崎圭太', '454(0)kg', '芝1600 良', '1:34.4', '3-4', '34.0', 'アゴルディーノ ハナ差'], ['2026-09-12', '中山', '2歳新馬', '条件', 1, 11, 1, '斎藤新', '454(0)kg', '芝1600 重', '1:38.6', '2-2-2', '34.9', '2着 ブルードロップ 0.3']] },
+    5: { odds: 56.1 }
+  },
+  muse: { mk: { 11: '◎', 2: '○', 4: '▲', 17: '△', 13: '☆', 10: '注' },
+    why: { 11: '3戦3勝。デイリー杯2歳Sを逃げ切って重賞勝ち…1600でも新馬・野路菊Sと2勝のコース実績が…', 2: 'こちらも3戦3勝で京王杯2歳S勝ち。1400mから…への延長と初の阪神が鍵になりそう。',
+      4: 'サウジアラビアRCはハナ差2着で1600mの重賞…り。先行してしぶとい。', 17: '新潟2歳Sを上がり32.8で勝った末脚は魅力。…来の休み明けがどうか。', 13: 'デイリー杯2歳Sで1人気2着、本命と0.1秒差。…も十分。', 10: '新潟2歳S2着で上がり33.0。武豊騎手への乗り…一変も。' },
+    sum: '無敗の重賞勝ち馬が3頭いて混戦模様。コース実績の…ッドバローズを本命にしましたが、2歳戦は一戦で…' }
+};
+const kbH = n => KB_R.hs.find(h => h[1] === +n);
+const kbRec = (k, who) => get('health', `kb${k}:${KB_R.id}${who ? ':' + who : ''}`);
+function kbP(who) { if (who === 'muse') return { mk: KB_R.muse.mk, why: KB_R.muse.why, sum: KB_R.muse.sum }; const r = pass && kbRec('p', who); return r ? { mk: r.mk || {}, why: r.why || {}, sum: r.sum || '', at: r.at } : { mk: {}, why: {}, sum: '' }; }
+function kbMix() { const mk = {}; KB_R.hs.forEach(h => { const ws = KB_WHO.map(([w]) => KB_W[kbP(w).mk[h[1]]] || 1); const a = ws.reduce((s, v) => s + v, 0) / ws.length; if (a > 1) mk[h[1]] = a; }); return mk; }
+const kbBadge = n => { const h = kbH(n); return h ? `<span class="kbn" style="background:${KB_FC[h[0]]};color:${KB_FT[h[0]]}">${h[1]}</span>` : ''; };
+function kbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function kbOrder(w, rnd) { const pool = KB_R.hs.map(h => [h[1], w(h[1])]), out = []; while (pool.length) { const tot = pool.reduce((s, x) => s + x[1], 0); let r = rnd() * tot, j = 0; while (j < pool.length - 1 && r > pool[j][1]) { r -= pool[j][1]; j++; } out.push(pool[j][0]); pool.splice(j, 1); } return out; }
+const KB_SIM = {};
+function kbSim(who, N = 5000) {
+  const mx = who === 'mix' ? kbMix() : null, mk = mx ? null : kbP(who).mk, w = n => mx ? (mx[n] || 1) : (KB_W[mk[n]] || 1);
+  const key = who + ':' + KB_R.hs.map(h => w(h[1])).join(',');
+  if (KB_SIM[key]) return KB_SIM[key];
+  const rnd = kbRng(20261220), win = {}, t3 = {}; KB_R.hs.forEach(h => { win[h[1]] = 0; t3[h[1]] = 0; });
+  for (let k = 0; k < N; k++) { const o = kbOrder(w, rnd); win[o[0]]++; o.slice(0, 3).forEach(n => t3[n]++); }
+  return (KB_SIM[key] = { N, w, xs: KB_R.hs.map(h => ({ n: h[1], win: win[h[1]] / N, t3: t3[h[1]] / N })).sort((a, b) => b.t3 - a.t3 || a.n - b.n) });
+}
+function kbJudge(who, r) {
+  const mk = kbP(who).mk, ks = Object.keys(mk); if (!ks.length) return null;
+  const hon = ks.find(n => mk[n] === '◎'), pos = hon ? r.indexOf(+hon) + 1 : 0, inT = ks.filter(n => r.includes(+n)).length;
+  const top = ['◎', '○', '▲'].map(m => +ks.find(n => mk[n] === m)).filter(Boolean), all3 = top.length === 3 && top.every(n => r.includes(n));
+  return { hon, pos, inT, all3, cnt: ks.length };
+}
+function kbPrompt() {
+  return `${KB_R.no}${KB_R.nm}（${KB_R.g}・${KB_R.d.replace(/-/g, '/')}・${KB_R.place}・${KB_R.course}・${KB_R.hs.length}頭）の予想をお願いします。\n出走馬（馬番 馬名 騎手）：\n${KB_R.hs.map(h => `${h[1]} ${h[2]} ${h[3]}`).join('\n')}\n\n答えは次の形の行だけで返してください。印は◎○▲△☆注のどれかで、1頭に1つです。\n◎ 11 馬名｜理由（40字以内）\n○ 2 馬名｜理由\n（▲△☆注も同じ形で）\n最後に「まとめ｜全体の見立て（80字以内）」を1行。\n事実（戦績・タイム）と、あなたの見立てを分けて書いてください。お金を賭ける話は要りません。`;
+}
+function kbParse(t) {
+  const mk = {}, why = {}; let sum = '';
+  String(t || '').split(/\r?\n/).forEach(l => { const m = l.match(/^\s*[-・*]?\s*([◎○▲△☆注])\s*[:：]?\s*(\d{1,2})(?!\d)\s*([^｜|]*)[｜|]?\s*(.*)$/); if (m && kbH(m[2]) && !Object.values(mk).includes(m[1])) { mk[+m[2]] = m[1]; why[+m[2]] = (m[4] || '').trim().slice(0, 120); }
+    const s = l.match(/^\s*まとめ\s*[｜|:：]\s*(.+)$/); if (s) sum = s[1].trim().slice(0, 200); });
+  return { mk, why, sum };
+}
+const kbDays = () => Math.round((pd(KB_R.d) - pd(today())) / 864e5);
+function kbRow(h) {
+  const n = h[1], d = KB_R.det[n] || {}, op = S.kbX === n, ps = KB_WHO.map(([w]) => kbP(w));
+  const cell = (p, w) => { const m = p.mk[n]; return `<span class="kbm${m ? ' on' : ''}${m === '◎' ? ' hon' : ''}" title="${w}">${m || '・'}</span>`; };
+  const pv = x => `<div class="kbpv"><div class="kbpv1"><span class="num muted">${mdS(x[0])}</span><span class="muted">${esc(x[1])}</span><b>${esc(x[2])}</b>${x[3] !== '条件' ? `<span class="kbg">${esc(x[3])}</span>` : ''}</div>
+    <div class="kbpv2"><span class="kbpos${x[4] === 1 ? ' w' : x[4] <= 3 ? ' p' : ''}">${x[4]}<small>着</small></span><span class="num">${x[5]}頭・${x[6]}人気</span><span>${esc(x[7])}</span><span class="num">${esc(x[9])} ${esc(x[10])}</span><span class="num muted">通過 ${esc(x[11])} · 上がり ${esc(x[12])} · ${esc(x[8])}</span><span class="muted">${esc(x[13])}</span></div></div>`;
+  const chips = w => `<div class="kbch"><span class="muted">${w === 'me' ? '自分' : 'Grok'}の印</span>${KB_MK.map(m => `<button class="chip${kbP(w).mk[n] === m ? ' on' : ''}" data-act="kbMk" data-w="${w}" data-n="${n}" data-m="${m}" ${pass ? '' : 'disabled'}>${m}</button>`).join('')}<button class="chip" data-act="kbMk" data-w="${w}" data-n="${n}" data-m="" ${pass ? '' : 'disabled'}>なし</button></div>`;
+  return `<div class="kbr${op ? ' op' : ''}${ps.some(p => p.mk[n] === '◎') ? ' hon' : ''}"><button class="kbrh" data-act="kbX" data-n="${n}" aria-expanded="${op}">${kbBadge(n)}<span class="kbnm"><b>${esc(h[2])}</b><small class="muted">${esc(h[3])}${d.odds ? ` · <span class="num">単勝 ${d.odds}</span>${d.pop ? `（${d.pop}人気）` : ''}` : ''}</small></span><span class="kbms">${ps.map((p, i) => cell(p, KB_WHO[i][1])).join('')}</span></button>
+    ${op ? `<div class="kbd">${d.rec ? `<div class="kbinfo"><span>${esc(d.rec)}</span><span>賞金 ${esc(d.prize)}</span><span>${esc(d.tr)}</span><span>父 ${esc(d.sire)}</span><span>${esc(d.sex)} · ${esc(d.kg)}</span></div>${(d.pv || []).map(pv).join('')}` : `<p class="muted dks">${d.odds ? '画像には単勝オッズだけが写っていて、戦績・前走は【要確認】です。' : '画像に写っていない馬なので、戦績・前走は【要確認】です。'}</p>`}
+      ${KB_R.muse.why[n] ? `<div class="kbwhy"><b>Muse ${KB_R.muse.mk[n]}</b>${esc(KB_R.muse.why[n])}</div>` : ''}${kbP('grok').why[n] ? `<div class="kbwhy g"><b>Grok ${kbP('grok').mk[n]}</b>${esc(kbP('grok').why[n])}</div>` : ''}
+      ${chips('me')}${chips('grok')}</div>` : ''}</div>`;
+}
+function kbSimHtml() {
+  const who = S.kbWho || 'muse', s = kbSim(who), top = s.xs.slice(0, 8), mx = Math.max(...top.map(x => x.t3), .01), p = who === 'mix' ? null : kbP(who);
+  const empty = p && !Object.keys(p.mk).length;
+  return `<div class="chips" style="margin:4px 0 8px">${[...KB_WHO, ['mix', 'みんなの平均']].map(([k, t]) => `<button class="chip${who === k ? ' on' : ''}" data-act="kbWho" data-v="${k}">${t}</button>`).join('')}</div>
+    ${empty ? `<p class="muted dks">${who === 'grok' ? 'Grokの予想をまだ取り込んでいません。下の「Grokに予想を頼む」から入れると、ここで走らせられます。' : '自分の印がまだありません。上の表で馬を開いて印を付けてください。'}</p>` : `
+    <div class="kbsim">${top.map(x => { const h = kbH(x.n); return `<div class="kbsr">${kbBadge(x.n)}<span class="kbsn">${esc(h[2])}${p && p.mk[x.n] ? `<b class="kbsm">${p.mk[x.n]}</b>` : ''}</span><span class="kbbar"><i style="width:${(x.t3 / mx * 100).toFixed(1)}%"></i><em style="width:${(x.win / mx * 100).toFixed(1)}%"></em></span><span class="num kbsv">${Math.round(x.t3 * 100)}%<small>勝ち ${Math.round(x.win * 100)}%</small></span></div>`; }).join('')}</div>
+    <div class="kbleg"><span><i class="a"></i>3着以内に入った割合</span><span><i class="b"></i>1着の割合</span></div>
+    <p class="muted dks">${s.N.toLocaleString()}回走らせた仮の計算です。印を強さに置き換えています（◎6・○4・▲3・△2・☆1.6・注1.3・無印1）。オッズや能力の計算ではないので、当たる確率ではありません。</p>
+    <div id="kbAnim" class="kbanim">${kbTrack(null, 0)}</div>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm lime" data-act="kbRun">${IC.pulse}1回走らせる（アニメーション）</button></div>`}`;
+}
+function kbTrack(order, f) {
+  const n = KB_R.hs.length, H = 14 * n + 30, W = 320, x0 = 44, x1 = 300;
+  const pos = {}; if (order) order.forEach((no, r) => pos[no] = r);
+  return `<svg class="kbtrk" viewBox="0 0 ${W} ${H}" role="img" aria-label="シミュレーションのレース"><rect x="${x0 - 4}" y="10" width="${x1 - x0 + 8}" height="${H - 20}" rx="8" fill="var(--soft)"/>
+    <line x1="${x1}" y1="8" x2="${x1}" y2="${H - 8}" stroke="var(--red)" stroke-width="2" stroke-dasharray="3 3"/><text x="${x1}" y="${H - 1}" text-anchor="middle" font-size="9" fill="var(--sub)">ゴール</text>
+    ${KB_R.hs.map((h, i) => { const y = 20 + i * 14, r = order ? pos[h[1]] : n, fin = order ? Math.min(1, f / (1 + r * .035)) : 0, x = x0 + (x1 - x0) * (1 - Math.pow(1 - fin, 2.2));
+      return `<g id="kbg${h[1]}"><text x="6" y="${y + 3.5}" font-size="9" fill="var(--sub)">${h[1]} ${esc(h[2].slice(0, 3))}</text><circle cx="${x.toFixed(1)}" cy="${y}" r="5.5" fill="${KB_FC[h[0]]}" stroke="${h[0] === 1 ? '#999' : 'none'}"/>${order && fin >= 1 && r < 3 ? `<text x="${(x - 14).toFixed(1)}" y="${y + 3.5}" font-size="9" font-weight="700" fill="var(--g2)">${r + 1}着</text>` : ''}</g>`; }).join('')}</svg>`;
+}
+function kbRun() {
+  const who = S.kbWho || 'muse', s = kbSim(who), order = kbOrder(s.w, Math.random), el = $('#kbAnim'); if (!el) return;
+  const red = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, T = red ? 1 : 4200, t0 = performance.now();
+  const step = now => { const f = Math.min(1.7, (now - t0) / T * 1.7); el.innerHTML = kbTrack(order, f); if (f < 1.7 && $('#kbAnim') === el) requestAnimationFrame(step);
+    else el.insertAdjacentHTML('beforeend', `<p class="dks kbres">この1回の順位：${order.slice(0, 3).map((n, i) => `${i + 1}着 ${n} ${esc(kbH(n)[2])}`).join('・')}（架空の1回です）</p>`); };
+  requestAnimationFrame(step);
+}
+function kbResHtml() {
+  const rr = pass && kbRec('r'), r = rr ? rr.r : [], sel = i => `<label><span>${i + 1}着</span><select id="kbR${i}" ${pass ? '' : 'disabled'}><option value="">—</option>${KB_R.hs.map(h => `<option value="${h[1]}" ${r[i] === h[1] ? 'selected' : ''}>${h[1]} ${esc(h[2])}</option>`).join('')}</select></label>`;
+  const js = r.length === 3 ? KB_WHO.map(([w, t]) => [t, kbJudge(w, r), w]) : [];
+  return `<div class="kbsel">${[0, 1, 2].map(sel).join('')}</div><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm pri" data-act="kbResSave" ${pass ? '' : 'disabled'}>${IC.check}結果を保存して答え合わせ</button>${r.length ? '<button class="lnk" data-act="kbResClr">結果を消す</button>' : ''}</div>
+    ${kbDays() > 0 && !r.length ? `<p class="muted dks">発走は${md(KB_R.d)} ${KB_R.t}です。確定したら、JRA公式の結果を見て1〜3着を入れてください。</p>` : ''}
+    ${js.length ? `<div class="kbjs">${js.map(([t, j, w]) => !j ? `<div class="kbj"><b>${t}</b><span class="muted">印がありません</span></div>` : `<div class="kbj${j.pos === 1 ? ' w' : ''}"><b>${t}</b><span>◎ ${j.hon ? `${j.hon} ${esc(kbH(j.hon)[2])} は${j.pos ? j.pos + '着' : '4着以下'}` : 'なし'}</span><span>印の${j.cnt}頭のうち3着以内 <b class="num">${j.inT}</b>頭</span><span>${j.all3 ? '◎○▲で1〜3着をそろえて的中' : '◎○▲の3頭では1〜3着がそろわず'}</span><span class="muted">シミュレーターで◎が勝った割合 ${j.hon ? Math.round((kbSim(w).xs.find(x => x.n === +j.hon) || {}).win * 100) + '%' : '—'}</span></div>`).join('')}</div>` : ''}`;
+}
+function ytId(u) { const m = String(u || '').match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})(?:[?&#/].*)?$/); return m ? m[1] : ''; }
+const ytEmbed = (id, ti) => id ? `<div class="ytw"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(ti || '動画')}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : '';
+VIEWS.keiba = () => {
+  const dd = kbDays(), g = kbP('grok'), v = pass && kbRec('v');
+  return hd('競馬予想ノート') + `<div class="page">${heroX('KEIBA · 予想ノート', `${KB_R.nm}`, `${KB_R.no}・${KB_R.g} · ${md(KB_R.d)} ${KB_R.place} ${KB_R.t}発走`)}
+  <div class="chips" style="margin:8px 16px 2px"><a class="chip on" href="#keiba">予想ノート：競馬</a><a class="chip" href="#grsim">予想ノート：Grokトレード</a></div>
+  <div class="card kbhead"><div class="pad"><div class="kbtt"><span class="kbg1">${KB_R.g}</span><b>${KB_R.no} ${esc(KB_R.nm)}</b></div>
+    <div class="kbfacts"><div><small>開催</small><b class="num">${md(KB_R.d)}</b></div><div><small>場所</small><b>${esc(KB_R.place)}</b></div><div><small>コース</small><b>${esc(KB_R.course)}</b></div><div><small>発走まで</small><b class="num">${dd > 0 ? `あと${dd}日` : dd === 0 ? '今日' : '終了'}</b></div></div>
+    <p class="muted dks">${esc(KB_R.src)}</p><p class="muted dks">予想を見比べて答え合わせするためのノートで、お金を賭ける機能や馬券の購入先へのリンクはありません。</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn sm" href="https://www.jra.go.jp/" target="_blank" rel="noopener">${IC.ext}JRA公式サイト</a></div></div></div>
+  <div class="sec"><h3>出走馬と印</h3><span class="muted">馬を押すと詳しく・印を付けられます</span></div>
+  <div class="card kbtab"><div class="kbhd"><span>馬番・馬名</span><span class="kbms">${KB_WHO.map(([, t]) => `<span>${t}</span>`).join('')}</span></div>${KB_R.hs.map(kbRow).join('')}</div>
+  <div class="card"><div class="pad"><div class="dkh"><b>Museの見立て</b>${srcB('sim', 'スクリーンショットから')}</div><p class="dks">${esc(KB_R.muse.sum)}</p><p class="muted dks">画像の右端で切れている所は「…」にしています。</p></div></div>
+  <div class="sec"><h3>Grokにも競馬を予想させる（任意）</h3><span class="muted">${g.at ? '取り込み ' + coDate(g.at) + ' ' + bbsHm(g.at) : 'まだありません'}</span></div>
+  <div class="card"><div class="pad"><p class="muted dks">頼み方をコピーしてGrokに送り、返ってきた文をここに貼ると、Grokの印として表とシミュレーターに入ります。</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="kbCopy">${IC.inbox}Grokへの頼み方をコピー</button><a class="btn sm" href="https://grok.com/" target="_blank" rel="noopener">${IC.ext}Grokを開く</a></div>
+    <textarea id="kbPaste" class="kbta" rows="4" placeholder="Grokの返事を貼る（例：◎ 11 ブラッドバローズ｜コース実績）" ${pass ? '' : 'disabled'}></textarea>
+    <div class="row" style="gap:6px"><button class="btn sm pri" data-act="kbGrok" ${pass ? '' : 'disabled'}>${IC.check}Grokの予想として取り込む</button>${g.at ? '<button class="lnk" data-act="kbGrokClr">Grokの印を消す</button>' : ''}</div>
+    ${g.sum ? `<div class="kbwhy g"><b>Grokのまとめ</b>${esc(g.sum)}</div>` : ''}${pass ? '' : '<p class="muted dks">ログインすると、Grokの印と自分の印を保存できます。</p>'}</div></div>
+  <div class="sec"><h3>予想シミュレーター</h3><span class="muted">印から仮に走らせる</span></div>
+  <div class="card"><div class="pad" id="kbSimBox">${kbSimHtml()}</div></div>
+  <div class="sec"><h3>結果と答え合わせ</h3></div>
+  <div class="card"><div class="pad">${kbResHtml()}</div></div>
+  <div class="sec"><h3>レース映像</h3></div>
+  <div class="card"><div class="pad">${v && ytId(v.url) ? ytEmbed(ytId(v.url), KB_R.nm + 'のレース映像') : ''}
+    <p class="muted dks">レース映像はJRA公式サイトのレース結果のページや、JRA公式のYouTubeチャンネルで公開されます。公式チャンネルの動画のURL（YouTube）を貼ると、ここで再生できます。</p>
+    <label class="f"><span>YouTubeのURL</span><input id="kbVid" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${esc(v ? v.url : '')}" ${pass ? '' : 'disabled'}></label>
+    <div class="row" style="gap:6px"><button class="btn sm" data-act="kbVid" ${pass ? '' : 'disabled'}>${IC.check}動画を入れる</button>${v ? '<button class="lnk" data-act="kbVidClr">外す</button>' : ''}</div></div></div></div>`;
+};
+Object.assign(ACT, {
+  kbX: a => { const n = +a.dataset.n; S.kbX = S.kbX === n ? 0 : n; softRender(); },
+  kbMk: a => { if (!pass) return; const w = a.dataset.w, n = +a.dataset.n, m = a.dataset.m, id = `kbp:${KB_R.id}:${w}`, r = get('health', id) || { t: 'kbp', id, race: KB_R.id, who: w, mk: {}, why: {} };
+    const mk = { ...(r.mk || {}) }; if (m) Object.keys(mk).forEach(k => { if (mk[k] === m) delete mk[k]; }); if (m) mk[n] = m; else delete mk[n];
+    put('health', { ...r, mk, at: Date.now() }); softRender(); },
+  kbWho: a => { S.kbWho = a.dataset.v; const b = $('#kbSimBox'); if (b) b.innerHTML = kbSimHtml(); },
+  kbRun: () => kbRun(),
+  kbCopy: () => { const t = kbPrompt(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Grokへの頼み方をコピーしました'), () => { const b = $('#kbPaste'); if (b) { b.value = t; b.select(); } toast('コピーできなかったので、下の欄に入れました'); }); },
+  kbGrok: () => { if (!pass) return; const p = kbParse(($('#kbPaste') || {}).value); if (!Object.keys(p.mk).length) { toast('「◎ 11 馬名｜理由」の形の行が見つかりませんでした'); return; }
+    put('health', { t: 'kbp', id: `kbp:${KB_R.id}:grok`, race: KB_R.id, who: 'grok', mk: p.mk, why: p.why, sum: p.sum, at: Date.now() }); S.kbWho = 'grok'; toast(`Grokの印を${Object.keys(p.mk).length}頭ぶん取り込みました`); softRender(); },
+  kbGrokClr: () => { const r = kbRec('p', 'grok'); if (r && confirm('Grokの印を消しますか？')) { del('health', r.id); softRender(); } },
+  kbResSave: () => { if (!pass) return; const r = [0, 1, 2].map(i => +($('#kbR' + i) || {}).value).filter(Boolean); if (r.length !== 3 || new Set(r).size !== 3) { toast('1〜3着に、ちがう馬を1頭ずつ選んでください'); return; }
+    put('health', { t: 'kbr', id: `kbr:${KB_R.id}`, race: KB_R.id, r, at: Date.now() }); toast('結果を保存しました'); softRender(); },
+  kbResClr: () => { const r = kbRec('r'); if (r && confirm('保存した結果を消しますか？')) { del('health', r.id); softRender(); } },
+  kbVid: () => { const u = String(($('#kbVid') || {}).value || '').trim(); if (!ytId(u)) { toast('YouTubeの動画のURL（https://）を入れてください'); return; } put('health', { t: 'kbv', id: `kbv:${KB_R.id}`, race: KB_R.id, url: u, at: Date.now() }); softRender(); },
+  kbVidClr: () => { const r = kbRec('v'); if (r) { del('health', r.id); softRender(); } },
+});
+
+/* ===== AIの使用量カード 20261218j =====
+ *  AIごとの「作業机の広さ（枠）」と使った量を、時点つきで記録してカードで見せる。最初は画像（Threadsの投稿）の値を例として出す。 */
+const AIU0 = { at: Date.parse('2026-12-18T18:12:00+09:00'), src: 'スクリーンショット（Threadsの投稿・Museの画面）の値です。Takuさん自身の使用量ではありません。',
+  xs: [{ nm: 'Muse（この会話）', cap: 35, use: 22.2, sum: 27.2 }, { nm: 'dots（ChatGPT側）', note: 'ChatGPTの枠はプランとモードで変わります。推論モードは有料で25.6万、上位で40万が目安です。dots自体の現在量は外から読めません。' },
+    { nm: 'duet（Claude側）', note: 'Claudeの最新モデルは有料で最大100万が目安です。duet自体の現在量は外から読めません。' }] };
+const aiuRecs = () => pass ? recs('health').filter(r => r.t === 'aiu').sort((a, b) => (b.at || 0) - (a.at || 0)) : [];
+function aiuNow() { const rs = aiuRecs(); if (!rs.length) return { ex: 1, at: AIU0.at, xs: AIU0.xs.map(x => ({ ...x, at: AIU0.at })) }; const by = {}; rs.forEach(r => { if (!by[r.nm]) by[r.nm] = r; }); const xs = Object.values(by).sort((a, b) => (b.use != null) - (a.use != null) || (b.at || 0) - (a.at || 0)); return { ex: 0, at: rs[0].at, xs }; }
+const aiuAgo = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'たった今' : m < 60 ? `${m}分前` : m < 1440 ? `${Math.round(m / 60)}時間前` : `${Math.round(m / 1440)}日前`; };
+const aiuWhen = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const aiuF = v => (+v).toLocaleString(undefined, { maximumFractionDigits: 1 });
+function aiuItem(x, big) {
+  if (!(x.cap > 0) || x.use == null) return `<div class="aiui unk"><div class="aiuh"><b>${esc(x.nm)}</b><span class="muted">使用量は不明</span></div><div class="aiub"><i style="width:0"></i></div>${x.note ? `<p class="muted dks">${esc(x.note)}</p>` : ''}</div>`;
+  const p = Math.min(1, x.use / x.cap), lv = x.sum > 0 && x.use >= x.sum ? 'r' : p >= .6 ? 'y' : 'g', left = Math.max(0, x.cap - x.use), toS = x.sum > 0 ? x.sum - x.use : null;
+  const hist = aiuRecs().filter(r => r.nm === x.nm && r.cap > 0).slice(0, 12).reverse();
+  return `<div class="aiui ${lv}"><div class="aiuh"><b>${esc(x.nm)}</b><span class="num aiup">${Math.round(p * 100)}%</span></div>
+    <div class="aiub"><i style="width:${(p * 100).toFixed(1)}%"></i>${x.sum > 0 ? `<s style="left:${Math.min(100, x.sum / x.cap * 100).toFixed(1)}%" title="要約が始まる目安"></s>` : ''}</div>
+    <div class="aiun"><div><small>枠</small><b class="num">${aiuF(x.cap)}万</b></div><div><small>使用</small><b class="num">約${aiuF(x.use)}万</b></div><div><small>残り</small><b class="num">約${aiuF(left)}万</b></div>${x.sum > 0 ? `<div><small>要約の目安まで</small><b class="num">${toS > 0 ? '約' + aiuF(toS) + '万' : '超えています'}</b></div>` : ''}</div>
+    ${x.sum > 0 ? `<p class="muted dks">縦の線（約${aiuF(x.sum)}万）をこえると、会話を要約し始める目安です。${lv === 'r' ? '新しい会話に移ると、細かい所を忘れにくくなります。' : ''}</p>` : ''}${x.note ? `<p class="muted dks">${esc(x.note)}</p>` : ''}
+    ${big && hist.length >= 2 ? `<div class="aiuhist">${hist.map(r => `<span title="${aiuWhen(r.at)} ${Math.round(r.use / r.cap * 100)}%"><i style="height:${Math.max(4, Math.min(100, r.use / r.cap * 100)).toFixed(0)}%"></i></span>`).join('')}</div><p class="muted dks">最近${hist.length}回の記録（左が古い）</p>` : ''}</div>`;
+}
+function aiuCard(big) {
+  const A = aiuNow();
+  return `<div class="card aiuc"><div class="pad"><div class="aiut"><b>AIの作業机の広さと使用量</b>${A.ex ? '<span class="cobadge">例・画像の値</span>' : ''}</div>
+    <div class="muted dks">${aiuWhen(A.at)}時点（${aiuAgo(A.at)}）。トークンはAIが文章を数える単位で、1万＝10,000です。</div>
+    ${A.xs.map(x => aiuItem(x, big)).join('')}
+    ${A.ex ? `<p class="muted dks">${esc(AIU0.src)}</p>` : ''}
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${big ? `<button class="btn sm pri" data-act="aiuAdd" ${pass ? '' : 'disabled'}>${IC.plus}いまの値を記録</button>` : `<a class="btn sm" href="#aiuse">${IC.chart}使用量を記録・くわしく</a>`}</div></div></div>`;
+}
+function aiuSheet(nm) {
+  const L = aiuNow(), last = L.ex ? {} : (L.xs.find(x => x.nm === nm) || {}), names = [...new Set([...aiuRecs().map(r => r.nm), ...AIU0.xs.map(x => x.nm)])], d = new Date(), loc = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  openSheet(`<h2>使用量を記録<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="card" style="margin:0"><div class="pad">
+    <label class="f"><span>AIの名前</span><input id="auN" list="auNL" maxlength="40" value="${esc(nm || last.nm || '')}" placeholder="例：Claude（この会話）"><datalist id="auNL">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+    <div class="scin"><label><span>枠（万）</span><input id="auC" type="number" inputmode="decimal" step="0.1" value="${esc(last.cap || '')}"></label><label><span>使用（万）</span><input id="auU" type="number" inputmode="decimal" step="0.1"></label><label><span>要約の目安（万・任意）</span><input id="auS" type="number" inputmode="decimal" step="0.1" value="${esc(last.sum || '')}"></label></div>
+    <label class="f"><span>時点</span><input id="auT" type="datetime-local" value="${loc}"></label><label class="f"><span>メモ（任意）</span><input id="auM" maxlength="120"></label>
+    <p class="muted dks">AIの画面に出ている数字を写してください。わからない欄は空のままで構いません（使用量は不明と出ます）。</p>
+    <div class="row" style="margin-top:8px"><button class="btn pri" data-act="aiuSave">${IC.check}記録する</button></div></div></div>`);
+}
+VIEWS.aiuse = () => {
+  const rs = aiuRecs();
+  return hd('AIの使用量') + `<div class="page">${heroX('AI USAGE', 'AIの作業机の広さと使用量', rs.length ? `記録 ${rs.length}件` : 'まだ記録がありません（いまは画像の値の例）')}
+  ${aiuCard(1)}
+  ${rs.length ? `<div class="sec"><h3>記録</h3><span class="muted">新しい順</span></div><div class="card">${rs.slice(0, 30).map(r => `<div class="mdr"><div class="memt"><b>${esc(r.nm)}</b><span class="muted num">${aiuWhen(r.at)} · ${r.cap > 0 && r.use != null ? `${aiuF(r.use)}万 / ${aiuF(r.cap)}万（${Math.round(r.use / r.cap * 100)}%）` : '使用量は不明'}</span>${r.note ? `<span class="muted">${esc(r.note)}</span>` : ''}</div><div class="mdb"><button class="icb" data-act="aiuDel" data-id="${esc(r.id)}" aria-label="消す">${IC.trash}</button></div></div>`).join('')}</div>` : ''}
+  ${pass ? '' : '<p class="muted" style="margin:10px 16px">ログインすると、自分の使用量を記録できます。</p>'}</div>`;
+};
+Object.assign(ACT, {
+  aiuAdd: () => { if (pass) aiuSheet(''); },
+  aiuSave: () => { const n = String($('#auN').value || '').trim(), c = parseFloat($('#auC').value), u = parseFloat($('#auU').value), s = parseFloat($('#auS').value), t = Date.parse($('#auT').value) || Date.now();
+    if (!n) { toast('AIの名前を入れてください'); return; } if (u > 0 && !(c > 0)) { toast('使用を入れるときは、枠も入れてください'); return; } if (c > 0 && u > c * 1.5) { toast('使用が枠よりかなり大きいので、数字を確かめてください'); return; }
+    put('health', { t: 'aiu', id: 'aiu:' + Date.now() + ':' + Math.random().toString(36).slice(2, 6), nm: n.slice(0, 40), cap: c > 0 ? c : null, use: u >= 0 && c > 0 ? u : null, sum: s > 0 ? s : null, note: String($('#auM').value || '').trim().slice(0, 120), at: t });
+    closeSheet(); toast('使用量を記録しました'); softRender(); },
+  aiuDel: a => { const r = get('health', a.dataset.id); if (r && confirm(`${aiuWhen(r.at)}の記録を消しますか？`)) { del('health', r.id); softRender(); } },
+});
+
+/* ===== ドラマメモ（本と映画の中） 20261218j =====
+ *  作品ごとに、あらすじ・基本情報・何話まで観たか・話数ごとのメモ・キャスト・リンク・予告動画をまとめる。 */
+const DR_SEED = [
+  { ti: '100日の嘘', orig: '100일의 거짓말', yr: '2026', ch: 'tvN（韓国）／Netflix配信', cast: '', castN: 12, eps: 16,
+    syn: '1932年、日本統治下の京城。アメリカへ渡って新しい人生を始める…貯める、京城随一のスリ、イ・ガギョン。ある出会いをきっかけに独…「救国団」の密偵となり、朝鮮総督府へ通訳生として潜入することに…出会うのは、総督府のエリート通訳官キム・テウン。互いに素性と目…まの、100日間のスパイ・ロマンス。全16話。',
+    about: '舞台は1932年、日本統治下の京城（現在のソウル）。朝鮮の人々…動きが地下で続いていた時代で、物語は独立運動組織の密偵とな…' },
+  { ti: 'ブラッサム', orig: '', yr: '2026', ch: 'NHK総合（連続テレビ小説）', castN: 21 },
+  { ti: 'べらぼう〜蔦重栄華乃夢噺〜', orig: '', yr: '2025', ch: 'NHK総合（大河ドラマ）', castN: 16 },
+  { ti: '御上先生', orig: '', yr: '2025', ch: 'TBS系（日曜劇場）', castN: 41 }];
+const drAll = () => pass ? recs('health').filter(r => r.t === 'drm') : [];
+function drList() {
+  const q = norm(S.drq || ''), s = S.drs || 'up', dsc = S.drd !== 0;
+  let xs = drAll().filter(r => !q || norm([r.ti, r.orig, r.cast, r.ch].join(' ')).includes(q));
+  const key = { add: r => r.at || 0, up: r => r.up || r.at || 0, ti: r => r.ti || '' }[s] || (r => 0);
+  xs.sort((a, b) => { const x = key(a), y = key(b); const c = typeof x === 'string' ? x.localeCompare(y, 'ja') : x - y; return dsc ? -c : c; });
+  return [...xs.filter(r => r.pin), ...xs.filter(r => !r.pin)];
+}
+const drMeta = r => ['ドラマ', r.yr ? r.yr + '年' : '', r.ch].filter(Boolean).join(' · ');
+function drProg(r) { const e = +r.eps || 0, s = +r.seen || 0; return e ? `<div class="drpg"><i style="width:${Math.min(100, s / e * 100).toFixed(0)}%"></i></div><span class="num muted drpt">${s}/${e}話${s >= e ? '・観終わった' : ''}</span>` : s ? `<span class="num muted drpt">${s}話まで</span>` : ''; }
+function drCardH(r) {
+  return `<div class="drc${r.pin ? ' pin' : ''}"><button class="drcb" data-act="drOpen" data-id="${esc(r.id)}"><b>${esc(r.ti)}</b>${r.orig ? `<small class="muted">${esc(r.orig)}</small>` : ''}<span class="muted dks">${esc(drMeta(r))}</span><span class="muted dks">主要キャスト ${r.castN || (r.cast ? String(r.cast).split('\n').filter(Boolean).length : 0)}人${(r.notes || []).length ? ` · メモ ${(r.notes || []).length}件` : ''}</span>${drProg(r)}</button>
+    <button class="drpin${r.pin ? ' on' : ''}" data-act="drPin" data-id="${esc(r.id)}" aria-pressed="${!!r.pin}">${IC.pin}${r.pin ? 'ピン留め中' : 'ピン留め'}</button></div>`;
+}
+function drDetail(r) {
+  const tab = S.drTab || 'ov', notes = (r.notes || []).slice().sort((a, b) => (b.ep || 0) - (a.ep || 0) || (b.at || 0) - (a.at || 0)), vid = ytId(r.vid);
+  const T = [['ov', '概要'], ['ep', '話数メモ'], ['cast', 'キャスト'], ['link', '動画・リンク']];
+  const body = tab === 'ep' ? `<div class="drst"><span>いま</span><button class="icb" data-act="drSeen" data-id="${esc(r.id)}" data-v="-1" aria-label="1話もどす">−</button><b class="num">${+r.seen || 0}</b><button class="icb" data-act="drSeen" data-id="${esc(r.id)}" data-v="1" aria-label="1話すすめる">＋</button><span>話まで観た${r.eps ? `（全${r.eps}話）` : ''}</span></div>${drProg(r)}
+      <label class="f"><span>何話終了時点のメモ</span><input id="drEp" type="number" min="1" inputmode="numeric" value="${+r.seen || 1}"></label><label class="f"><span>メモ（あらすじ・気づき・気になった人物など）</span><textarea id="drNt" rows="4" maxlength="1200" placeholder="例：2話終了。ガギョンが通訳生の試験に受かった。テウンはまだ正体に気づいていない"></textarea></label>
+      <div class="row"><button class="btn pri sm" data-act="drNote" data-id="${esc(r.id)}">${IC.check}メモを保存</button></div>
+      ${notes.length ? notes.map(n => `<div class="drn"><div class="drnh"><b>${n.ep}話終了</b><span class="muted num">${coDate(n.at)}</span><button class="lnk" data-act="drNoteDel" data-id="${esc(r.id)}" data-at="${n.at}">消す</button></div><div class="dks">${esc(n.tx).replace(/\n/g, '<br>')}</div></div>`).join('') : '<p class="muted dks">まだメモはありません。観たところまでのメモを残すと、続きを観る前に思い出せます。</p>'}`
+    : tab === 'cast' ? `${r.cast ? `<div class="drcast">${String(r.cast).split('\n').filter(Boolean).map(l => { const [a, b] = l.split(/[：:]/); return `<div><b>${esc((b ? a : l).trim())}</b>${b ? `<span class="muted">${esc(b.trim())}</span>` : ''}</div>`; }).join('')}</div>` : `<p class="muted dks">${r.castN ? `画像では主要キャスト${r.castN}人と出ていますが、名前は写っていません。` : ''}「直す」から、1行に1人ずつ「役名：俳優」で入れられます。</p>`}`
+    : tab === 'link' ? `${vid ? ytEmbed(vid, r.ti + 'の予告') : '<p class="muted dks">予告編などの公式動画のURL（YouTube）を「直す」から入れると、ここで再生できます。</p>'}
+      <div class="drl">${safeUrl(r.url) ? `<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${IC.globe}公式サイト</a>` : ''}${/netflix/i.test(r.ch || '') ? `<a class="btn sm" href="https://www.netflix.com/search?q=${encodeURIComponent(r.ti)}" target="_blank" rel="noopener">${IC.ext}Netflixで探す</a>` : ''}${(r.links || []).filter(l => safeUrl(l.u)).map(l => `<a class="btn sm" href="${esc(l.u)}" target="_blank" rel="noopener">${IC.link}${esc(l.l || 'リンク')}</a>`).join('')}</div>
+      <p class="muted dks">Wikipediaなどのリンクは「直す」の「リンク」に、1行に1つ「名前 URL」で入れられます。</p>`
+    : `${r.syn ? `<h4 class="drh4">あらすじ</h4><p class="dks drsyn">${esc(r.syn)}</p>` : ''}<h4 class="drh4">基本情報</h4><div class="drinfo">${[['種別', 'ドラマ'], ['年', r.yr ? r.yr + '年' : ''], ['放送・配信', r.ch], ['話数', r.eps ? `全${r.eps}話` : ''], ['主要キャスト', r.castN ? r.castN + '人' : '']].filter(x => x[1]).map(([k, v]) => `<div><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      ${r.about ? `<h4 class="drh4">作品について</h4><blockquote class="drab">${esc(r.about)}</blockquote>` : ''}${r.src ? `<p class="muted dks">${esc(r.src)}</p>` : ''}`;
+  return `<div class="drtop"><button class="btn sm" data-act="drBack">${IC.back}一覧へ</button><div class="row" style="gap:6px;margin-left:auto"><button class="btn sm" data-act="drEdit" data-id="${esc(r.id)}">${IC.edit}直す</button><button class="icb" data-act="drDel" data-id="${esc(r.id)}" aria-label="消す">${IC.trash}</button></div></div>
+    <div class="card drdet"><div class="pad"><div class="muted dks drmeta">${esc(drMeta(r))}</div><h2 class="drti">${esc(r.ti)}</h2>${r.orig ? `<div class="muted">${esc(r.orig)}</div>` : ''}
+    <button class="drpin${r.pin ? ' on' : ''}" data-act="drPin" data-id="${esc(r.id)}" aria-pressed="${!!r.pin}">${IC.pin}${r.pin ? 'ピン留め中' : 'ピン留め'}</button>
+    <div class="drtabs" role="tablist">${T.map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="drTab" data-v="${k}">${t}</button>`).join('')}</div><div class="drbody">${body}</div></div></div>`;
+}
+function drView() {
+  const all = drAll(), r = S.drId && get('health', S.drId);
+  const chips = `<div class="chips" style="margin:4px 0 8px"><button class="chip" data-act="mdK" data-v="book">${IC.book}本</button><button class="chip" data-act="mdK" data-v="movie">${IC.film}映画</button><button class="chip on" data-act="mdK" data-v="drama">${IC.film}ドラマ</button></div>`;
+  if (r && r.t === 'drm') return hd('本と映画') + `<div class="page">${heroX('DRAMA MEMO', 'ドラマメモ', esc(r.ti))}${chips}${drDetail(r)}</div>`;
+  const xs = drList(), s = S.drs || 'up';
+  return hd('本と映画') + `<div class="page">${heroX('DRAMA MEMO', 'ドラマメモ', all.length ? `${all.length}作品・観ている途中 ${all.filter(x => +x.seen > 0 && !(x.eps && +x.seen >= +x.eps)).length}作品` : '観たドラマを、話数ごとにメモ')}${chips}
+  ${!pass ? '<div class="card"><div class="empty">ログインすると、ドラマメモを作って同期できます。</div></div>' : `
+  <div class="card"><div class="pad"><label class="f"><span>作品名で探す</span><input id="drQ" type="search" value="${esc(S.drq || '')}" placeholder="作品名・原題・キャスト"></label>
+    <div class="chips drsort">${[['add', '追加順'], ['up', '更新順'], ['ti', 'タイトル順']].map(([k, t]) => `<button class="chip${s === k ? ' on' : ''}" data-act="drSort" data-v="${k}">${t}</button>`).join('')}<button class="chip" data-act="drDir">${S.drd === 0 ? '昇順' : '降順'}</button><span class="muted num">${xs.length}件</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm pri" data-act="drNew">${IC.plus}作品を追加</button>${all.length ? '' : '<button class="btn sm" data-act="drSeed">画像の4作品を取り込む</button>'}</div></div></div>
+  <div id="drListBox">${xs.length ? xs.map(drCardH).join('') : `<div class="card"><div class="empty">${all.length ? '当てはまる作品がありません。' : 'まだ作品がありません。「画像の4作品を取り込む」で、100日の嘘・ブラッサム・べらぼう・御上先生を入れられます。'}</div></div>`}</div>`}</div>`;
+}
+function drSheet(id) {
+  const r = id ? get('health', id) : {}; if (id && !r) return;
+  openSheet(`<h2>${id ? '作品を直す' : '作品を追加'}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="card" style="margin:0"><div class="pad">
+    <label class="f"><span>タイトル</span><input id="drT" maxlength="80" value="${esc(r.ti || '')}"></label><label class="f"><span>原題（なくても可）</span><input id="drO" maxlength="80" value="${esc(r.orig || '')}"></label>
+    <div class="scin"><label><span>年</span><input id="drY" maxlength="4" inputmode="numeric" value="${esc(r.yr || '')}"></label><label><span>全何話</span><input id="drE" type="number" min="0" inputmode="numeric" value="${esc(r.eps || '')}"></label><label><span>主要キャスト人数</span><input id="drCN" type="number" min="0" inputmode="numeric" value="${esc(r.castN || '')}"></label></div>
+    <label class="f"><span>放送・配信</span><input id="drC" maxlength="60" value="${esc(r.ch || '')}" placeholder="例：TBS系（日曜劇場）"></label>
+    <label class="f"><span>あらすじ</span><textarea id="drS" rows="3" maxlength="1200">${esc(r.syn || '')}</textarea></label><label class="f"><span>作品について</span><textarea id="drA" rows="2" maxlength="1200">${esc(r.about || '')}</textarea></label>
+    <label class="f"><span>キャスト（1行に1人「役名：俳優」）</span><textarea id="drCa" rows="3" maxlength="1500">${esc(r.cast || '')}</textarea></label>
+    <label class="f"><span>公式サイトのURL</span><input id="drU" type="url" maxlength="500" value="${esc(r.url || '')}" placeholder="https://"></label>
+    <label class="f"><span>予告などの動画（YouTubeのURL）</span><input id="drV" type="url" maxlength="500" value="${esc(r.vid || '')}" placeholder="https://www.youtube.com/watch?v=..."></label>
+    <label class="f"><span>リンク（1行に1つ「名前 URL」。例：作家のモデル https://ja.wikipedia.org/wiki/...）</span><textarea id="drL" rows="2" maxlength="1500">${esc((r.links || []).map(l => `${l.l} ${l.u}`).join('\n'))}</textarea></label>
+    <div class="row" style="margin-top:8px"><button class="btn pri" data-act="drSave" data-id="${esc(id || '')}">${IC.check}保存</button></div></div></div>`);
+}
+VIEWS.media = (orig => () => S.mdk === 'drama' ? drView() : orig().replace(/(<button class="chip[^"]*" data-act="mdK" data-v="movie">[\s\S]*?<\/button>)/, `$1<button class="chip" data-act="mdK" data-v="drama">${IC.film}ドラマ</button>`))(VIEWS.media);
+Object.assign(ACT, {
+  drOpen: a => { S.drId = a.dataset.id; S.drTab = 'ov'; render(); window.scrollTo(0, 0); },
+  drBack: () => { S.drId = ''; render(); },
+  drTab: a => { S.drTab = a.dataset.v; softRender(); },
+  drSort: a => { S.drs = a.dataset.v; softRender(); },
+  drDir: () => { S.drd = S.drd === 0 ? 1 : 0; softRender(); },
+  drNew: () => drSheet(''), drEdit: a => drSheet(a.dataset.id),
+  drPin: a => { const r = get('health', a.dataset.id); if (r) { put('health', { ...r, pin: !r.pin }); softRender(); } },
+  drSeen: a => { const r = get('health', a.dataset.id); if (!r) return; const e = +r.eps || 999, v = Math.max(0, Math.min(e, (+r.seen || 0) + +a.dataset.v)); put('health', { ...r, seen: v, up: Date.now() }); softRender(); },
+  drNote: a => { const r = get('health', a.dataset.id), ep = parseInt($('#drEp').value, 10), tx = String($('#drNt').value || '').trim(); if (!r) return; if (!(ep > 0) || !tx) { toast('何話かと、メモを入れてください'); return; }
+    const notes = (r.notes || []).filter(n => n.ep !== ep).concat([{ ep, tx: tx.slice(0, 1200), at: Date.now() }]); put('health', { ...r, notes, seen: Math.max(+r.seen || 0, ep), up: Date.now() }); toast(`${ep}話終了時点のメモを保存しました`); softRender(); },
+  drNoteDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm('このメモを消しますか？')) return; put('health', { ...r, notes: (r.notes || []).filter(n => String(n.at) !== a.dataset.at), up: Date.now() }); softRender(); },
+  drDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？メモも消えます。`)) return; del('health', r.id); S.drId = ''; render(); },
+  drSave: a => { const ti = String($('#drT').value || '').trim(); if (!ti) { toast('タイトルを入れてください'); return; }
+    const bad = ['#drU', '#drV'].map(s => String($(s).value || '').trim()).find(u => u && !safeUrl(u)); if (bad) { toast('URLは https:// から入れてください'); return; }
+    if (String($('#drV').value || '').trim() && !ytId(String($('#drV').value).trim())) { toast('動画はYouTubeのURLを入れてください'); return; }
+    const links = String($('#drL').value || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? { l: m[1].trim().slice(0, 40) || 'リンク', u: m[2] } : null; }).filter(Boolean).slice(0, 12);
+    const id = a.dataset.id, o = id ? get('health', id) || {} : {}, now = Date.now();
+    const r = { ...o, t: 'drm', id: id || 'drm:' + now + ':' + Math.random().toString(36).slice(2, 6), ti: ti.slice(0, 80), orig: $('#drO').value.trim().slice(0, 80), yr: $('#drY').value.trim().slice(0, 4), eps: +$('#drE').value || 0, castN: +$('#drCN').value || 0, ch: $('#drC').value.trim().slice(0, 60),
+      syn: $('#drS').value.trim(), about: $('#drA').value.trim(), cast: $('#drCa').value.trim(), url: $('#drU').value.trim(), vid: $('#drV').value.trim(), links, at: o.at || now, up: now };
+    put('health', r); closeSheet(); if (!id) S.drId = r.id; toast(id ? '直しました' : '追加しました'); render(); },
+  drSeed: () => { if (!pass || drAll().length) return; const now = Date.now(); DR_SEED.forEach((x, i) => put('health', { t: 'drm', id: 'drm:' + now + ':' + i, ...x, seen: 0, notes: [], links: [], src: 'スクリーンショット（Threadsの投稿・Museのアプリの画面）から写しました。画像で切れている所は「…」にしています。', at: now - i, up: now - i }));
+    toast('画像の4作品を取り込みました'); softRender(); },
+});
+document.addEventListener('input', e => { const t = e.target; if (t && t.id === 'drQ') { S.drq = t.value; const b = $('#drListBox'); if (b) { const xs = drList(); b.innerHTML = xs.length ? xs.map(drCardH).join('') : '<div class="card"><div class="empty">当てはまる作品がありません。</div></div>'; } } });
+function aiuStrip() {
+  const A = aiuNow(), x = A.xs.find(q => q.cap > 0 && q.use != null), p = x ? Math.round(x.use / x.cap * 100) : null;
+  return `<a class="aiustrip" href="#aiuse">${IC.chart}<span><b>AIの使用量</b><small class="muted">${x ? `${esc(x.nm)} ${p}%・残り約${aiuF(Math.max(0, x.cap - x.use))}万` : '記録なし'} · ${aiuWhen(A.at)}時点${A.ex ? '（例・画像の値）' : ''}</small></span><i class="aiumini ${x && x.sum > 0 && x.use >= x.sum ? 'r' : p >= 60 ? 'y' : 'g'}"><em style="width:${p || 0}%"></em></i>${IC.right}</a>`;
+}
+
+/* ===== Grok予想シミュレーター（トレード・ペーパーのみ） 20261218j =====
+ *  Grokのクロ（スカウト・ガーディアン）の予想を取り込み、その時刻からの本物の値動き（Binance・Coinbaseの15分足）で
+ *  「その通りに仮に売買していたら」を計算して答え合わせする。注文・送金・ウォレット接続はしない。投資の助言ではない。 */
+const GRS0 = { id: 'grp:kuro-20261218-1049', at: Date.parse('2026-12-18T10:49:00+09:00'), cap: 10000, src: 'Grokのクロ（12/18 10:47〜10:52のmemecoinスキャン・5) ペーパートレード提案）',
+  rule: '想定エントリー＝CoinGeckoの現在価格（10:49）、損切り＝24時間安値、利確＝24時間高値',
+  picks: [{ s: 'DOGE', e: 0.04637, sl: 0.04452, tp: 0.04784, w: 10, ag: '2/4', why: '出来高は最大級。上値余地が小さくリスクリワード約0.8' },
+    { s: 'PEPE', e: 0.00000382, sl: 0.00000368, tp: 0.00000393, w: 8, ag: '2/4', why: '流動性が厚い。コントラクト機能（送金停止・ブラックリスト）に注意' },
+    { s: 'WIF', e: 0.1141, sl: 0.1039, tp: 0.1184, w: 7, ag: '3/4', why: '24h +9.1%と勢いがある一方、リスクリワードは約0.4' },
+    { s: 'BONK', e: 0.00000194, sl: 0.00000184, tp: 0.00000198, w: 5, ag: '2/4', why: 'DEX流動性が薄め（上位5ペア合計50万ドル）' },
+    { s: 'FARTCOIN', e: 0.06898, sl: 0.06275, tp: 0.07125, w: 5, ag: '3/4（過熱注意）', why: '7d +21.1%で過熱気味。Xに不審な宣伝投稿あり' }],
+  note: 'いずれも現在価格が24時間高値寄りで、リスクリワードは1未満。押し目待ちの方が有利な局面（クロの見立て）。' };
+// ガーディアン（リスク監査）12/18 13:54〜13:56 の判定。top10＝上位10保有者の割合（%）
+const GRS_AU = { at: Date.parse('2026-12-18T13:56:00+09:00'), rows: [
+  ['PEPE', 'ETH', 'CAUTION', -10, 3, 38.93, 'コントラクトは安全だが上位10で38.93%、売り件数が優勢'],
+  ['WIF', 'SOL', 'CAUTION', -10, 2, 43.53, '権限放棄済みだが正体不明の上位2者が計約26%、LP全体ロック30%'],
+  ['USELESS', 'SOL', 'CAUTION', -8, 1.5, 39.2, 'オンチェーンは健全だが上位10で39.2%、X上にリンク誘導の宣伝投稿が多数'],
+  ['FARTCOIN', 'SOL', 'CAUTION', -8, 1.5, 31.25, 'オンチェーンは最良クラスだが、X上に報酬を装うリンク誘導投稿あり'],
+  ['TRUMP', 'SOL', 'REJECT', null, 0, 87.99, '単一保有者64.61%・上位10で87.99%、FDVが時価総額の2.83倍、LPロック約0%'],
+  ['NOT', 'TON', 'REJECT', null, 0, 42.9, '24h -38.54%の急落、DEX流動性が時価総額の0.8%'],
+  ['EPIK', 'SOL', 'REJECT', null, 0, 64.67, '上位2者で約50%、流動性に対し出来高4.52倍、6h -11.86%で失速'],
+  ['SIREN', 'BSC', 'REJECT', null, 0, 79.47, '24h -20.55%の急落、最大保有36.62%が正体不明、LP未ロック']] };
+const grsAu = s => GRS_AU.rows.find(r => r[0] === s);
+const grsPlans = () => { const xs = pass ? recs('health').filter(r => r.t === 'grp' && r.picks && r.picks.length).sort((a, b) => (b.at || 0) - (a.at || 0)) : []; return [...xs, GRS0]; };
+const grsPlan = () => grsPlans().find(p => p.id === S.grsP) || grsPlans()[0];
+const GRS_C = {};   // 足のキャッシュ：記号:開始時刻 → { c:[{t,h,l,c}], ex, at }
+async function grsBars(sy, t0) {
+  const k = sy + ':' + t0, o = GRS_C[k]; if (o && Date.now() - o.at < 5 * 60e3) return o;
+  let c = null, ex = '';
+  try { if (LV_BN.includes(sy)) { const r = await lvF(`https://data-api.binance.vision/api/v3/klines?symbol=${sy}USDT&interval=15m&startTime=${t0}&limit=1000`);
+      if (r.ok) { const j = await r.json(); if (Array.isArray(j) && j.length) { c = j.map(x => ({ t: +x[0], h: +x[2], l: +x[3], c: +x[4] })); ex = 'Binance'; } } } } catch (e) { }
+  if (!c && LV_CB.includes(sy)) { try { const g = Date.now() - t0 > 70 * 36e5 ? 3600 : 900, r = await lvF(`https://api.exchange.coinbase.com/products/${sy}-USD/candles?granularity=${g}&start=${new Date(t0).toISOString()}&end=${new Date(Math.min(Date.now(), t0 + 290 * g * 1000)).toISOString()}`);
+      if (r.ok) { const j = await r.json(); if (Array.isArray(j) && j.length) { c = j.map(x => ({ t: x[0] * 1000, l: +x[1], h: +x[2], c: +x[4] })).sort((a, b) => a.t - b.t); ex = 'Coinbase'; } } } catch (e) { } }
+  const v = { c: (c || []).filter(x => x.t >= t0 - 15 * 60e3 && x.h > 0 && x.l > 0), ex, at: Date.now(), err: c ? '' : 'この銘柄の値動きを読めませんでした' };
+  return (GRS_C[k] = v);
+}
+// 1件の売買を、足の上でたどる（同じ足で損切りと利確の両方に届いたら、損切りが先とみなす＝控えめに見る）
+function grsWalk(p, bars) {
+  for (const b of bars) { if (b.l <= p.sl && b.h >= p.tp) return { st: 'sl', x: p.sl, t: b.t, both: 1 }; if (b.l <= p.sl) return { st: 'sl', x: p.sl, t: b.t }; if (b.h >= p.tp) return { st: 'tp', x: p.tp, t: b.t }; }
+  const L = bars[bars.length - 1]; return L ? { st: 'open', x: L.c, t: L.t } : { st: 'nodata' };
+}
+function grsVariant(plan, v) {   // v: grok（そのまま）/ guard（ガーディアンの条件で直す）
+  return plan.picks.map(p => { if (v !== 'guard') return { ...p };
+    const a = grsAu(p.s); if (!a) return { ...p, skip: 'ガーディアンの監査に入っていない' }; if (a[2] === 'REJECT') return { ...p, skip: 'ガーディアンが除外（REJECT）' };
+    return { ...p, w: Math.min(p.w, a[4]), sl: Math.max(p.sl, p.e * (1 + a[3] / 100)), cap: `配分上限${a[4]}%・損切り${a[3]}%` }; });
+}
+const GRS = { busy: false, res: null, key: '', err: '' };
+async function grsRun() {
+  const plan = grsPlan(), v = S.grsV || 'grok', key = plan.id + ':' + v + ':' + (S.grsCap || plan.cap); if (GRS.busy) return;
+  GRS.busy = true; GRS.err = ''; grsPaint();
+  try {
+    const cap = +S.grsCap || plan.cap || 10000, ps = grsVariant(plan, v), out = [];
+    for (const p of ps) { const b = p.skip ? { c: [] } : await grsBars(p.s, plan.at); out.push({ ...p, amt: p.skip ? 0 : cap * p.w / 100, bars: b.c, ex: b.ex, err: b.err, r: p.skip ? null : grsWalk(p, b.c) }); }
+    // 15分ごとの資産の推移（現金＋建玉の時価）。比較：同じ金額で同じ銘柄を買って持ち続けた場合
+    const T = [...new Set(out.flatMap(x => x.bars.map(b => b.t)))].sort((a, b) => a - b), eq = [], hold = [];
+    T.forEach(t => { let e = cap, h = cap; out.forEach(x => { if (!x.amt || !x.bars.length) return; const b = x.bars.filter(q => q.t <= t).slice(-1)[0], px = b ? b.c : x.e;
+      const closed = x.r && x.r.st !== 'open' && x.r.t <= t; e += x.amt * ((closed ? x.r.x : px) / x.e - 1); h += x.amt * (px / x.e - 1); }); eq.push([t, e]); hold.push([t, h]); });
+    let pk = cap, dd = 0; eq.forEach(([, e]) => { pk = Math.max(pk, e); dd = Math.min(dd, e / pk - 1); });
+    GRS.res = { key, plan, v, cap, out, eq, hold, dd, at: Date.now() };
+  } catch (e) { GRS.err = lvNet(e); }
+  GRS.busy = false; grsPaint();
+}
+const grsUsd = v => (v < 0 ? '−' : '+') + '$' + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+const grsPct = v => (v < 0 ? '−' : '+') + Math.abs(v * 100).toFixed(2) + '%';
+const grsTm = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const GRS_ST = { tp: ['利確に届いた', 'w'], sl: ['損切りに届いた', 'l'], open: ['まだ保有中（いまの値で評価）', 'o'], nodata: ['値動きを読めず', 'n'] };
+function grsChart(R, f) {
+  const W = 340, H = 150, P = 6, xs = R.eq, all = [...R.eq, ...R.hold].map(x => x[1]).concat([R.cap]), lo = Math.min(...all), hi = Math.max(...all), sp = hi - lo || 1;
+  const n = Math.max(2, Math.round(xs.length * (f == null ? 1 : f))), X = i => P + (W - 2 * P) * i / Math.max(1, xs.length - 1), Y = v => H - P - (H - 2 * P) * (v - lo) / sp;
+  const pl = a => a.slice(0, n).map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(x[1]).toFixed(1)}`).join('');
+  const ev = R.out.filter(x => x.r && (x.r.st === 'tp' || x.r.st === 'sl')).map(x => { const i = xs.findIndex(q => q[0] >= x.r.t); return i >= 0 && i < n ? `<g><circle cx="${X(i).toFixed(1)}" cy="${Y(xs[i][1]).toFixed(1)}" r="4" fill="${x.r.st === 'tp' ? 'var(--g2)' : 'var(--red)'}"/><text x="${X(i).toFixed(1)}" y="${(Y(xs[i][1]) - 7).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--sub)">${esc(x.s)}</text></g>` : ''; }).join('');
+  return `<svg class="grsch" viewBox="0 0 ${W} ${H}" role="img" aria-label="仮の資産の推移"><line x1="${P}" x2="${W - P}" y1="${Y(R.cap).toFixed(1)}" y2="${Y(R.cap).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+    <path d="${pl(R.hold)}" fill="none" stroke="var(--sub)" stroke-width="1.4" stroke-dasharray="4 3"/><path d="${pl(xs)}" fill="none" stroke="var(--blue)" stroke-width="2.2"/>${ev}</svg>`;
+}
+function grsLog(R, f) {
+  const end = R.eq.length ? R.eq[Math.max(0, Math.round((R.eq.length - 1) * (f == null ? 1 : f)))][0] : 0, L = [];
+  R.out.forEach(x => { if (x.skip) return; L.push([R.plan.at, 'buy', `SIM BUY ${x.s} $${Math.round(x.amt).toLocaleString()} @ ${lvFmt(x.e)}（利確 ${lvFmt(x.tp)}・損切り ${lvFmt(x.sl)}）`]);
+    if (x.r && (x.r.st === 'tp' || x.r.st === 'sl')) L.push([x.r.t, x.r.st, `SIM SELL ${x.s} @ ${lvFmt(x.r.x)} · ${x.r.st === 'tp' ? '利確' : '損切り'} ${grsUsd(x.amt * (x.r.x / x.e - 1))}${x.r.both ? '（同じ足で両方に届いたので損切りとみなした）' : ''}`]); });
+  return L.filter(l => l[0] <= end).sort((a, b) => b[0] - a[0]).slice(0, 12).map(l => `<div class="grsl ${l[1]}"><span class="num">${grsTm(l[0])}</span><span>${esc(l[2])}</span></div>`).join('');
+}
+function grsResHtml() {
+  const R = GRS.res, plan = grsPlan(), v = S.grsV || 'grok', key = plan.id + ':' + v + ':' + (S.grsCap || plan.cap);
+  if (GRS.busy) return '<p class="muted dks">本物の値動きを読んでいます…</p>';
+  if (GRS.err) return `<p class="dks" style="color:var(--red)">読み込めませんでした：${esc(GRS.err)}</p>`;
+  if (!R || R.key !== key) return `<p class="muted dks">「本物の値動きで答え合わせ」を押すと、${grsTm(plan.at)}から今までの15分足で計算します。</p>`;
+  const act = R.out.filter(x => x.amt), real = act.reduce((s, x) => s + (x.r && x.r.st !== 'nodata' ? x.amt * (x.r.x / x.e - 1) : 0), 0), L = R.eq[R.eq.length - 1], H = R.hold[R.hold.length - 1];
+  const nTp = act.filter(x => x.r && x.r.st === 'tp').length, nSl = act.filter(x => x.r && x.r.st === 'sl').length, nOp = act.filter(x => x.r && x.r.st === 'open').length, inv = act.reduce((s, x) => s + x.amt, 0);
+  return `<div class="grsk"><div><small>仮の損益</small><b class="num" style="color:${real >= 0 ? 'var(--g2)' : 'var(--red)'}">${grsUsd(real)}</b><span class="num muted">元手の${grsPct(real / R.cap)}</span></div>
+      <div><small>答え合わせ</small><b class="num">${nTp}勝 ${nSl}敗</b><span class="muted">保有中 ${nOp}件</span></div><div><small>いちばん減った所</small><b class="num">${grsPct(R.dd)}</b><span class="muted">資産の山から</span></div></div>
+    ${R.eq.length > 1 ? `<div id="grsChart">${grsChart(R)}</div><div class="kbleg"><span><i class="b" style="background:var(--blue)"></i>この予想どおりに売買</span><span><i class="h"></i>同じ銘柄を持ち続けた場合（${H ? grsUsd(H[1] - R.cap) : '—'}）</span></div>
+      <div class="row" style="gap:6px;margin:6px 0"><button class="btn sm lime" data-act="grsPlay">${IC.pulse}リプレイ（早送りで再生）</button><span class="muted num" id="grsClock">${L ? grsTm(L[0]) + 'まで' : ''}</span></div>` : ''}
+    <div class="grstb">${R.out.map(x => { const s = x.skip ? null : x.r ? GRS_ST[x.r.st] : GRS_ST.nodata, pl = x.r && x.r.st !== 'nodata' ? x.amt * (x.r.x / x.e - 1) : 0;
+      return `<div class="grsr${x.skip ? ' sk' : ''}"><div class="grsr1"><b>${esc(x.s)}</b>${x.skip ? `<span class="cobadge">見送り</span>` : `<span class="grsst ${s[1]}">${s[0]}</span>`}<span class="num grspl" style="color:${pl >= 0 ? 'var(--g2)' : 'var(--red)'}">${x.skip ? '' : grsUsd(pl)}</span></div>
+        <div class="grsr2 num muted">${x.skip ? esc(x.skip) : `$${Math.round(x.amt).toLocaleString()}（${x.w}%）· 入 ${lvFmt(x.e)} → ${x.r && x.r.st !== 'nodata' ? `${lvFmt(x.r.x)}（${grsPct(x.r.x / x.e - 1)}）· ${grsTm(x.r.t)}` : '—'} · 利確 ${lvFmt(x.tp)} · 損切り ${lvFmt(x.sl)}${x.cap ? ' · ' + esc(x.cap) : ''}${x.ex ? ' · ' + esc(x.ex) : ''}`}</div>
+        ${!x.skip && x.bars.length > 1 ? grsSpark(x) : ''}</div>`; }).join('')}</div>
+    <div class="grslog" id="grsLog">${grsLog(R)}</div>
+    <p class="muted dks">${grsTm(R.at)}に計算。値動きはBinance（なければCoinbase）の15分足で、Grokが使ったCoinGeckoの値とは少しずれます。投入 $${Math.round(inv).toLocaleString()}、残り $${Math.round(R.cap - inv).toLocaleString()} は現金のまま。手数料・すべりは入れていません。</p>`;
+}
+function grsSpark(x) {
+  const b = x.bars, W = 300, H = 34, vs = b.map(q => q.c).concat([x.sl, x.tp, x.e]), lo = Math.min(...vs), hi = Math.max(...vs), sp = hi - lo || 1, X = i => 2 + (W - 4) * i / (b.length - 1), Y = v => H - 2 - (H - 4) * (v - lo) / sp;
+  return `<svg class="grssp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${Y(x.tp).toFixed(1)}" y2="${Y(x.tp).toFixed(1)}" stroke="var(--g2)" stroke-dasharray="2 3"/><line x1="0" x2="${W}" y1="${Y(x.sl).toFixed(1)}" y2="${Y(x.sl).toFixed(1)}" stroke="var(--red)" stroke-dasharray="2 3"/><line x1="0" x2="${W}" y1="${Y(x.e).toFixed(1)}" y2="${Y(x.e).toFixed(1)}" stroke="var(--line)"/><path d="${b.map((q, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(q.c).toFixed(1)}`).join('')}" fill="none" stroke="var(--tx)" stroke-width="1.2"/></svg>`;
+}
+function grsPaint() { const b = $('#grsRes'); if (b) b.innerHTML = grsResHtml(); }
+function grsPlay() {
+  const R = GRS.res; if (!R || R.eq.length < 2) return; const red = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, T = red ? 1 : 6000, t0 = performance.now();
+  const step = now => { const f = Math.min(1, (now - t0) / T), c = $('#grsChart'), lg = $('#grsLog'), ck = $('#grsClock'); if (!c || GRS.res !== R) return;
+    c.innerHTML = grsChart(R, f); if (lg) lg.innerHTML = grsLog(R, f); if (ck) ck.textContent = grsTm(R.eq[Math.round((R.eq.length - 1) * f)][0]); if (f < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+// Grokの文から「銘柄 エントリー 損切り 利確 割合%」を読む（表をコピーした形・1行の形のどちらでも）
+function grsParse(t) {
+  const s = String(t || '').replace(/[，,](?=\d{3}\b)/g, '').replace(/\$/g, ''), picks = [], seen = new Set();
+  const re = /(?:^|[\s|｜])([A-Z][A-Z0-9]{1,11})[\s|｜:：]+(\d+(?:\.\d+)?)[\s|｜]+(\d+(?:\.\d+)?)[\s|｜]+(\d+(?:\.\d+)?)[\s|｜]+(\d{1,2}(?:\.\d+)?)\s*[%％]([^\n]*)/g; let m;
+  while ((m = re.exec(s))) { const [, sy, e, sl, tp, w, rest] = m; const E = +e, SL = +sl, TP = +tp; if (seen.has(sy) || !(E > 0) || !(SL < E && TP > E)) continue; seen.add(sy);
+    picks.push({ s: sy, e: E, sl: SL, tp: TP, w: +w, why: String(rest || '').replace(/^[\s|｜（(]*\$?[\d,]*[)）]?\s*[|｜]?\s*/, '').trim().slice(0, 80) }); }
+  const cap = (s.match(/仮想資金\s*[：:]?\s*(\d{3,9})/) || [])[1], tm = s.match(/(20\d\d)[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  return { picks: picks.slice(0, 12), cap: cap ? +cap : 0, at: tm ? Date.parse(`${tm[1]}-${tm[2].padStart(2, '0')}-${tm[3].padStart(2, '0')}T${tm[4].padStart(2, '0')}:${tm[5]}:00+09:00`) : 0 };
+}
+function grsSafety() {
+  return `<div class="grsafe">${GRS_AU.rows.map(r => `<div class="grsa ${r[2] === 'REJECT' ? 'rj' : 'ca'}"><div class="grsa1"><b>${r[0]}</b><span class="muted">${r[1]}</span><span class="ovd ${r[2] === 'REJECT' ? 's' : 'c'}">${esc(G3L(r[2]))}</span><span class="num muted">${r[3] == null ? '入らない' : `損切り${r[3]}% · 上限${r[4]}%`}</span></div>
+    <div class="grsh" title="上位10保有者の割合"><i style="width:${Math.min(100, r[5])}%"></i><span class="num">上位10 ${r[5]}%</span></div><div class="muted dks">${esc(r[6])}</div></div>`).join('')}</div>`;
+}
+VIEWS.grsim = () => {
+  const plan = grsPlan(), v = S.grsV || 'grok', cap = +S.grsCap || plan.cap || 10000, ps = grsVariant(plan, v), inv = ps.reduce((s, p) => s + (p.skip ? 0 : p.w), 0), pls = grsPlans();
+  if (!GRS.busy && (!GRS.res || GRS.res.key !== plan.id + ':' + v + ':' + (S.grsCap || plan.cap)) && !S.grsAuto) { S.grsAuto = 1; setTimeout(() => { S.grsAuto = 0; if (route() === 'grsim') grsRun(); }, 0); }
+  return hd('Grok予想シミュレーター') + `<div class="page">${heroX('GROK SIM · ペーパー', 'Grok予想シミュレーター', `${esc(plan.src || 'Grokの予想')} · ${grsTm(plan.at)}`)}
+  <div class="chips" style="margin:8px 16px 2px"><a class="chip" href="#keiba">予想ノート：競馬</a><a class="chip on" href="#grsim">予想ノート：Grokトレード</a><a class="chip" href="#desk">デスクへ</a></div>
+  <div class="dkwarn">Grokの予想どおりに仮に売買したら、をあとから本物の値動きで確かめる画面です。注文・送金・ウォレット接続はしません。投資の助言ではありません。</div>
+  <div class="card grsd"><div class="pad"><div class="dkh"><b>Grokの予想</b>${srcB('grok', 'Grokのクロ')}</div>
+    ${pls.length > 1 ? `<div class="chips" style="margin:2px 0 6px">${pls.slice(0, 6).map(p => `<button class="chip${p.id === plan.id ? ' on' : ''}" data-act="grsP" data-v="${esc(p.id)}">${grsTm(p.at)}</button>`).join('')}</div>` : ''}
+    <div class="grsp">${plan.picks.map(p => `<div class="grspi"><b>${esc(p.s)}</b><span class="num">${p.w}%</span><span class="num muted">入 ${lvFmt(p.e)} · 利確 ${lvFmt(p.tp)}（${grsPct(p.tp / p.e - 1)}）· 損切り ${lvFmt(p.sl)}（${grsPct(p.sl / p.e - 1)}）</span>${p.ag ? `<span class="muted">合意 ${esc(p.ag)}</span>` : ''}${p.why ? `<span class="muted dks">${esc(p.why)}</span>` : ''}</div>`).join('')}</div>
+    ${plan.rule ? `<p class="muted dks">${esc(plan.rule)}。現金待機 ${100 - plan.picks.reduce((s, p) => s + p.w, 0)}%。</p>` : ''}${plan.note ? `<p class="muted dks">${esc(plan.note)}</p>` : ''}</div></div>
+  <div class="sec"><h3>シミュレーション</h3><span class="muted">${grsTm(plan.at)}から今まで</span></div>
+  <div class="card grsd"><div class="pad">
+    <div class="chips" style="margin:0 0 6px"><button class="chip${v === 'grok' ? ' on' : ''}" data-act="grsV" data-v="grok">Grokの案そのまま</button><button class="chip${v === 'guard' ? ' on' : ''}" data-act="grsV" data-v="guard">ガーディアンの条件で直す</button></div>
+    <p class="muted dks">${v === 'guard' ? 'ガーディアンの監査（13:56）の損切り幅と配分の上限に合わせ、除外・監査なしの銘柄は買いません。' : 'クロの提案のとおり、利確・損切りの値と割合で仮に買います。'}</p>
+    <div class="scin"><label><span>仮の元手（ドル）</span><input id="grsCap" type="number" inputmode="numeric" min="100" step="100" value="${cap}"></label><label><span>投入</span><input value="${inv}%（$${Math.round(cap * inv / 100).toLocaleString()}）" disabled></label></div>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm pri" data-act="grsRun">${IC.ref}本物の値動きで答え合わせ</button></div>
+    <div id="grsRes">${grsResHtml()}</div></div></div>
+  <div class="sec"><h3>安全チェック（ガーディアン）</h3><span class="muted">${grsTm(GRS_AU.at)}の監査</span></div>
+  <div class="card grsd"><div class="pad">${grsSafety()}<p class="muted dks">Grokのガーディアンが調べた結果で、ホームでは確かめていません。PASS（無条件通過）は0件でした。</p></div></div>
+  <div class="sec"><h3>新しい予想を取り込む</h3></div>
+  <div class="card"><div class="pad"><p class="muted dks">Grokの「ペーパートレード提案」の表（銘柄・想定エントリー・損切り・利確・割合%）をコピーして貼ると、新しい予想として入ります。</p>
+    <textarea id="grsIn" class="kbta" rows="4" placeholder="例：WIF 0.1141 0.1039 0.1184 7% 理由" ${pass ? '' : 'disabled'}></textarea>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm pri" data-act="grsImp" ${pass ? '' : 'disabled'}>${IC.check}取り込む</button><button class="btn sm" data-act="grsFromRep" ${pass ? '' : 'disabled'}>${IC.inbox}Grok朝レポートから探す</button><a class="btn sm" href="${GROK_KURO}" target="_blank" rel="noopener">${IC.ext}Grokで開く</a>${plan.id !== GRS0.id ? `<button class="lnk" data-act="grsDel" data-v="${esc(plan.id)}">この予想を消す</button>` : ''}</div>
+    ${pass ? '' : '<p class="muted dks">ログインすると、新しい予想を取り込めます。</p>'}</div></div></div>`;
+};
+Object.assign(ACT, {
+  grsRun: () => { const c = parseFloat(($('#grsCap') || {}).value); if (c >= 100) S.grsCap = Math.round(c); grsRun(); },
+  grsV: a => { S.grsV = a.dataset.v; softRender(); },
+  grsP: a => { S.grsP = a.dataset.v; softRender(); },
+  grsPlay: () => grsPlay(),
+  grsImp: () => { if (!pass) return; const p = grsParse(($('#grsIn') || {}).value); if (!p.picks.length) { toast('「銘柄 エントリー 損切り 利確 割合%」の並びが見つかりませんでした'); return; }
+    const at = p.at || Date.now(), id = 'grp:' + at + ':' + p.picks.map(x => x.s).join('-').slice(0, 40);
+    put('health', { t: 'grp', id, at, cap: p.cap || 10000, src: 'Grokの予想（貼りつけ）', picks: p.picks, saved: Date.now() }); S.grsP = id; toast(`${p.picks.length}銘柄の予想を取り込みました`); softRender(); },
+  grsFromRep: () => { const r = grkAll().find(x => grsParse(x.t).picks.length); if (!r) { toast('朝レポートに、取り込める表がまだありません'); return; } const b = $('#grsIn'); if (b) b.value = r.t.slice(0, 8000); toast('朝レポートの文を入れました。確かめてから「取り込む」を押してください'); },
+  grsDel: a => { const r = get('health', a.dataset.v); if (r && confirm('この予想を消しますか？')) { del('health', r.id); S.grsP = ''; softRender(); } },
+});
+
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });

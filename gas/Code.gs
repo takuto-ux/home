@@ -139,30 +139,54 @@ function route_(req) {
 
 /** iPhone のショートカットから、ヘルスケアの1日分を受け取る（健康タブの hk に入れる）
  *  送る項目: date(yyyy-MM-dd, 省略時は今日) steps kcal exercise distance weight workouts sleep  ※数値は "8,123" や "65.2 kg" でも可 */
-function num_(v) {
+function num_(v, sum) {
   if (v == null || v === '') return null;
-  if (Array.isArray(v)) v = v[0];
-  const n = parseFloat(String(v).replace(/[,，\s]/g, '').replace(/[^\d.\-]/g, ''));
+  if (Array.isArray(v)) { const ns = v.map(x => num_(x)).filter(x => x != null); return !ns.length ? null : sum ? ns.reduce((a, b) => a + b, 0) : ns[0]; }   // 一覧で届いたら、歩数などは合計・体重は先頭
+  if (typeof v === 'object') { const k = ['value', 'quantity', 'sum', 'amount', '数量', '値'].find(x => v[x] != null); return k ? num_(v[k], sum) : null; }
+  const t = String(v).trim(), hm = t.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (hm) return +hm[1] + hm[2] / 60;   // 「7:30」は7.5時間
+  const n = parseFloat(t.replace(/[,，\s]/g, '').replace(/[^\d.\-]/g, ''));
   return isFinite(n) ? n : null;
 }
-function healthIn_(req) {
+/* ショートカットの項目名のちがいを受け止める 20261218j：日本語名・大文字・中に辞書を入れた形でも読む */
+const HK_ALIAS_ = { steps: ['steps', 'step', 'stepcount', '歩数'], kcal: ['kcal', 'activeenergy', 'activekcal', 'activecalories', 'calories', 'energy', 'アクティブエネルギー', '消費カロリー', '活動エネルギー', '活動消費kcal', 'カロリー'],
+  exercise: ['exercise', 'exerciseminutes', 'exercisemin', 'エクササイズ', 'エクササイズ時間', '運動', '運動時間'], distance: ['distance', 'distancekm', 'km', 'walkingrunningdistance', '距離', '歩行ランニングの距離', '歩行+ランニングの距離'],
+  weight: ['weight', 'bodymass', '体重'], sleep: ['sleep', 'sleephours', 'sleeph', '睡眠', '睡眠時間', '睡眠分析'], workouts: ['workouts', 'workout', 'ワークアウト'] };
+const hkKey_ = k => String(k).toLowerCase().replace(/[\s_\-＋+（）()・]/g, '').replace(/\+/g, '');
+function hkFlat_(req) {
+  let o = {};
+  ['data', 'hk', 'health', 'healthkit', 'values', 'body', 'fields', 'dict', 'json', '辞書', 'ヘルスケア'].forEach(k => { let v = req[k]; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (x) { v = null; } }
+    if (v && typeof v === 'object' && !Array.isArray(v)) o = Object.assign(o, v); });
+  o = Object.assign(o, req);   // いちばん外の項目を優先
+  const idx = {}; Object.keys(o).forEach(k => { idx[hkKey_(k)] = o[k]; });
+  const out = {}; Object.keys(HK_ALIAS_).forEach(f => { const a = HK_ALIAS_[f].map(hkKey_).find(x => idx[x] != null && idx[x] !== ''); if (a) out[f] = idx[a]; });
+  out.date = o.date || o['日付'] || ''; out.recv = Object.keys(o).filter(k => !/^(pass|action)$/.test(k)).slice(0, 20);
+  return out;
+}
+function healthIn_(req0) {
+  const req = hkFlat_(req0 || {});
   let date = String(req.date || '').trim().replace(/\//g, '-');
   const m = date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   date = m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
   const hk = { at: Date.now() };
-  const put = (k, v, d) => { const n = num_(v); if (n != null) hk[k] = d == null ? Math.round(n) : Math.round(n * Math.pow(10, d)) / Math.pow(10, d); };
-  put('steps', req.steps); put('kcal', req.kcal); put('exercise', req.exercise);
-  put('distance', req.distance, 2); put('weight', req.weight, 1); put('sleep', req.sleep, 1);
+  const put = (k, v, d, sum) => { let n = num_(v, sum); if (n == null) return;
+    if (k === 'distance' && typeof v === 'string' && /\d\s*m$|メートル/.test(v.trim()) && !/km|キロ/i.test(v)) n = n / 1000;   // 「3200 m」はkmに直す
+    if (k === 'sleep' && n > 24) n = n / 60;   // 分で届いたら時間に直す
+    hk[k] = d == null ? Math.round(n) : Math.round(n * Math.pow(10, d)) / Math.pow(10, d); };
+  put('steps', req.steps, null, 1); put('kcal', req.kcal, null, 1); put('exercise', req.exercise, null, 1);
+  put('distance', req.distance, 2, 1); put('weight', req.weight, 1); put('sleep', req.sleep, 1, 1);
+  const got = Object.keys(hk).filter(k => k !== 'at');
+  if (!got.length) hk.none = req.recv.join(',').slice(0, 200);   // 数値が1つもなかったときは、届いた項目名だけ残す（値は残さない）
   if (req.workouts) hk.workouts = String(Array.isArray(req.workouts) ? req.workouts.join('\n') : req.workouts).slice(0, 500);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const cur = read_('health');
     const rec = cur[date] && !cur[date].del ? cur[date] : { id: date };
-    rec.hk = Object.assign({}, rec.hk || {}, hk); rec.u = Date.now();   // 空で届いた項目は前の値を残す
+    rec.hk = Object.assign({}, rec.hk || {}, hk); if (got.length) delete rec.hk.none; rec.u = Date.now();   // 空で届いた項目は前の値を残す
     cur[date] = rec;
     write_('health', cur);
-    return { saved: date, hk: rec.hk };
+    return { saved: date, hk: rec.hk, got: got, recv: req.recv, hint: got.length ? '' : '歩数などの数値が1つも届いていません。項目名（steps・kcal・distance・weight・sleep）と、値に変数が入っているかを確かめてください' };
   } finally { lock.releaseLock(); }
 }
 
@@ -443,7 +467,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261218i';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261218j';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
