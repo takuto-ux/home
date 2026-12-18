@@ -130,6 +130,7 @@ function route_(req) {
     case 'backupInfo': return backupInfo_();
     case 'bbs': return bbs_(req);
     case 'bbsPost': return bbsPost_(req);
+    case 'grokRep': return grokRep_();
     case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
   throw new Error('unknown action');
@@ -441,7 +442,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261217zt';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261217zv';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
@@ -520,6 +521,19 @@ function bbsPost_(req) {
     last.replyAll('【たく】\n' + text);
   } finally { lk.releaseLock(); }
   return bbs_({ topic: req.topic });
+}
+/* ===== Grok朝レポート（件名「Grok朝レポート」のメールを読むだけ。送らない） 20261217zv =====
+ *  Grok（クロ）が毎朝送るレポートを、ホームの「Grok朝レポート」タブで読むため。返すのは本文・件名・時刻だけ（アドレスは返さない）。 */
+const GROK_SUBJECT = 'Grok朝レポート';
+function grokRep_() {
+  const ts = GmailApp.search('subject:"' + GROK_SUBJECT + '"', 0, 30), out = [];
+  ts.forEach(t => t.getMessages().forEach(m => {
+    if (m.isInTrash() || String(m.getSubject() || '').indexOf(GROK_SUBJECT) < 0) return;
+    const t1 = bbsStrip_(m.getPlainBody());
+    if (t1) out.push({ id: m.getId(), s: String(m.getSubject() || '').slice(0, 120), t: t1.slice(0, 8000), at: m.getDate().getTime() });
+  }));
+  out.sort((a, b) => b.at - a.at);
+  return { reps: out.slice(0, 30), at: Date.now(), gv: GAS_VER };
 }
 /** エディタから1回実行して、Gmail を読む・送る許可を出す */
 function authorizeBbs() {
