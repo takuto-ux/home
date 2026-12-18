@@ -443,7 +443,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261217zy';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261218i';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
@@ -472,7 +472,12 @@ function bbsStrip_(body) {
     if (/^\s*On\s.*\d/.test(l) && [l, w1, w2].some(x => /wrote:\s*$/.test(x))) break;   // On Thu, Dec 17, 2026 ... wrote:（2〜3行に折り返すこともある）
     if (/^\s*\d{4}年\d{1,2}月\d{1,2}日.*[:：]\s*$/.test(l)) break;                         // 2026年12月17日(木) 9:05 名前 <...>:
     if (/^\s*-{2,}\s*(Original Message|元のメッセージ|Forwarded message|転送されたメッセージ)/i.test(l)) break;
-    if (/^\s*>/.test(l)) continue;
+    if (/^\s*[>＞]/.test(l)) {   // 引用の「>」の行。中に【ChatGPT】などの名前があれば、貼りつけた書き込みとして「>」を外して残す 20261218i
+      let j = i; const run = [];
+      while (j < ls.length && /^\s*[>＞]/.test(ls[j])) { run.push(ls[j].replace(/^(\s*[>＞]\s?)+/, '')); j++; }
+      if (run.some(x => { const m = x.match(/^[ \t\u3000]*【([^】\n]{1,16})】/); return m && BBS_NAMES_.test(m[1].trim()); })) run.forEach(x => out.push(x));
+      i = j - 1; continue;
+    }
     if (/^-- ?$/.test(l)) break;                                                          // 署名
     out.push(l);
   }
