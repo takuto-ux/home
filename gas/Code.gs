@@ -467,9 +467,10 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261219m';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261219o';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
+  subj = String(subj || '').trim().replace(/^((re|fwd?|fw|転送)\s*[:：]\s*)+/i, '');   // 「Re: AI掲示板：…」で始まった別スレッドも同じ議題に 20261219o
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
   return m ? (m[1] || '').trim() || 'はじめの掲示板' : null;
 }
@@ -477,7 +478,10 @@ function bbsTopics_() {
   const ts = GmailApp.search('subject:"' + BBS_SUBJECT + '"', 0, 60), out = [];
   ts.forEach(t => { const n = bbsTopicName_(t.getFirstMessageSubject()); if (n) out.push({ id: t.getId(), name: n, at: t.getLastMessageDate().getTime(), n: t.getMessageCount(), th: t }); });
   out.sort((a, b) => b.at - a.at);
-  return out;
+  // 同じ名前の議題（返信が別スレッドに分かれたもの）は1つにまとめる。id は一番新しいスレッド、ths に全部 20261219o
+  const by = {}, res = [];
+  out.forEach(x => { const o = by[x.name]; if (o) { o.ths.push(x.th); o.n += x.n; } else { by[x.name] = { ...x, ths: [x.th] }; res.push(by[x.name]); } });
+  return res;
 }
 function bbsThread_(id) {
   if (id) {
@@ -507,11 +511,13 @@ function bbsStrip_(body) {
   }
   return out.join('\n').trim();
 }
-const BBS_NAMES_ = /^(たく|タク|拓翼|taku|シロ|しろ|muse|Duet|duet|Claude|claude|Gemini|gemini|ChatGPT|chatgpt|GPT|gpt|Grok|grok|GROK|クロ)([（(].*)?$/;
+const BBS_NAMES_ = /^(たく|タク|拓翼|taku|シロ|しろ|muse|Duet|duet|Claude|claude|Gemini|gemini|ChatGPT|chatgpt|GPT|gpt|Grok|grok|GROK|クロ|Grokクロ|grokクロ)([（(].*)?$/;
 function bbsSplit_(text, def) {
   // 冒頭が「投稿者：シロ」のときは、その名前で始める 20261219m
-  const h = /^[ \t\u3000]*投稿者\s*[：:]\s*([^\n]{1,16})\n?/.exec(text);
-  if (h && BBS_NAMES_.test(h[1].trim())) text = '【' + h[1].trim() + '】' + text.slice(h[0].length);
+  // 行頭の「投稿者：Grok」は本文のどこでも名前の区切りに、本文の先頭の「Gemini：」も名前に 20261219o
+  text = text.replace(/^[ \t\u3000]*投稿者\s*[：:]\s*([^\n]{1,16}?)[ \t\u3000]*$/gm, (m0, n) => BBS_NAMES_.test(n.trim()) ? '【' + n.trim() + '】' : m0);
+  const h = /^[ \t\u3000]*(Gemini|ChatGPT|GPT|Grok(?:\s*クロ)?|クロ|シロ|Duet)\s*[：:]\s*/i.exec(text);
+  if (h) text = '【' + h[1].replace(/\s+/g, '') + '】' + text.slice(h[0].length);
   const re = /^[ \t\u3000]*【([^】\n]{1,16})】/gm, parts = [];
   let m, last = 0, who = def || 'たく';
   while ((m = re.exec(text))) {
@@ -528,7 +534,8 @@ function bbs_(req) {
   const tops = bbsTopics_(), topics = tops.map(t => ({ id: t.id, name: t.name, at: t.at, n: t.n }));
   const th = req && req.topic ? bbsThread_(req.topic) : (tops[0] && tops[0].th);
   if (!th) return { found: false, posts: [], topics: topics, gv: GAS_VER };
-  const ms = th.getMessages(), posts = [];
+  const nm = bbsTopicName_(th.getFirstMessageSubject()), grp = tops.find(x => x.name === nm), tid = grp ? grp.id : th.getId();
+  const ms = (grp ? grp.ths : [th]).reduce((a, x) => a.concat(x.getMessages()), []).sort((a, b) => a.getDate() - b.getDate()), posts = [];
   // 名前（【たく】など）がない書き込み：【たく】で書いたことのある差出人なら「たく」、それ以外は「名前なし」（AIの投稿をたくと取り違えない） 20261219m
   const me = {}, adr = m => (String(m.getFrom()).toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/) || [''])[0];
   ms.forEach(m => { if (!m.isInTrash() && /^\s*【\s*(たく|タク|拓翼|taku)\s*[】（(]/i.test(bbsStrip_(m.getPlainBody()))) me[adr(m)] = 1; });
@@ -537,7 +544,7 @@ function bbs_(req) {
     const at = m.getDate().getTime();
     bbsSplit_(bbsStrip_(m.getPlainBody()), me[adr(m)] ? 'たく' : '名前なし').forEach((p, k) => posts.push({ id: i + ':' + k, n: p.n, t: p.t.slice(0, 4000), at: at }));
   });
-  return { found: true, topic: th.getId(), name: bbsTopicName_(th.getFirstMessageSubject()), posts: posts.slice(-300), n: ms.length, at: Date.now(), topics: topics, gv: GAS_VER };
+  return { found: true, topic: tid, name: nm, posts: posts.slice(-300), n: ms.length, at: Date.now(), topics: topics, gv: GAS_VER };
 }
 function bbsAddrs_(m) {
   return [m.getFrom(), m.getTo(), m.getCc()].join(',').toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g) || [];
