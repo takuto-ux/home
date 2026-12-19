@@ -772,7 +772,7 @@ body.hideAmt .kkamt{filter:blur(7px);user-select:none}
 /* 今日のひとこと・カードの並び替え */
 .hq{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;max-width:1148px;width:calc(100% - 32px);margin:8px auto 0;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);font-size:13.5px;line-height:1.55}
 .hq .hqk{font-size:11px;font-weight:700;color:var(--acc);letter-spacing:.06em;flex:none}.hq .hqt{flex:1 1 200px;color:var(--ink)}.hq small{font-size:11px}
-/* MY HOME 追加案（20261219j） */
+/* MY HOME 追加案（20261219k） */
 .hqv{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card2);font-size:11.5px;color:var(--acc);font-weight:700}.hqv svg{width:13px;height:13px}
 .hx .hxp{padding:2px 14px 12px}.hxs{margin-top:6px;font-size:11px;line-height:1.6}.hxbtn{gap:8px;flex-wrap:wrap;margin-top:8px}
 .hxsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px}.hxr{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}.hxr b{font-weight:700;text-align:right}
@@ -805,7 +805,7 @@ button.secr{width:100%;background:none;border:0;border-bottom:1px dashed var(--l
 .lke{margin-bottom:4px}
 /* 夜モード：並びはそのまま、締切とニュースを小さく、日記と動画を上に */
 .nite-h{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}.nite-h .dlh b svg{color:#c9a7ff}
-/* 20261219j 人リスト・本と映画・行きたい場所・バイト */
+/* 20261219k 人リスト・本と映画・行きたい場所・バイト */
 .pplr{display:flex;align-items:center;gap:8px;width:100%;padding:7px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-top:1px solid var(--line,rgba(127,127,127,.15));cursor:pointer}
 .pplr svg{width:16px;height:16px;flex:none;color:#e05a7a}.pplr b:first-of-type{flex:none}.pplr .muted{flex:1;min-width:0;font-size:12px}.pplr .num{font-size:12px}
 .pplr2 .memt,.mdr .memt,.plr .memt{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}.pplr2 .muted,.mdr .muted,.plr .muted{font-size:12px}.pplnw{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -896,7 +896,7 @@ button.secr{width:100%;background:none;border:0;border-bottom:1px dashed var(--l
 .widl .ordr.off b{opacity:.45;text-decoration:line-through}
 .bbstp{padding:10px 16px 0}.bbstp .chip small{margin-left:6px;opacity:.7}
 
-/* ===== 20261219j 見た目の仕上げ（全アプリ共通） ===== */
+/* ===== 20261219k 見た目の仕上げ（全アプリ共通） ===== */
 .hd{background:linear-gradient(180deg,var(--g2) -40%,var(--g) 70%);box-shadow:0 1px 0 rgba(255,255,255,.06),0 6px 18px rgba(0,48,31,.18)}
 [data-theme=dark] .hd{background:linear-gradient(180deg,#123a2b,#0b2219);box-shadow:0 1px 0 rgba(143,224,182,.08)}
 .hd h1{font-weight:700}
@@ -923,7 +923,7 @@ button.secr{width:100%;background:none;border:0;border-bottom:1px dashed var(--l
 .sheet h2{font-weight:800}
 @media (prefers-reduced-motion:reduce){.btn,.chip,.seg button,.qab,.icb,.gt,.tile{transition:none}.btn:active,.chip:active,.qab:active,.gt:active{transform:none}}
 
-/* 20261219j：締切がない面の1行表示・今日のまとめ・ひとことの行動・余白 */
+/* 20261219k：締切がない面の1行表示・今日のまとめ・ひとことの行動・余白 */
 .dle{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:8px 14px 11px;font-size:13px;color:var(--sub)}.dle .muted{font-size:12px}
 .dlm:empty{display:none}
 .tdl{padding:0 0 4px}
@@ -942,7 +942,7 @@ a.tdr,button.tdr{cursor:pointer}
   #home .depn{padding-bottom:8px}
 }
 
-/* 20261219j：更新時刻・始めるボタン・畳む表示 */
+/* 20261219k：更新時刻・始めるボタン・畳む表示 */
 .tdt{margin-left:6px;font-size:11px;white-space:nowrap}.tdt.bad{color:#d9480f;font-weight:700;white-space:normal}
 .tdf{display:flex;gap:14px;padding:2px 14px 8px;font-size:12px}
 .hxup{margin-top:6px;font-size:11px;color:var(--sub)}.hxup.bad{color:#d9480f;font-weight:700}
@@ -959,7 +959,7 @@ a.tdr,button.tdr{cursor:pointer}
 .hxr.no b{color:var(--tx)}.hxgo{font-size:12px;margin-left:4px}
 .tile.tmin{min-height:0}.tile.tmin .tb{font-size:12px}.tile.tmin .tf span{font-weight:700;color:var(--acc)}
 .nowx .num{font-weight:700}
-/* 20261219j：掲示板の意見（時間ごとの天気・ひとことのボタン・まとめの次の予定・AI掲示板カード） */
+/* 20261219k：掲示板の意見（時間ごとの天気・ひとことのボタン・まとめの次の予定・AI掲示板カード） */
 .wxh{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px;padding:8px 6px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .wxh>div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}.wxh svg{width:20px;height:20px}.wxh small{font-size:10.5px;color:var(--sub)}
 .hqv.hqgo{background:var(--acc);border-color:var(--acc);color:#fff;text-decoration:none}.hqv.hqgo svg{color:#fff}
@@ -967,7 +967,7 @@ a.tdr,button.tdr{cursor:pointer}
 .tdr.ok .tdv{color:var(--sub)}
 .tbtn{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:6px}.tbtn .icb{width:32px;height:32px;border:1px solid var(--line);background:var(--glass);color:var(--sub)}.tbtn .icb svg{width:16px;height:16px}
 .tile.twarn .tf span{color:var(--warn,#c25b00);font-weight:700}
-/* 20261219j：取得状態の3つ・次の出発と持ち物・今すぐの分・おやすみ前の準備 */
+/* 20261219k：取得状態の3つ・次の出発と持ち物・今すぐの分・おやすみ前の準備 */
 .sync.part{background:#ffb347;box-shadow:0 0 6px #ffb347}
 .tdl .tdk{width:4.3em}
 .tdb{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -984,15 +984,15 @@ a.tdr,button.tdr{cursor:pointer}
 .ntr.na{cursor:default;font-size:13px;color:var(--sub)}
 .ntr svg{width:16px;height:16px;flex:none;color:var(--acc)}.ntr>svg:last-child{width:14px;height:14px;color:var(--sub);margin-left:auto}
 .ntb{margin-top:6px}
-/* 20261219j：掲示板の意見（人前モード・大きな締切・ゼロ表示・ひとことの理由・料理と教養） */
+/* 20261219k：掲示板の意見（人前モード・大きな締切・ゼロ表示・ひとことの理由・料理と教養） */
 .pubb.on{background:var(--acc);color:#111}
 .pubm #home .dlbox>:not(.dlh),.pubm #home .hx0l span,.pubm #home .tile .tb,.pubm #home .tile .tf span,.pubm #home .hq .hqt,.pubm #home .hq .hqw{filter:blur(6px);-webkit-user-select:none;user-select:none}
 .pubm #home .dlbox>:not(.dlh){transition:filter .2s}
-/* 20261219j：掲示板の意見（取得失敗は赤にしない・人前モードの表示と伏せる範囲） */
+/* 20261219k：掲示板の意見（取得失敗は赤にしない・人前モードの表示と伏せる範囲） */
 .tdt.bad,.hxup.bad,.nwst.bad,.tdv b.bad,.empty b.bad{color:#b7791f;font-weight:600}
 .pubb.on{width:auto;padding:0 10px;gap:4px;display:inline-flex;align-items:center}
 .pubt{font-size:11px;font-weight:700;white-space:nowrap}
-/* 20261219j 掲示板（同期待ち・ポイント欄・夜のたたみ・前夜チェック） */
+/* 20261219k 掲示板（同期待ち・ポイント欄・夜のたたみ・前夜チェック） */
 .sync.slow{background:#ffb347}
 .bbsnew{color:var(--blue,#2b6cd4);font-weight:700}.cogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 12px}.cocard .coh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.con{font-size:16px}.cobadge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--soft);color:var(--acc);border:1px solid var(--acc);margin-left:8px;vertical-align:middle}.coh .cobadge{margin-left:0}.coi{font-size:12px;margin-top:2px}.comemo{margin:8px 0 0;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word}.cob{gap:6px;margin-top:10px;flex-wrap:wrap}.cob .btn{font-size:11.5px;padding:5px 9px}.cochk{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px}.dkwarn{margin:10px 16px 0;padding:8px 12px;border-radius:12px;background:var(--soft);color:var(--sub);font-size:12px;line-height:1.6}.dktop{display:flex;align-items:center;gap:16px}.dkring{width:120px;height:120px;flex:none}.dkp{font-size:28px;font-weight:700}.dks{font-size:12px;margin-top:4px;line-height:1.6}.dkh{display:flex;align-items:center;gap:6px;margin-bottom:6px}.dkh svg{width:16px;height:16px}.dkh .muted{margin-left:auto;font-size:11px}.dkchart{width:100%;max-width:560px;height:auto;display:block;margin:0 auto}.copick{margin:10px 16px 4px;border:1px dashed var(--line)}.copick .chip{display:inline-flex;align-items:center;gap:4px}.copick .chip svg{width:14px;height:14px}.cogs{margin:0 0 8px;padding-left:20px;line-height:1.7;font-size:13px}.grkc .grkco{margin:2px 0 8px}.grkr{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}.grkr:last-of-type{border-bottom:0}.grkm{flex-basis:100%;font-size:12.5px;line-height:1.5}.grkd summary{cursor:pointer;font-size:13px;font-weight:700;margin:4px 0}.grkt{font-size:13px;line-height:1.7;word-break:break-word}.grkh{display:inline-block;margin-top:6px}.dkovn .ovtab{display:grid;gap:8px;margin-top:8px}.ovt{display:grid;grid-template-columns:64px 34px 1fr auto;align-items:center;gap:4px 8px}.ovsc{font-weight:700;text-align:right}.ovbar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.ovbar i{display:block;height:100%}.ovd{font-size:12px;padding:1px 8px;border-radius:10px;white-space:nowrap}.ovd.b{background:color-mix(in srgb,var(--g2) 18%,transparent);color:var(--g2)}.ovd.s{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}.ovx{grid-column:1/-1;font-size:12px}.ovd.c{background:color-mix(in srgb,#d08a00 18%,transparent);color:#b87700}.g3tab{display:grid;gap:6px;margin-top:8px}.g3r{display:grid;grid-template-columns:auto auto 1fr;gap:2px 8px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line)}.g3r:last-child{border-bottom:0}.g3k{font-size:14px}.g3t{font-size:12px;line-height:1.5;color:var(--sub);word-break:break-word}.lvtab{display:grid;gap:2px;margin-top:8px}.lvr{display:grid;grid-template-columns:84px 1fr 76px auto;align-items:center;gap:6px;padding:6px 8px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.lvr.on{background:var(--soft)}.lvr .num{font-size:13px}.dklive .chip{font-size:11.5px;padding:3px 9px}.g3raw{white-space:pre-wrap;font:inherit;font-size:12.5px;line-height:1.6;margin:8px 0 0}.kotab,.kdtab{display:grid;gap:2px;margin-top:6px}.kor,.kdr{display:grid;grid-template-columns:84px auto 1fr 76px;align-items:center;gap:2px 8px;padding:6px 8px;border-bottom:1px solid var(--line)}.kdr{grid-template-columns:72px 1fr 1fr 70px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.kdr.on{background:var(--soft)}.kor .num,.kdr .num{font-size:13px}.kox,.kdx{grid-column:1/-1;font-size:11.5px}.kdr .ovd{grid-column:1/-1;justify-self:start}.kdsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.kdsum div{display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:12px;background:var(--soft)}.kdsum .muted{font-size:11px}.kdsum b{font-size:14px}.ptr{display:grid;grid-template-columns:72px 1fr 1fr auto;align-items:center;gap:2px 8px;width:100%;padding:6px 8px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.ptr.on{background:var(--soft)}.ptr .num{font-size:13px}.ptx{grid-column:1/-1;font-size:11.5px}.pttrade{margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:14px}.ptamt{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:6px}.ptamt input{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:inherit}.ptl{display:grid;grid-template-columns:86px 1fr auto;gap:2px 8px;font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--line)}.ptl b{font-weight:700}.ptl>:nth-child(3){grid-column:2}.ptl>:nth-child(4){grid-column:3;grid-row:1/3;align-self:center}.ptc .kdsum{grid-template-columns:repeat(3,1fr)}.btn[disabled]{opacity:.45;pointer-events:none}@media(max-width:420px){.ptc .kdsum{grid-template-columns:repeat(2,1fr)}}.kvsvg{width:100%;height:auto;max-width:520px;display:block;margin:0 auto;stroke:none;stroke-width:1}.kvsweep{transform-origin:85px 85px;animation:kvspin 4s linear infinite}.kvspin{transform-origin:255px 85px;animation:kvspin 18s linear infinite}.kvorb{transform-origin:255px 85px;animation:kvspin 24s linear infinite}.kvcoin{transform-box:fill-box;transform-origin:center;animation:kvspin 24s linear infinite reverse}.kvpulse{transform-origin:255px 85px;animation:kvpulse 2.4s ease-in-out infinite}.kvdot{animation:kvblink 4s ease-in-out infinite}@keyframes kvspin{to{transform:rotate(360deg)}}@keyframes kvpulse{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.7;transform:scale(1.12)}}@keyframes kvblink{0%,100%{opacity:1}50%{opacity:.45}}.kvdraw{stroke-dasharray:1;stroke-dashoffset:1;animation:kvdraw 1.6s ease-out forwards}@keyframes kvdraw{to{stroke-dashoffset:0}}.flu{animation:kvflu 1.6s ease-out}.fld{animation:kvfld 1.6s ease-out}@keyframes kvflu{0%{background:color-mix(in srgb,var(--g2) 35%,transparent)}100%{background:transparent}}@keyframes kvfld{0%{background:color-mix(in srgb,var(--red) 30%,transparent)}100%{background:transparent}}.kvl{display:grid;grid-template-columns:64px 72px 1fr auto;gap:6px;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line)}.kvl.new{animation:kvin .6s ease-out}@keyframes kvin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}.kvring{animation:kvglow 3s ease-in-out infinite}@keyframes kvglow{0%,100%{filter:none}50%{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--g2) 60%,transparent))}}@media (prefers-reduced-motion:reduce){.kvsweep,.kvspin,.kvorb,.kvcoin,.kvpulse,.kvdot,.kvdraw,.flu,.fld,.kvl.new,.kvring{animation:none!important}.kvdraw{stroke-dashoffset:0}}
 .dkmeme .dkh .cobadge{margin-left:auto}.mmrow{display:flex;justify-content:space-between;gap:8px;margin-top:6px}.mmbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0}.mmbar span{display:block;height:100%}.mmleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px}.mmleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}.mmtab{margin-top:8px}.mmt{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.mmt span:nth-child(n+3){grid-column:1/-1}.dkleg{justify-content:center}.dkradar{width:100%;max-width:300px;height:auto;display:block;margin:0 auto}.dkleg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;margin-top:4px}.dkleg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}.dklog{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.dklog:last-child{border-bottom:0}.dkdot{width:8px;height:8px;border-radius:50%;flex:none}.dkai{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6}.dkai .muted{font-size:11px}
@@ -1024,7 +1024,7 @@ a.tdr,button.tdr{cursor:pointer}
 .scin{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}.scin label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--sub)}.scin input{min-width:0;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--tx)}.scr{padding:8px 0;border-top:1px solid var(--line);font-size:13px}.scj{font-weight:700}.scj-tp{color:var(--g2)}.scj-sl{color:var(--red)}.scj-na,.scj-wait{color:var(--sub);font-weight:400}.scc textarea{width:100%}
 .ptw{grid-column:1/-1;font-size:11.5px}.pubm .pubx,.pubm #ptBox .kdsum b,.pubm #ptBox .ptr,.pubm #ptBox .ptl,.pubm #ptBox .pttrade p.muted{filter:blur(6px);-webkit-user-select:none;user-select:none}
 .kcc{background:#0b0f14;border-color:#1f2833}.kcc .pad{color:#e6edf3}.kch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.kch>b{font-size:19px;letter-spacing:.3px}.kcs{font-size:12px;color:#8b949e}.kcs b{color:#e6edf3}.kchold{margin-left:auto;font-size:11.5px;font-weight:700;color:#2ebd85;letter-spacing:.5px}.kciv{display:flex;gap:4px;margin:8px 0 4px}.kciv button{font:inherit;font-size:11.5px;padding:3px 10px;border-radius:8px;border:1px solid #2a3441;background:transparent;color:#8b949e;cursor:pointer}.kciv button.on{background:#1f2833;color:#e6edf3;border-color:#3a4654}svg.kcsvg{width:100%;height:auto;display:block;max-width:640px;margin:4px auto 0;stroke:none;stroke-width:1}.kcleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:#8b949e;margin-top:4px}.kcleg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}.kcnote,.kcmsg{font-size:11.5px;color:#8b949e;line-height:1.6;margin:6px 0 0}.kcmsg{padding:40px 0;text-align:center}.kced{margin-top:8px;border-top:1px solid #1f2833;padding-top:6px}.kced summary{cursor:pointer;font-size:12.5px;color:#c9d1d9}.kced .muted{color:#8b949e}.kced input{background:#0b0f14;color:#e6edf3;border:1px solid #2a3441}
-/* 20261219j 掲示板1ラリー目 */
+/* 20261219k 掲示板1ラリー目 */
 .dkchk{font-size:12px;margin:0 0 6px;padding:4px 8px;border-radius:8px;line-height:1.5}
 .dkchk.ok{background:color-mix(in srgb,var(--g2) 14%,transparent);color:var(--g2)}
 .dkchk.ng{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);font-weight:700}
@@ -1042,7 +1042,7 @@ a.tdr,button.tdr{cursor:pointer}
 .dkevt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;word-break:break-word}
 .evf{margin-top:6px;padding:8px;border-radius:10px;background:var(--soft)}
 
-/* 20261219j 競馬予想ノート・Grok予想シミュレーター・AI使用量・ドラマメモ */
+/* 20261219k 競馬予想ノート・Grok予想シミュレーター・AI使用量・ドラマメモ */
 .kbhead .kbtt{display:flex;align-items:center;gap:8px;font-size:16px}.kbg1{background:linear-gradient(135deg,#c9a227,#f3d27a);color:#3a2a00;font-weight:800;font-size:12px;padding:2px 8px;border-radius:6px}
 .kbfacts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}.kbfacts div{background:var(--soft);border-radius:10px;padding:6px 8px;min-width:0}.kbfacts small{display:block;color:var(--sub);font-size:10px}.kbfacts b{font-size:12px;display:block;overflow-wrap:anywhere}
 .kbtab{padding:0;overflow:hidden}.kbhd{display:flex;justify-content:space-between;padding:8px 12px;font-size:11px;color:var(--sub);border-bottom:1px solid var(--line)}
@@ -1106,7 +1106,7 @@ a.tdr,button.tdr{cursor:pointer}
 .gbatw{overflow-x:auto}.gbat{width:100%;border-collapse:collapse;font-size:11px;min-width:420px}.gbat th{color:#8b93a1;font-weight:500;text-align:left;padding:4px 5px;white-space:nowrap}.gbat td{padding:6px 5px;border-top:1px solid #ffffff0d;white-space:nowrap;vertical-align:top}.gbat td small{display:block}
 .gbaw{position:relative}.gbatoast{position:absolute;top:50px;left:10px;right:10px;background:#1c2128ee;border:1px solid #ffffff22;border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px #0008;animation:gbaIn .25s ease}.gbatoast[hidden]{display:none}.gbatoast span{flex:1}@keyframes gbaIn{from{transform:translateY(-8px);opacity:0}}
 
-/* 20261219j 条件を入れて試すシミュレーター・デスク上部・ドラマ取り込み */
+/* 20261219k 条件を入れて試すシミュレーター・デスク上部・ドラマ取り込み */
 .gtstep{display:flex;align-items:center;gap:4px;margin:8px 16px 0;overflow-x:auto;scrollbar-width:none}.gtstep button{flex:none;font:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer}.gtstep i{font-style:normal;color:var(--sub);font-size:11px}
 .gtc .chips,.dksim .chips{padding:4px 0}.gtsy{flex-wrap:nowrap}
 .gtflow{display:grid;gap:6px;margin:6px 0}.gtst{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;line-height:1.55;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--sub) 8%,transparent)}.gtst>b{flex:none;font-size:12px}.gtst>span{flex:1 1 200px;min-width:0}.gtst .btn{flex:none}
@@ -1121,13 +1121,13 @@ details.dkmore>summary{display:flex;align-items:center;gap:8px;padding:14px 16px
 .drwk .drwr{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;font:inherit;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--tx);cursor:pointer}.drwk .drwr:first-of-type{border-top:0}.drwk .drwr span{font-size:12.5px}
 .tile .te.tel{letter-spacing:.06em;line-height:1.35}
 
-/* 20261219j 鮮度バッジ・履歴・見送りの検証 */
+/* 20261219k 鮮度バッジ・履歴・見送りの検証 */
 .dkage{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;line-height:1.6;background:color-mix(in srgb,var(--g2) 16%,transparent);color:var(--g2)}.dkage.old{background:color-mix(in srgb,var(--sub) 16%,transparent);color:var(--sub)}.dkh .dkage{margin-left:auto}
 .dkmeta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:var(--sub);margin:2px 0 6px}
 .dkhist .card{box-shadow:none;margin:8px 0;filter:grayscale(.7);opacity:.85}.dkai.old{opacity:.6}
 .gtwarn{font-size:12.5px;line-height:1.6;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);margin:4px 0}
 
-/* 20261219j 世界の時計・1タップ・リプレイ操作・移動平均 */
+/* 20261219k 世界の時計・1タップ・リプレイ操作・移動平均 */
 .gtclk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 16px 0}.dksim .gtclk{margin:8px 0}.gtck{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:10px;border:1px solid var(--line);background:var(--card);line-height:1.25}.gtck small{font-size:10.5px;color:var(--sub)}.gtck b{font-size:15px}.gtck span{font-size:10px;color:var(--sub)}.gtck.op{border-color:color-mix(in srgb,var(--g2) 55%,transparent)}.gtck.op span{color:var(--g2);font-weight:700}
 .gtcku{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11px}.gtcku .icb{width:28px;height:28px}
 .gtc .gtsy{flex-wrap:wrap;gap:6px}.gtc .gtsy .chip{padding:5px 10px;font-size:12px}
@@ -1136,17 +1136,20 @@ details.dkmore>summary{display:flex;align-items:center;gap:8px;padding:14px 16px
 .gtmal{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;color:#8b93a1;margin:2px 2px 4px}.gtmal i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .gtrp{margin-top:10px}.gtrpb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.gtrpb .btn.on{box-shadow:0 0 0 2px #c8f031 inset}
 
-/* 20261219j 漢検 */
+/* 20261219k 漢検 */
 .wc.kj .ww{font-size:30px;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;line-height:1.1}.wc.kj .wj{font-size:12.5px}.flash.kj .big{font-size:72px;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
 .seg+.seg{margin-top:6px}.kjr{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.kjr .say{width:30px;height:30px}.kjexr{display:flex;align-items:center;gap:8px;padding:3px 0}.kjexr b{font-size:17px;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}.kjexr .say{width:30px;height:30px;margin-left:auto}
 
-/* 20261219j 掲示板の意見：時点・対象外・待機中・成績表 */
+/* 20261219k 掲示板の意見：時点・対象外・待機中・成績表 */
 .g3then{display:block;font-size:11.5px;color:var(--sub);margin-bottom:2px}.g3jump{color:var(--warn)}.ovd.n{background:color-mix(in srgb,var(--sub) 14%,transparent);color:var(--sub)}
 .gtwk{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:12.5px}.gtwk small{flex-basis:100%;font-size:11px}
 .dkjp{margin-top:14px}.dkjp h3{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .gtsub{margin:12px 0 4px;font-size:13px}.gprkv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;margin:4px 0 8px}.gprkv span{display:flex;flex-direction:column}.gprkv small{font-size:10.5px;color:var(--sub)}.gprkv b{font-size:13px}
 .gprr{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12px;padding:6px 0;border-top:1px solid var(--line);align-items:center}.gprr .lnk{margin-left:auto}
 @media(max-width:420px){.gprkv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lvst{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:4px;white-space:nowrap;background:var(--soft);color:var(--sub)}.lvst.ok{color:var(--g2)}.lvst.y,.lvst.c{background:rgba(255,179,71,.18);color:var(--warn)}.lvst.r{background:rgba(214,59,59,.12);color:var(--red)}.lvst.w{color:var(--sub)}
+.lvr .num .lvst:first-child{margin-left:0}.lvsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.lvsum .lvst{margin-left:0}.lvchst .chip{margin-left:4px}
+.grkhr{display:grid;grid-template-columns:42px 1fr;gap:2px 8px;align-items:center;font-size:12px;margin:3px 0}.grkhr>span:last-child{grid-column:2}.grkhb{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--soft)}.grkhb i{display:block;height:100%}
 </style>
 </head>
 <body>
@@ -1167,11 +1170,11 @@ details.dkmore>summary{display:flex;align-items:center;gap:8px;padding:14px 16px
 <div id="sheet" class="sheet hidden"><div class="bg" data-close></div><div class="body" id="sheetBody"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="data.js?v=20261219j"></script>
-<script src="words.js?v=20261219j"></script>
-<script src="toeic.js?v=20261219j"></script>
-<script src="kanken.js?v=20261219j"></script>
-<script src="code.js?v=20261219j"></script>
-<script src="app.js?v=20261219j"></script>
+<script src="data.js?v=20261219k"></script>
+<script src="words.js?v=20261219k"></script>
+<script src="toeic.js?v=20261219k"></script>
+<script src="kanken.js?v=20261219k"></script>
+<script src="code.js?v=20261219k"></script>
+<script src="app.js?v=20261219k"></script>
 </body>
 </html>
