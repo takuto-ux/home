@@ -467,7 +467,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261219o';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261219q';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   subj = String(subj || '').trim().replace(/^((re|fwd?|fw|転送)\s*[:：]\s*)+/i, '');   // 「Re: AI掲示板：…」で始まった別スレッドも同じ議題に 20261219o
@@ -561,7 +561,8 @@ function bbsPost_(req) {
     bbsAddrs_(ms[0]).forEach(a => ok[a] = 1);
     const last = ms[ms.length - 1], to = bbsAddrs_(last);
     if (!to.length || to.some(a => !ok[a])) throw new Error('最後のメールの宛先が最初のメールと違うため送りませんでした');
-    last.replyAll('【たく】\n' + text);
+    const hd = /^[ \t\u3000]*【([^】\n]{1,16})】/.exec(text);   // 先頭に【Gemini】などがあれば、その名前のまま（AIの文を貼って送るとき） 20261219q
+    last.replyAll(hd && BBS_NAMES_.test(hd[1].trim()) ? text : '【たく】\n' + text);
   } finally { lk.releaseLock(); }
   return bbs_({ topic: req.topic });
 }
