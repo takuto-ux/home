@@ -467,7 +467,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261218j';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261219m';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   const m = /^AI掲示板\s*(?:[：:]\s*(.*))?$/.exec(String(subj || '').trim());
@@ -508,9 +508,12 @@ function bbsStrip_(body) {
   return out.join('\n').trim();
 }
 const BBS_NAMES_ = /^(たく|タク|拓翼|taku|シロ|しろ|muse|Duet|duet|Claude|claude|Gemini|gemini|ChatGPT|chatgpt|GPT|gpt|Grok|grok|GROK|クロ)([（(].*)?$/;
-function bbsSplit_(text) {
+function bbsSplit_(text, def) {
+  // 冒頭が「投稿者：シロ」のときは、その名前で始める 20261219m
+  const h = /^[ \t\u3000]*投稿者\s*[：:]\s*([^\n]{1,16})\n?/.exec(text);
+  if (h && BBS_NAMES_.test(h[1].trim())) text = '【' + h[1].trim() + '】' + text.slice(h[0].length);
   const re = /^[ \t\u3000]*【([^】\n]{1,16})】/gm, parts = [];
-  let m, last = 0, who = 'たく';
+  let m, last = 0, who = def || 'たく';
   while ((m = re.exec(text))) {
     if (!BBS_NAMES_.test(m[1].trim())) continue;   // 本文の見出し（【P0：最優先】など）では分けない 20261217zm
     const seg = text.slice(last, m.index).trim();
@@ -526,10 +529,13 @@ function bbs_(req) {
   const th = req && req.topic ? bbsThread_(req.topic) : (tops[0] && tops[0].th);
   if (!th) return { found: false, posts: [], topics: topics, gv: GAS_VER };
   const ms = th.getMessages(), posts = [];
+  // 名前（【たく】など）がない書き込み：【たく】で書いたことのある差出人なら「たく」、それ以外は「名前なし」（AIの投稿をたくと取り違えない） 20261219m
+  const me = {}, adr = m => (String(m.getFrom()).toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/) || [''])[0];
+  ms.forEach(m => { if (!m.isInTrash() && /^\s*【\s*(たく|タク|拓翼|taku)\s*[】（(]/i.test(bbsStrip_(m.getPlainBody()))) me[adr(m)] = 1; });
   ms.forEach((m, i) => {
     if (m.isInTrash()) return;
     const at = m.getDate().getTime();
-    bbsSplit_(bbsStrip_(m.getPlainBody())).forEach((p, k) => posts.push({ id: i + ':' + k, n: p.n, t: p.t.slice(0, 4000), at: at }));
+    bbsSplit_(bbsStrip_(m.getPlainBody()), me[adr(m)] ? 'たく' : '名前なし').forEach((p, k) => posts.push({ id: i + ':' + k, n: p.n, t: p.t.slice(0, 4000), at: at }));
   });
   return { found: true, topic: th.getId(), name: bbsTopicName_(th.getFirstMessageSubject()), posts: posts.slice(-300), n: ms.length, at: Date.now(), topics: topics, gv: GAS_VER };
 }
