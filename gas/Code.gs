@@ -132,10 +132,28 @@ function route_(req) {
     case 'bbsPost': return bbsPost_(req);
     case 'grokRep': return grokRep_();
     case 'jpq': return jpq_(req);
+    case 'locIn': return locIn_(req);
+    case 'locGet': return locGet_();
+    case 'locClear': PropertiesService.getScriptProperties().deleteProperty('LOC_LOG'); return { ok: true };
     case 'backupNow': { const lk = LockService.getScriptLock(); lk.waitLock(20000); try { backup_('manual'); } finally { lk.releaseLock(); } return backupInfo_(); }
   }
   throw new Error('unknown action');
 }
+
+/** いまどこ 20261220a：iPhone のショートカット（駅に着いた／出たのオートメーション）から位置を受け取って残す。
+ *  送る項目: lat lng（数値）、ev（arrive／leave、着いた／出た）、place（駅の名前など・任意）、acc（精度m・任意）。
+ *  保存はこのスクリプトのプロパティだけ（最新40件）。ほかへは送らない。 */
+function locIn_(req) {
+  const lat = parseFloat(String(req.lat).replace(/[^0-9.\-]/g, '')), lng = parseFloat(String(req.lng).replace(/[^0-9.\-]/g, ''));
+  if (!(lat >= 20 && lat <= 46 && lng >= 122 && lng <= 154)) throw new Error('位置（lat・lng）を読み取れませんでした');
+  const e = String(req.ev || ''), ev = /leave|出/.test(e) ? 'leave' : /arrive|着/.test(e) ? 'arrive' : '';
+  const r = { at: Date.now(), lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, acc: Math.round(parseFloat(req.acc) || 0) || null, ev, place: String(req.place || '').slice(0, 30) };
+  const lk = LockService.getScriptLock(); lk.waitLock(10000);
+  try { const p = PropertiesService.getScriptProperties(); let xs = []; try { xs = JSON.parse(p.getProperty('LOC_LOG') || '[]'); } catch (x) { }
+    xs.unshift(r); xs = xs.slice(0, 40); p.setProperty('LOC_LOG', JSON.stringify(xs)); return { ok: true, n: xs.length, ev, place: r.place };
+  } finally { lk.releaseLock(); }
+}
+function locGet_() { let xs = []; try { xs = JSON.parse(PropertiesService.getScriptProperties().getProperty('LOC_LOG') || '[]'); } catch (x) { } return { xs: xs.slice(0, 20) }; }
 
 /** iPhone のショートカットから、ヘルスケアの1日分を受け取る（健康タブの hk に入れる）
  *  送る項目: date(yyyy-MM-dd, 省略時は今日) steps kcal exercise distance weight workouts sleep  ※数値は "8,123" や "65.2 kg" でも可 */
@@ -467,7 +485,7 @@ function testBackup() { Logger.log(JSON.stringify(backup_('test'))); }
  *        宛先が最初のメールの差出人・宛先・CC の範囲を超えるときは送らない。
  *  初めて使う前に、エディタで authorizeBbs を1回実行して Gmail の許可を出す。 */
 const BBS_SUBJECT = 'AI掲示板';
-const GAS_VER = '20261219q';   // ページ側で、デプロイが新しい版になっているかを見分けるため
+const GAS_VER = '20261220a';   // ページ側で、デプロイが新しい版になっているかを見分けるため
 /* 議題ごとにスレッドを分ける：件名「AI掲示板」または「AI掲示板：議題名」（半角の : でも可）を最初のメールに持つスレッド */
 function bbsTopicName_(subj) {
   subj = String(subj || '').trim().replace(/^((re|fwd?|fw|転送)\s*[:：]\s*)+/i, '');   // 「Re: AI掲示板：…」で始まった別スレッドも同じ議題に 20261219o
