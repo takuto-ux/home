@@ -78,6 +78,7 @@ function aicSum() {
   const by = v => on.filter(s => aicAvail(s) === v);
   return { on, J, yes: by('yes'), unk: by('unk'), no: [...by('no'), ...by('stop')], low, run: J.filter(j => j.st === 'run'), ask: J.filter(j => j.st === 'ask') };
 }
+const aicAbt = t => aicFmt(t).replace(/:\d+$/, '時ごろ');
 const aicPct = v => `${Math.round(v * 10) / 10}%`;
 const aicNm = j => { const s = aicSv(j.svc); return s ? s.nm + (j.use && s.uses.length > 1 ? ' ' + j.use : '') : '担当は未定'; };
 const aicLg = s => `<i class="aiclg sm" style="background:${s ? s.c : 'var(--sub)'}" aria-hidden="true">${s ? s.ab : '?'}</i>`;
@@ -129,10 +130,10 @@ function aicView() {
   const D = aicSum(), J = D.J, ns = xs => xs.map(s => s.nm).join('・');
   const sec = (l, side = '') => `<div class="sec"><h3>${l}</h3>${side}</div>`, plan = D.on.filter(s => !s.api && !s.via), api = D.on.filter(s => s.api || s.via), hid = AIC.filter(s => !s.off && aicCfg(s.k).hide);
   return head + `<div class="page aicpage" id="aicPage">${hero}
+    <div id="aic-sg">${sec('任せるAIの提案', '<button class="lnk" data-act="aicSkill">得意分野を直す</button>')}<div class="card"><div class="pad">${aicSgForm()}<div id="aicSgR" aria-live="polite">${aicSgHtml()}</div></div></div></div>
     <div class="aicsum">${aicBox(D.yes.length, '利用可能', D.yes.length ? esc(ns(D.yes)) : `未確認 ${D.unk.length}`, 'g', 'plan')}${aicBox(D.low.length, '残りが少ない枠', D.low.length ? esc(D.low.map(o => o.s.nm).filter((x, i, a) => a.indexOf(x) === i).join('・')) : '20%以下の記録なし', D.low.some(o => o.x.lv === 'r') ? 'r' : D.low.length ? 'y' : '', D.low[0] ? D.low[0].s.k : 'plan')}${aicBox(D.run.length, '作業中', D.run[0] ? esc(D.run[0].ti) : 'なし', '', 'jobs')}${aicBox(D.ask.length, '承認待ち', D.ask[0] ? esc(D.ask[0].ti) : 'なし', D.ask.length ? 'y' : '', 'jobs')}</div>
     ${D.unk.length || D.no.length ? `<p class="aicun muted">${[D.no.length ? `使えない・停止中：${esc(ns(D.no))}` : '', D.unk.length ? `未確認：${esc(ns(D.unk))}` : ''].filter(Boolean).join('　')}</p>` : ''}
-    <nav class="chips aicnav" aria-label="この画面の中の移動">${[['sg', '任せるAI'], ['jobs', '作業'], ['hs', '推移'], ['plan', '利用枠']].map(([v, l]) => `<button class="chip" data-act="aicGo" data-v="${v}">${l}</button>`).join('')}</nav>
-    <div id="aic-sg">${sec('任せるAIの提案', '<button class="lnk" data-act="aicSkill">得意分野を直す</button>')}<div class="card"><div class="pad">${aicSgForm()}<div id="aicSgR" aria-live="polite">${aicSgHtml()}</div></div></div></div>
+    <nav class="chips aicnav" aria-label="この画面の中の移動">${[['jobs', '作業'], ['hs', '推移'], ['plan', '利用枠']].map(([v, l]) => `<button class="chip" data-act="aicGo" data-v="${v}">${l}</button>`).join('')}</nav>
     <div id="aic-jobs">${sec('作業の進み具合', '<button class="lnk" data-act="aicJob">作業を足す</button>')}${aicBoard(J)}</div>
     <div id="aic-hs">${sec('利用枠の推移')}${aicHsView()}</div>
     <div id="aic-plan">${sec('月額プランなど')}<div class="aicg">${plan.map(s => aicCard(s, J)).join('')}</div></div>
@@ -295,7 +296,7 @@ function aicWhy(c, kd) {
   if (kd) L.push(`${aicKl(kd)}：${AIC_SM[c.sk.v]}${c.sk.me ? '（自分で決めた）' : '（仮の目安）'}`);
   if (c.g.ok.length) L.push(`残り：<span class="aicp">${c.g.ok.map(o => esc(aicWl(o))).join('・')}</span>（${aicFmt(at)} 確認）`);
   if (c.spare) L.push(`${esc(c.spare.o.q.lb)}の枠が ${aicFmt(c.spare.o.x.reset)} に戻るので、先に使えます`);
-  if (c.fast) L.push(`注意：${esc(c.fast.o.q.lb)}の減りが速く、${aicFmt(c.fast.p.zero)} ごろに使い切る見込み`);
+  if (c.fast) L.push(`注意：${esc(c.fast.o.q.lb)}の減りが速く、${aicAbt(c.fast.p.zero)}に使い切る見込み`);
   if (c.g.none.length) L.push(`注意：${esc(c.g.none.map(o => o.q.lb).join('・'))}の枠は、PCの読み取りに出ていません`);
   if (c.run) L.push(`いま作業中が${c.run}件あります`);
   return L;
@@ -361,7 +362,7 @@ function aicHsView() {
   return `<div class="aichf"><div class="aickd" role="group" aria-label="見る数字">${chips('aicHm', [['use', '1日に使った量'], ['left', '残り']], f.m)}</div><div class="aickd" role="group" aria-label="期間">${chips('aicHn', [[7, '7日'], [14, '14日'], [30, '30日']], f.n)}</div></div>
     ${Q.length ? `<div class="aicg aichg">${Q.map(o => { const V = H.map(h => cv(o, h)), p = aicPace(o.q), top = f.m === 'use' ? Math.max(20, ...V.map(x => x ? Math.ceil(x.v / 10) * 10 : 0)) : 100, W = 300, hh = 72, bw = W / f.n, last = V.map((x, i) => x ? i : -1).filter(i => i >= 0).pop(), tx = i => V[i] ? `${mk(D[i])} ${f.m === 'use' ? '使った量' : o.q.per === 'h5' ? 'いちばん少ない残り' : '残り'} ${aicPct(V[i].v)}${V[i].ge ? '以上' : ''}` : `${mk(D[i])} 記録なし`;
       return `<div class="card aichc"><div class="pad"><div class="aichh">${aicLg(o.s)}<div><b>${esc(o.s.nm)}</b><small class="muted">${esc(o.q.lb)}</small></div>${p ? `<i class="aicst ${p.fast ? 'ask' : 'idle'}">${p.fast ? '使いすぎ注意' : '足りる見込み'}</i>` : ''}</div>
-        ${p ? `<p class="aichp">期間の${Math.round(p.el)}%が過ぎて、<span class="aicp">${aicPct(p.used)}</span>使いました。${p.fast ? `このペースだと <b>${aicFmt(p.zero)}</b> ごろに使い切る見込みです。` : ''}</p>` : ''}
+        ${p ? `<p class="aichp">期間の${Math.round(p.el)}%が過ぎて、<span class="aicp">${aicPct(p.used)}</span>使いました。${p.fast ? `このペースだと <b>${aicAbt(p.zero)}</b>に使い切る見込みです。` : ''}</p>` : ''}
         ${last == null ? '<p class="muted aichp">この期間の記録はまだありません</p>' : `<svg class="aichs" viewBox="0 0 ${W} ${hh + 16}" role="img" aria-label="${esc(o.s.nm)} ${esc(o.q.lb)}。${esc(tx(last))}。くわしくは下の表">
           <line x1="0" x2="${W}" y1="${hh}" y2="${hh}" class="ax"/><line x1="0" x2="${W}" y1="6" y2="6" class="gr"/><text x="${W}" y="4" text-anchor="end" class="aicp" dy="-0">${top}%</text>
           ${V.map((x, i) => { const h = x ? Math.max(x.v > 0 ? 2 : 1, x.v / top * (hh - 6)) : 0, w = Math.min(22, bw - 2), X = i * bw + (bw - w) / 2, rr = Math.min(3, h, w / 2); return `${x ? `<path class="br${x.ge && f.m === 'use' ? ' ge' : ''}" d="M${X.toFixed(1)} ${hh}v${-(h - rr).toFixed(1)}q0 ${-rr} ${rr} ${-rr}h${(w - 2 * rr).toFixed(1)}q${rr} 0 ${rr} ${rr}v${(h - rr).toFixed(1)}z"/>` : `<circle class="no" cx="${(i * bw + bw / 2).toFixed(1)}" cy="${hh - 4}" r="1.3"/>`}<rect class="ht" x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${hh}" data-aht="${esc(tx(i))}"><title>${esc(tx(i))}</title></rect>`; }).join('')}
