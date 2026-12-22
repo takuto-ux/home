@@ -6,7 +6,7 @@
   const want = new D0(day + 'T' + hm + ':00+09:00').getTime(), off = want - D0.now();
   const JST = 9 * 36e5, loc = -new D0(want).getTimezoneOffset() * 60e3, sh = JST - loc;   // 端末の時差を足して日本時間に見せる
   class FD extends D0 { constructor(...a) { if (!a.length) super(D0.now() + off + sh); else super(...a); } static now() { return D0.now() + off + sh; } }
-  window.Date = FD;
+  window.Date = FD; if (typeof location !== 'undefined' && /pv/.test(location.pathname) && !q.get('live')) document.addEventListener('DOMContentLoaded', () => { document.body.inert = true; });
   const p2 = n => String(n).padStart(2, '0'), ymd = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const t = ymd(new FD()), add = n => { const d = new FD(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return ymd(d); };
   const mem = {}; const LS = { getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, clear() { }, key: i => Object.keys(mem)[i], get length() { return Object.keys(mem).length; } };
@@ -17,7 +17,7 @@
   for (let i = 0; i < 9; i++) if (i !== 3 && !(i === 0)) H[add(-i)] = { id: add(-i), u: now - i * 864e5, wa: 4, sl: 6.5, w: 65.2, hk: { steps: 6200 + i * 700, kcal: 380, at: now - i * 864e5 } };
   H[t] = { id: t, u: now, wa: 3, hk: { steps: 1240, kcal: 90, at: now - 36e5 } };
   H['memo:1'] = { id: 'memo:1', t: 'memo', tx: '牛乳を買う', at: now - 7e6, u: now }; H['memo:2'] = { id: 'memo:2', t: 'memo', tx: '発表スライドの図3を差し替える（軸の単位をMPaに）', at: now - 9e6, u: now };
-  H['anv:1'] = { id: 'anv:1', t: 'anniv', name: '見本さん', date: '2003-01-04', kind: '誕生日', m: 1, d: 4, u: now };
+  H['anv:1'] = { id: 'anv:1', t: 'anniv', name: '見本さん', date: '2003-01-04', kind: '誕生日', u: now };
   H['cfg:fun'] = { id: 'cfg:fun', t: 'hmcfg', items: [{ n: 'クリスマスのディナー', d: add(3) }], u: now };
   H['cfg:links'] = { id: 'cfg:links', t: 'hmcfg', items: [{ n: '大学ポータル', u: 'https://example.com/' }, { n: '論文検索', u: 'https://example.org/' }], u: now };
   const wx = k => { const T = [], tt = [], c = [], pr = [], base = pdt => pdt; for (let i = 0; i < 72; i++) { const d = add(Math.floor(i / 24)), h = i % 24; T.push(`${d}T${p2(h)}:00`); tt.push(4 + 6 * Math.sin((h - 8) / 24 * 6.28)); c.push(i < 30 ? 1 : i < 48 ? 61 : 3); pr.push(i < 30 ? 5 : i < 48 ? 80 : 20); }
