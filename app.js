@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261222e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261222f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -5293,9 +5293,14 @@ const tmOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '');
 const tmMin = v => tmOk(v) ? +v.slice(0, 2) * 60 + +v.slice(3) : null;
 const minTm = m => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const tmJp = v => tmOk(v) ? `${+v.slice(0, 2)}:${v.slice(3)}` : '';
+// 20261222f 年末年始は、いつもの電車を出さない。電車を使うのはバイトの日だけなので、その予定からだけ逆算する（自分で入れた電車はそのまま）
+const DEP_BRK = ['2026-12-29', '2027-01-03'];
+const depBrk = d => d >= DEP_BRK[0] && d <= DEP_BRK[1];
+const depBrkTx = `年末年始（12/29〜1/3）は電車なし。バイトの日だけ出します`;
+const depBrkWork = d => !!((DL && DL.ev || []).some(e => e.d === d && shRe().test(e.t || '') && !depNoTrain(e)) || (SHF && SHF.xs || []).some(x => x.d === d && !depNoTrain(x)));
 function depPlan(d) {
   const c = depCfg(), r = get('health', 'dep:' + d), w = pd(d).getDay();
-  const base = { tr: c.wd[w] || '', arr: w >= 2 ? c.arr : '', dest: w >= 2 ? c.dest : '', after: w >= 2 ? c.after : '', own: false };
+  const base = depBrk(d) ? { tr: '', arr: '', dest: '', after: '', own: false } : { tr: c.wd[w] || '', arr: w >= 2 ? c.arr : '', dest: w >= 2 ? c.dest : '', after: w >= 2 ? c.after : '', own: false };
   const p = r ? { tr: r.tr || '', arr: r.arr || '', dest: r.dest || '', after: r.after || '', own: true } : base;
   const m = tmMin(p.tr), mg = Math.max(0, Math.min(15, +c.margin || 0));
   return { ...p, d, w, margin: mg, leave: m == null ? '' : minTm(m - DEP_WALK - mg), usual: !r && !!p.tr, off: !!r && !r.tr };   // off＝「この日は乗らない」を選んだ日 20261222c
@@ -5311,20 +5316,21 @@ const depNoTrain = e => !!get('health', depNoKey(e.t));
 // 20261222c 電車を使わない日か（「この日は乗らない」を選んだ、またはその日の時刻つきの予定がすべて「電車を使わない」）。今日のまとめと出発時刻カードで同じ判定を使う
 // 20261222c 次の出発が明日のとき、今日の予定が電車なしならその理由を1行で（今日の出発が消えたように見えないように）
 function depTodayNote(p, n = new Date()) {
-  const t = ymd(n); if (!p || p.d === t) return ''; const nn = depNone(depPlan(t)); if (!nn) return '';
+  const t = ymd(n); if (!p || p.d === t) return ''; const nn = depNone(depPlan(t)); if (!nn || nn.why === 'brk' && depBrk(p.d) && !p.tr) return ''; if (nn.why === 'brk') return `<div class="deptn muted">今日は電車を使わない日（年末年始）</div>`;
   const nowM = n.getHours() * 60 + n.getMinutes(), ev = nn.ev.filter(e => tmMin(e.tm) >= nowM);
   return `<div class="deptn muted">今日は電車を使わない予定${ev.length ? `（${esc(ev.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 10)).join('・'))}）` : ''}</div>`;
 }
 function depNone(p) {
   if (!p || p.tr) return null; const ev = DL ? (DL.ev || []).filter(e => e.d === p.d && e.tm).sort((a, b) => a.tm.localeCompare(b.tm)) : [];
   if (p.off) return { why: 'off', ev };
+  if (DL && depBrk(p.d) && !depBrkWork(p.d)) return { why: 'brk', ev: [] };   // 予定をまだ読めていないときは「使わない」と言い切らない 20261222f
   if (ev.length && ev.every(depNoTrain)) return { why: 'ev', ev };
   return null;
 }
 function depEvPlan(t, n = new Date(), late) {
   const r = get('health', 'dep:' + t); if (r && !r.tr) return null;   // 「この日は乗らない」にした日は出さない
   const now = n.getHours() * 60 + n.getMinutes(), c = depCfg(), mg = Math.max(0, Math.min(15, +c.margin || 0)), ride = depRide();
-  const e = ((DL && DL.ev) || []).filter(x => x.d === t && tmOk(x.tm) && !evRemote(x) && !dlIsFun(x.t) && !depNoTrain(x)).find(x => late ? tmMin(x.tm) > now : tmMin(x.tm) - DEP_EARLY - ride - DEP_WALK - mg > now);   // late：家を出る時刻は過ぎたが、予定はまだ 20261222c
+  const e = ((DL && DL.ev) || []).filter(x => x.d === t && tmOk(x.tm) && !evRemote(x) && !dlIsFun(x.t) && !depNoTrain(x) && (!depBrk(t) || shRe().test(x.t || ''))).find(x => late ? tmMin(x.tm) > now : tmMin(x.tm) - DEP_EARLY - ride - DEP_WALK - mg > now);   // late：家を出る時刻は過ぎたが、予定はまだ 20261222c
   if (!e) return null;
   const tr = Math.floor((tmMin(e.tm) - DEP_EARLY - ride) / 5) * 5;
   return { tr: minTm(tr), arr: '', dest: '', after: '', own: false, d: t, w: pd(t).getDay(), margin: mg, leave: minTm(tr - DEP_WALK - mg), usual: false, ev: 1, evT: e.t, evTm: e.tm, ride };
@@ -5340,6 +5346,8 @@ function depTarget(n = new Date()) {
   try { q = depEvPlan(t1, new Date(pd(t1).getTime())); } catch (e) { }   // 明日の電車が未設定なら、明日の予定から逆算 20261222c
   return q || p1;
 }
+// その日の出発（いつもの電車・自分で入れた電車。なければ予定から逆算）。おやすみ前と秘書メモが、出発時刻カードとずれないように 20261222f
+function depDay(d, n = new Date()) { const p = depPlan(d); if (p.tr || p.off) return p; try { return depEvPlan(d, d === ymd(n) ? n : pd(d)) || p; } catch (e) { return p; } }
 const depHol = d => { const w = pd(d).getDay(); return w === 0 || w === 6 || !!((DL && DL.hol) || {})[d]; };
 // 夜は「あと何時間」ではなく、休むための目安を出す（起きるのは家を出る1時間前として） 20261222c
 const WAKE_PREP = 60;
@@ -5357,8 +5365,9 @@ function depHtml() {
   if (!p.tr) {
     const late = new Date().getHours() >= 18, ev0 = DL ? (DL.ev || []).filter(e => e.d === p.d && e.tm).sort((a, b) => a.tm.localeCompare(b.tm)) : [];   // 20261222c
     if (p.off) return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${lab}は電車に乗らない日${ev0.length ? `（${esc(ev0.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 12)).join('・'))}）` : ''}</span>${IC.right}</button>`;   // 20261222c
+    if ((depNone(p) || {}).why === 'brk') return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${depBrkTx}</span>${IC.right}</button>`;   // 20261222f
     if (ev0.length && ev0.every(depNoTrain)) return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${lab}は電車を使わない予定（${esc(ev0.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 12)).join('・'))}）</span>${IC.right}</button>`;
-    const ask = ev0.find(e => !depNoTrain(e));
+    const ask = ev0.find(e => !depNoTrain(e) && (!depBrk(p.d) || shRe().test(e.t || '')));
     if (ask) return head + depTodayNote(p) + `<div class="dep0"><span>${lab}は${tmJp(ask.tm)}「${esc(String(ask.t).slice(0, 16))}」。乗る電車はまだ決まっていません。</span><button class="btn sm pri" data-act="depOpen" data-v="${p.d}">電車を入れる</button></div><div class="row" style="margin:2px 14px 8px"><button class="lnk" data-act="depNo" data-v="${esc(ask.t)}">「${esc(String(ask.t).slice(0, 12))}」は電車を使わない</button></div>`;
     return head + depTodayNote(p) + `<div class="dep0"><span>${lab}乗る電車はまだ決まっていません。${late && !isT ? '寝る前に入れておくと、朝この画面に家を出る時刻が出ます。' : ''}</span><button class="btn sm pri" data-act="depOpen" data-v="${p.d}">電車を入れる</button></div>`;
   }
@@ -5627,7 +5636,7 @@ function secItems() {
     const td = DL.up.filter(x => x.d === t); if (td.length && !dlBigOn()) L.push(['flag', `今日が締切：${td.slice(0, 2).map(x => x.t).join('、')}${td.length > 2 ? ` ほか${td.length - 2}件` : ''}`, SCHEDULE_URL, 'r']);
     priList().filter(priOn).slice(0, 2).forEach(x => L.push(['star', `★ ${x.t}${x.d ? `（${md(x.d)}まで）` : ''}`, SCHEDULE_URL]));
   }
-  const tm = depPlan(addD(t, 1)); if (h >= 18 && !tm.tr && wd !== 6) L.push(['train', '明日乗る電車がまだ決まっていません', '#dep']);
+  const tm = depDay(addD(t, 1)); if (h >= 18 && !tm.tr && wd !== 6 && !depNone(tm)) L.push(['train', '明日乗る電車がまだ決まっていません', '#dep']);
   if (needWeight()) L.push(['scale', '今日の体重がまだです', '#health']);
   const hb = habToday(); if (hb[1] && hb[0] < hb[1] && h >= 12) L.push(['check', `今日の習慣 あと${hb[1] - hb[0]}つ`, '#habit']);
   const mm = recs('health').filter(r => r.t === 'memo').length; if (mm) L.push(['edit', `ちょこっとメモが ${mm}件あります`, '#memo']);
@@ -5876,9 +5885,9 @@ function niteHtml() {
   const s = daySum(lifeDay());   // 0〜5時は前の日のまとめ（支出・ポイント・ふりかえり） 20261222c
   // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261222c
   let prep = '';
-  try { const I = wearInfo(), p = depPlan(I.d), lab = I.d === today() ? '今日' : '明日', on = bringChk(I.d).filter(x => I.items.includes(x)).length;
+  try { const I = wearInfo(), p = depDay(I.d), nn = depNone(p), lab = I.d === today() ? '今日' : '明日', on = bringChk(I.d).filter(x => I.items.includes(x)).length;
     prep = `<div class="ntp"><div class="ntk">${lab}の準備</div>
-      <button class="ntr" data-act="depOpen" data-v="${I.d}">${IC.clock}<span>${p.tr && tmOk(p.leave) ? `次の出発：${lab} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}の電車${p.dest ? '・' + esc(p.dest) : ''}）<small class="muted ntw">${esc(depWake(p))}</small>` : `${lab}乗る電車はまだ決まっていません`}</span>${IC.right}</button>
+      <button class="ntr" data-act="depOpen" data-v="${I.d}">${IC.clock}<span>${p.tr && tmOk(p.leave) ? `次の出発：${lab} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車${p.ev ? `・${tmJp(p.evTm)}の予定へ` : p.dest ? '・' + esc(p.dest) : ''}）<small class="muted ntw">${esc(depWake(p))}</small>` : nn ? nn.why === 'brk' ? depBrkTx : `${lab}は電車を使わない予定` : `${lab}乗る電車はまだ決まっていません`}</span>${IC.right}</button>
       ${niteEvHtml(I.d)}
       ${(() => { const th = thawFor(I.d); return th.length ? `<div class="ntr na ntthaw">${IC.chef}<span>寝る前に冷凍庫から冷蔵庫へ：${esc(th.join('、'))}</span></div>` : ''; })()}
       ${I.tips.length ? `<div class="ntr na">${IC.sun}<span>${esc(I.tips.slice(0, 2).join('・'))}</span></div>` : ''}
@@ -6249,7 +6258,7 @@ function todHtml() {
   const p = depTarget(n), dd = p.d === t ? '今日' : p.d === addD(t, 1) ? `明日（${mdS(p.d)}・${WD_JP[pd(p.d).getDay()]}）` : md(p.d), late = p.d === t ? depDelay(p) : '';
   let dv = p.tr ? `${dd} <b class="num">${tmJp(p.leave)}</b>${p.late ? '<b class="bad">（家を出る時刻を過ぎています）</b>' : ''}（${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車${p.ev ? `・${tmJp(p.evTm)}の予定へ` : p.dest ? '・' + esc(p.dest) : ''}${depHol(p.d) ? '・土休日ダイヤ' : ''}）${late ? '・遅れあり、10分早めに' : ''}` : `${dd}の電車はまだ決まっていません`;
   try { const tn = depTodayNote(p, n); if (tn) dv += `<small class="muted">（${tn.replace(/<[^>]+>/g, '')}）</small>`; } catch (e) { }
-  const nn = depNone(p); if (nn) { dv = `${dd}は電車を使わない予定${nn.ev.length ? `<small class="muted">（${esc(nn.ev.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 10)).join('・'))}）</small>` : ''}`; }
+  const nn = depNone(p); if (nn && nn.why === 'brk') dv = depBrkTx; else if (nn) { dv = `${dd}は電車を使わない予定${nn.ev.length ? `<small class="muted">（${esc(nn.ev.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 10)).join('・'))}）</small>` : ''}`; }
   let bp = ''; if (p.tr) { try { const I = wearInfo(n); if (I.d === p.d) { const on = bringChk(I.d).filter(x => I.items.includes(x)).length; bp = `<button class="hqv" data-act="bringGo" data-v="${I.d}" aria-label="${dd}の持ち物をチェック">${IC.check}<span>${on >= I.items.length ? `持ち物OK ${on}/${I.items.length}` : `持ち物 ${on}/${I.items.length}`}</span></button>`; } } catch (e) { } }
   const depRow = niteOn(n) ? '' : !pass ? row(IC.clock, '次の出発', 'ログインすると表示します') : bp ? `<div class="tdr tdw${late || p.late ? ' bad' : ''}"><button class="tdb" data-act="depOpen" data-v="${p.d}">${IC.clock}<span class="tdk">次の出発</span><span class="tdv">${dv}</span></button>${bp}</div>` : row(IC.clock, '次の出発', dv, '@' + p.d, late ? 'bad' : '');
   // 今日の予定：このあとの予定だけ。なければ「今日はなし」で1行に閉じる（次の予定を小さく添える）。読めないときは「取得失敗」
@@ -6274,6 +6283,7 @@ function todHtml() {
       const tp = depPlan(t), nn = depNone(tp), nx = p.tr && p.d !== t ? `・次は${p.d === addD(t, 1) ? '明日' : md(p.d)} ${tmJp(p.leave)}` : '';
       let v;
       if (tp.off) v = `今日は電車を使わない設定${nx}`;
+      else if (nn && nn.why === 'brk' && p.d !== t) v = `年末年始で、今日は電車を使わない日${nx}`;
       else if (nn && p.d !== t) v = `今日は電車を使わない予定${nn.ev.length && !pub ? `（${esc(nn.ev.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 10)).join('・'))}）` : ''}${nx}`;
       else if (p.tr) v = `${p.d === t ? '' : p.d === addD(t, 1) ? '明日 ' : md(p.d) + ' '}<b class="num">${tmJp(p.leave)}</b>に家を出る → ${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車（${p.ev ? (pub ? '予定' : esc(String(p.evT || '予定').slice(0, 12))) : '通学' + (p.dest ? '・' + esc(p.dest) : '')}）`;
       else v = '出発の予定はありません';
