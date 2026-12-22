@@ -712,7 +712,7 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマ', co: '会社図鑑', desk: 'トレーディングデスク' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.map(k => k === 'aitalk' ? 'bbs' : k).filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
@@ -759,6 +759,7 @@ VIEWS.home = () => {
     (() => { const c = coAll().find(x => !coUnl(x)), jq = c && c.code && JPQ[String(c.code).trim()], real = jq && jq.st === 'ok' && jq.d && (jq.d.xs || []).length >= 30;   // デスクと同じ元：本物の日足が読めていればその値、なければ架空値 20261222c
       const e = dkEval(real ? dkInd(jq.d.xs.map(x => ({ d: x.d, c: +x.c, v: +x.v || 0 }))) : dkSim(c ? (c.code || c.nm) : 'demo'));
       return tile({ r: 'desk', i: IC.pulse, e: 'TRADING DESK', n: 'トレーディングデスク', b: `${esc(c ? c.nm : 'サンプル銘柄')} 学習用スコア <b class="num">${e.sc}</b><small class="muted">（${mdS(e.last.d)}${real ? '終値' : ''}時点）</small>`, f: real ? `本物の日足（${mdS(e.last.d)}の終値${jpOpen() === '休場' ? '・東証は休み' : ''}）・memecoinは実データ` : '日本株は架空値の練習・memecoinは実データ', tc: 'rgba(217,162,27,.22)' }); })(),
+    aicTile(),   // AI管制室（aictl.js）
   ];
   // 自分で決めた並び順にして、前半を左の列・後半を右の列に置く
   const byId = {}; T0.forEach(h => { const m = /data-r="([a-z]+)"/.exec(h); if (m) byId[m[1]] = h; });
@@ -6365,7 +6366,7 @@ function dailyHtml() {
     ${k ? `<a class="secr" href="#kyoyo">${IC.book}<span><b>${esc(k.l)}：${esc(k.t)}</b><small class="muted">${esc(k.sub || '')}</small></span>${IC.right}</a>` : ''}</div>`;
 }
 const HX2_W = { daily: () => hxBox('dailyBox', dailyHtml()), today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
-const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み' };
+const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み', ai: 'AI管制室（利用枠・担当作業）' };
 Object.assign(ACT, {
   pplEdit: a => pplSheet(a.dataset.id),
   pplG: a => { S.pplg = a.dataset.v || ''; render(); },
@@ -6397,7 +6398,7 @@ Object.assign(ACT, {
 
 /* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
 const WID_N = { clock: '時計・天気・運行情報', quick: 'クイックアクション', search: 'ホーム全体を検索', dl: '直近の締切（今日・今週）', dep: '出発時刻', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '体重のお知らせ', anniv: '記念日', dia: 'ふりかえり', hq: '今日のひとこと', ...HX_N, ...HX2_N };
-const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily'];
+const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily', 'ai'];
 const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...(xs.length && !xs.includes('dlbig') ? ['dlbig'] : []), ...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
 function widSheet() {
   const c = widCfg(), n = c.ids.length;
@@ -6595,7 +6596,7 @@ VIEWS.bbs = () => {
   after = bbsBottom;
   const cur = S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '';
   const tabs = BBS.topics.length > 1 || (BBS.topics[0] && BBS.topics[0].name !== 'はじめの掲示板') ? `<div class="chips bbstp" role="tablist" aria-label="議題">${BBS.topics.map(t => `<button class="chip ${t.id === cur ? 'on' : ''}" role="tab" aria-selected="${t.id === cur}" data-act="bbsTopic" data-v="${esc(t.id)}">${esc(t.name)}<small class="num">${BBS.by[t.id] ? bbsMerge(bbsByName(BBS.by[t.id].posts)).length + '件' : t.n + '通'}</small></button>`).join('')}</div>` : '';
-  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPT・Grokの書き込み${P.length ? `・この議題 ${P.length}件` : ''}`)}${aiuStrip()}
+  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPT・Grokの書き込み${P.length ? `・この議題 ${P.length}件` : ''}`)}${aiuStrip()}<a class="aiulk" href="#ai">AI管制室（利用枠・担当作業）を開く ›</a>
     ${tabs}${authors}${aiBar()}${bbsLatest(P)}
     ${S.bbsErr ? bbsHelp(S.bbsErr.k) : BBS.old ? bbsHelp('deploy') : BBS.got && !BBS.found ? bbsHelp('none') : ''}
     <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
@@ -8823,6 +8824,7 @@ Object.assign(ACT, {
     closeSheet(); toast(`Museから${nNew ? `${nNew}作品を追加` : ''}${nNew && nUp ? '・' : ''}${nUp ? `${nUp}作品を更新` : ''}しました`); softRender(); },
 });
 
+aictlInit();   // AI管制室（aictl.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
