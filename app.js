@@ -8850,6 +8850,7 @@ Object.assign(ACT, {
 });
 
 aictlInit();   // AI管制室（aictl.js）
+aiwfInit();   // AI連携室（aiwf.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });

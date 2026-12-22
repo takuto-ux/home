@@ -125,11 +125,12 @@ function aicCard(s, J) {
 }
 const aicBox = (n, l, sub, cls, tgt) => `<button class="aics ${cls}" data-act="aicGo" data-v="${tgt}"><b class="num">${n}</b><span>${l}</span><small class="aicp">${sub}</small></button>`;
 function aicView() {
+  if (aiwOn()) return aiwView();   // AI連携室（aiwf.js）
   const head = hd('AI管制室', pubBtn()), hero = heroX('AI CONTROL CENTER', 'AI管制室', '次に任せるAI・利用枠・作業の進み具合');
-  if (!pass) return head + `<div class="page" id="aicPage">${hero}<div class="card" style="margin-top:12px"><div class="empty">ログインすると、自分の記録を表示します</div></div></div>`;
+  if (!pass) return head + `<div class="page" id="aicPage">${hero}${aiwTabs(0)}<div class="card" style="margin-top:12px"><div class="empty">ログインすると、自分の記録を表示します</div></div></div>`;
   const D = aicSum(), J = D.J, ns = xs => xs.map(s => s.nm).join('・');
   const sec = (l, side = '') => `<div class="sec"><h3>${l}</h3>${side}</div>`, plan = D.on.filter(s => !s.api && !s.via), api = D.on.filter(s => s.api || s.via), hid = AIC.filter(s => !s.off && aicCfg(s.k).hide);
-  return head + `<div class="page aicpage" id="aicPage">${hero}
+  return head + `<div class="page aicpage" id="aicPage">${hero}${aiwTabs(0)}
     <div id="aic-sg">${sec('任せるAIの提案', '<button class="lnk" data-act="aicSkill">得意分野を直す</button>')}<div class="card"><div class="pad">${aicSgForm()}<div id="aicSgR" aria-live="polite">${aicSgHtml()}</div></div></div></div>
     <div class="aicsum">${aicBox(D.yes.length, '利用可能', D.yes.length ? esc(ns(D.yes)) : `未確認 ${D.unk.length}`, 'g', 'plan')}${aicBox(D.low.length, '残りが少ない枠', D.low.length ? esc(D.low.map(o => o.s.nm).filter((x, i, a) => a.indexOf(x) === i).join('・')) : '20%以下の記録なし', D.low.some(o => o.x.lv === 'r') ? 'r' : D.low.length ? 'y' : '', D.low[0] ? D.low[0].s.k : 'plan')}${aicBox(D.run.length, '作業中', D.run[0] ? esc(D.run[0].ti) : 'なし', '', 'jobs')}${aicBox(D.ask.length, '承認待ち', D.ask[0] ? esc(D.ask[0].ti) : 'なし', D.ask.length ? 'y' : '', 'jobs')}</div>
     ${D.unk.length || D.no.length ? `<p class="aicun muted">${[D.no.length ? `使えない・停止中：${esc(ns(D.no))}` : '', D.unk.length ? `未確認：${esc(ns(D.unk))}` : ''].filter(Boolean).join('　')}</p>` : ''}
@@ -386,7 +387,7 @@ function aicHome() {
 const aicTile = () => { const D = pass ? aicSum() : null, any = D && AIC_ANY(); return tile({ r: 'ai', i: IC.ctl, e: 'AI CONTROL', n: 'AI管制室', b: !pass ? 'ログインすると表示します' : !any ? '利用枠と担当作業をまとめて見る' : `利用可能 <b class="num">${D.yes.length}</b> · 残り少 <b class="num">${D.low.length}</b><br>作業中 <b class="num">${D.run.length}</b> · 承認待ち <b class="num">${D.ask.length}</b>`, f: D && D.unk.length ? `未確認 ${D.unk.length}` : '利用枠・担当作業', tc: 'rgba(0,150,110,.25)' }); };
 function aicRe() { if (route() === 'ai' || route() === 'home') softRender(); }
 /* 1分ごとに、リセットまでの時間と「未確認」への切り替わりを描き直す */
-function aicTick() { if (document.visibilityState === 'hidden' || !pass) return; aicHist(); if (route() === 'home') { const b = $('#aiBox'); if (b) hxFill(b, aicHome()); } else if (route() === 'ai' && AIC_ANY() && !document.querySelector('.aicdn[open]')) softRender(); }
+function aicTick() { if (document.visibilityState === 'hidden' || !pass) return; aicHist(); if (route() === 'home') { const b = $('#aiBox'); if (b) hxFill(b, aicHome()); } else if (route() === 'ai' && !aiwOn() && AIC_ANY() && !document.querySelector('.aicdn[open]')) softRender(); }
 function aicPut(rs) { rs.forEach(r => put('health', r)); aicHist(); }
 
 /* app.js の起動の直前に1回だけ呼ぶ */
