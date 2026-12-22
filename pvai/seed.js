@@ -1,6 +1,0 @@
-/* 見本（本物の記録ではない） */
-if(!new URLSearchParams(location.search).get('empty')){const N=Date.now(),H=36e5,r=(p,w,l,h)=>put('health',{t:'aiq',id:`aiq:${p}:${w}`,pool:p,left:l,reset:h?N+h*H:null,at:N-9e5});
-r('chatgpt','h5',62,2.5);r('chatgpt','wk',41,80);r('claude','h5',14,1.2);r('claude','wk',4,50);r('gemp','h5',90,3);r('agr','gh5',18,4);r('agr','gwk',55,90);r('grok','wk',70,100);
-put('health',{t:'aiq',id:'aiq:gapi:x1',cu:1,pool:'gapi',lb:'見本モデルA',per:'d1',n:180,cap:200,left:10,at:N-6e5});put('health',{t:'aiq',id:'aiq:gapi:x2',cu:1,pool:'gapi',lb:'見本モデルBの少し長い名前',per:'d1',left:null});
-put('health',{t:'aia',id:'aia:claude',plan:'見本プラン',models:'見本モデル1・見本モデル2・見本モデル3',st:''});
-put('health',{t:'aij',id:'aij:1',svc:'claude',use:'Code',ti:'見本：図を作り直すスクリプトを書く',st:'run',at:N,up:N-3e6});put('health',{t:'aij',id:'aij:2',svc:'chatgpt',use:'Codex',ti:'見本：変更案の確認',st:'ask',url:'https://example.com/',at:N,up:N-6e6});put('health',{t:'aij',id:'aij:3',svc:'grok',use:'Chat',ti:'見本：終わった調べもの',st:'done',at:N,up:N-9e6});render();}
