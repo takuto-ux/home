@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261222f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261222g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -5365,7 +5365,7 @@ function depHtml() {
   if (!p.tr) {
     const late = new Date().getHours() >= 18, ev0 = DL ? (DL.ev || []).filter(e => e.d === p.d && e.tm).sort((a, b) => a.tm.localeCompare(b.tm)) : [];   // 20261222c
     if (p.off) return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${lab}は電車に乗らない日${ev0.length ? `（${esc(ev0.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 12)).join('・'))}）` : ''}</span>${IC.right}</button>`;   // 20261222c
-    if ((depNone(p) || {}).why === 'brk') return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${depBrkTx}</span>${IC.right}</button>`;   // 20261222f
+    if ((depNone(p) || {}).why === 'brk') return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span style="white-space:normal">${depBrkTx}</span>${IC.right}</button>`;   // 20261222f
     if (ev0.length && ev0.every(depNoTrain)) return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${lab}は電車を使わない予定（${esc(ev0.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 12)).join('・'))}）</span>${IC.right}</button>`;
     const ask = ev0.find(e => !depNoTrain(e) && (!depBrk(p.d) || shRe().test(e.t || '')));
     if (ask) return head + depTodayNote(p) + `<div class="dep0"><span>${lab}は${tmJp(ask.tm)}「${esc(String(ask.t).slice(0, 16))}」。乗る電車はまだ決まっていません。</span><button class="btn sm pri" data-act="depOpen" data-v="${p.d}">電車を入れる</button></div><div class="row" style="margin:2px 14px 8px"><button class="lnk" data-act="depNo" data-v="${esc(ask.t)}">「${esc(String(ask.t).slice(0, 12))}」は電車を使わない</button></div>`;
