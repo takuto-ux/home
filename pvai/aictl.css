@@ -1,0 +1,38 @@
+/* AI管制室（#ai とホームの #aiBox） */
+.aicpage{max-width:1100px}
+.aicsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 16px 0}
+.aics{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);min-width:0}
+.aics b{font-size:24px;line-height:1.15}.aics span{font-size:12.5px;font-weight:700}.aics small{font-size:11.5px;color:var(--sub);width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aics.g b{color:var(--g2)}[data-theme=dark] .aics.g b{color:var(--acc)}.aics.y b{color:#9a6a00}[data-theme=dark] .aics.y b{color:#f0c04a}.aics.r b{color:var(--red)}
+.aicun{margin:10px 18px 0;line-height:1.7}.aicun .lnk,.aicun a{color:var(--acc);font-weight:600;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.aicg{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 16px;align-items:start}.aicg .card{margin:0}
+.aicc,.aicpage [id^=aic-]{scroll-margin-top:calc(70px + env(safe-area-inset-top))}
+.aich{display:flex;align-items:center;gap:10px}.aiclg{flex:0 0 34px;height:34px;border-radius:10px;color:#fff;font-style:normal;font-weight:800;font-size:15px;display:grid;place-items:center}
+.aicn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.aicn b{font-size:15.5px;overflow-wrap:anywhere}
+.aicst{flex:none;font-style:normal;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--sub);white-space:nowrap}
+.aicst.run{background:var(--g2);color:#fff}.aicst.ask{background:#ffd873;color:#4a3300}.aicst.idle{color:var(--acc)}.aicst.stop{background:#c93434;color:#fff}
+.aicd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:10px 0 0;font-size:13px}.aicd dt{color:var(--sub);font-size:12px;padding-top:1px}.aicd dd{margin:0;overflow-wrap:anywhere}
+.aicsh{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--sub)}.aicsh svg{width:14px;height:14px}
+.aicq{margin-top:10px}.aicqh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}.aicqh span{min-width:0;overflow-wrap:anywhere}.aicqh b{font-size:15px;white-space:nowrap}
+.aicq.u .aicqh b{color:var(--sub);font-size:13px}.aicq.y .aicqh b{color:#9a6a00}[data-theme=dark] .aicq.y .aicqh b{color:#f0c04a}.aicq.r .aicqh b{color:var(--red)}
+.aicb{height:10px;border-radius:5px;background:var(--soft);margin:5px 0 4px;overflow:hidden}.aicb i{display:block;height:100%;border-radius:5px;background:var(--g2)}[data-theme=dark] .aicb i{background:#2fae7d}
+.aicq.y .aicb i{background:#eab308}.aicq.r .aicb i{background:var(--red)}
+.aicq.u .aicb{background:repeating-linear-gradient(45deg,var(--soft) 0 6px,transparent 6px 12px);border:1px dashed var(--line)}
+.aicqs{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:11.5px;color:var(--sub);line-height:1.6}
+.aicjs{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.aicno{margin-top:12px}
+.aicj{display:flex;align-items:center;border-top:1px solid var(--line)}.aicj:first-child{border-top:0}
+.aicjb{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 10px;text-align:left;padding:10px 12px;font-size:14px}.aicjb span{overflow-wrap:anywhere}.aicjb small{grid-column:2}
+.aicj.done .aicjb span{color:var(--sub);text-decoration:line-through}.aicj .icb svg{width:17px;height:17px;color:var(--acc)}
+.aica{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.aica .btn{min-height:36px}
+.aicl{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--acc);font-weight:600;font-size:13px}.aicl svg{width:16px;height:16px}.aicl span{display:flex;flex-direction:column;min-width:0}.aicl small{font-weight:400;overflow-wrap:anywhere}
+.aicnt{margin-top:8px;font-size:11.5px;line-height:1.65}.aicnt a{color:var(--acc);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.aicdn{margin-top:10px}.aicdn summary{margin:0 18px 8px;font-size:13px;color:var(--sub);cursor:pointer}
+.aicmd{padding:0 0 12px}.aicmd input{margin:0 6px 0 0}.aicf{margin:0 0 12px}.aicf .f{margin-bottom:10px}.aicfh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:8px}
+.aicf2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.aicf input,#aicAt{min-width:0;font-size:16px}
+.aicf .lnk{color:var(--acc);font-size:12.5px;font-weight:600;padding:4px 0}.aicf .aicdel{color:var(--red);margin-left:auto}
+.aicck{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px}.aicck input{width:18px;height:18px}
+.aichm{display:flex;flex-direction:column;gap:2px}.aichr{display:flex;align-items:center;gap:9px;min-height:34px;font-size:13.5px;color:inherit}.aichr>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aichr>small{flex:none}.aichr .aicst{min-width:66px;text-align:center}
+/* 人前モード：残量・プラン・作業の名前をぼかす */
+.pubm #ai .aicp,.pubm #aiBox .aicp{filter:blur(6px);-webkit-user-select:none;user-select:none}.pubm #ai .aicb i{visibility:hidden}.pubm #ai .aicq.y .aicqh b,.pubm #ai .aicq.r .aicqh b{color:inherit}
+@media(min-width:760px){.aicsum{grid-template-columns:repeat(4,minmax(0,1fr))}.aicg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1080px){.aicg{grid-template-columns:repeat(3,minmax(0,1fr))}}
