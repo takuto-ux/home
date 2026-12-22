@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261222g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261222h';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -538,6 +538,8 @@ const HQ = [['千里の道も一歩から', '老子'], ['継続は力なり', '�
   ['学びて時にこれを習う、また説ばしからずや', '論語'], ['過ちて改めざる、これを過ちという', '論語'], ['天才とは1%のひらめきと99%の努力である', 'エジソン'], ['今日できることを明日に延ばすな', 'フランクリン'],
   ['時は金なり', 'フランクリン'], ['思い立ったが吉日', 'ことわざ'], ['雨垂れ石を穿つ', 'ことわざ'], ['井の中の蛙大海を知らず', 'ことわざ'], ['人事を尽くして天命を待つ', 'ことわざ'], ['十人十色', 'ことわざ'],
   ['早起きは三文の徳', 'ことわざ'], ['急いては事を仕損じる', 'ことわざ'], ['実るほど頭を垂れる稲穂かな', 'ことわざ'], ['転ばぬ先の杖', 'ことわざ']];
+// 傘の目安は降水確率だけで決める（予報の絵が「雨」でも13%なら出さない）。3＝傘、2＝折りたたみ、1＝任意 20261222h
+const umbLv = w => !w ? 0 : w.pr == null ? (w.ic === 'rain' || w.ic === 'thunder' ? 3 : 0) : w.pr >= 50 ? 3 : w.pr >= 30 ? 2 : w.pr >= 20 ? 1 : 0;
 function wxToday() {
   return wxDay(today());   // 時計・天気カード・今日のまとめと同じ元（S.wx の今日の予報）
 }
@@ -550,12 +552,12 @@ const HQ_BIG = /発表|セミナー|面接|試験|学会|審査|報告会|説明
 function hqAct(n = new Date()) {
   const t = ymd(n), h = n.getHours(), now = h * 60 + n.getMinutes(), A = [], G = [], w = wxToday();
   const Y = [], go = (x, l, u, y = '') => { A.push(x); G.push(l ? [l, u] : null); Y.push(y); };
-  const rain = !!w && (w.ic === 'rain' || w.ic === 'thunder' || w.pr >= 50), snow = !!w && w.ic === 'snow';
+  const rain = umbLv(w) === 3, fold = umbLv(w) === 2, snow = !!w && w.ic === 'snow';
   let p = null; try { p = depTarget(n); } catch (e) { }
   const nowHm = minTm(now), big = h >= 5 && h < 19 && DL && DL.day === t ? (DL.ev || []).filter(e => e.d === t && e.tm && e.tm > nowHm && HQ_BIG.test(e.t)) : [];   // 20261222c
   if (big.length) go(`今日は${big.slice(0, 2).map(e => `${tmJp(e.tm)}「${String(e.t).slice(0, 16)}」${evRemote(e) ? '（リモート）' : ''}`).join('・')}${big.length > 2 ? 'など' : ''}。始まる前に資料を見直しておく`, '予定を見る', SCHEDULE_URL, '今日は大事な予定があるため');
   if (h < 19 && h >= 5) {
-    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; go(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`, '出発時刻を見る', '@' + p.d, '今日の出発がいちばん近いため'); }
+    if (p && p.d === t && p.tr && tmMin(p.leave) > now) { const lt = depDelay(p) ? minTm(tmMin(p.leave) - 10) : p.leave; go(`${rain ? '傘を持って' : snow ? '雪に気をつけて' : fold ? '折りたたみ傘を持って' : ''}${tmJp(lt)}に家を出る${lt !== p.leave ? '（電車に遅れが出ています）' : ''}`, '出発時刻を見る', '@' + p.d, '今日の出発がいちばん近いため'); }
     else if ((rain || snow) && h < 17) go(rain ? '出かけるときは傘を持つ' : '出かけるときは足もとに気をつける', '', '', '今日の天気予報から');
     const dl = DL && DL.up ? DL.up.filter(x => x.d === t) : [];
     if (dl.length) go(`今日が締切の「${String(dl[0].t).slice(0, 18)}」${dl.length > 1 ? `ほか${dl.length - 1}件` : ''}を片づける`, '締切を開く', SCHEDULE_URL, '今日が締切のため');
@@ -586,7 +588,7 @@ function quoteOfDay(n = new Date()) {
     const out = h < 19; // 夜は「出かける」話をしない
     if (w.ic === 'snow') return { t: out ? '雪の予報です。足もとに気をつけて、あたたかくして出かけましょう。' : '雪の夜です。あたたかくして早めに休みましょう。', k: '天気' };
     if (w.ic === 'thunder') return { t: '雷の予報です。急な雨と雷に気をつけて、空もようを見ながら動きましょう。', k: '天気' };
-    if (w.ic === 'rain' || w.pr >= 60) return { t: out ? `雨の確率は${Math.round(w.pr)}%。傘を持っていきましょう。家で片づけを進めるのにもいい日です。` : '雨の夜です。今日はゆっくり過ごしましょう。', k: '天気' };
+    if (umbLv(w) === 3) return { t: out ? `雨の確率は${Math.round(w.pr)}%。傘を持っていきましょう。家で片づけを進めるのにもいい日です。` : '雨の夜です。今日はゆっくり過ごしましょう。', k: '天気' };
     if (w.hi >= 30) return { t: `最高気温は${Math.round(w.hi)}℃の予想。こまめに水を飲んで、暑さに気をつけましょう。`, k: '天気' };
     if (w.lo != null && w.lo <= 3 && h < 12) return { t: `けさの最低気温は${Math.round(w.lo)}℃の予想。一枚多めに着ていきましょう。`, k: '天気' };
     if (w.ic === 'sun' && dn % 3 === 0 && out) return { t: '晴れの一日です。少し外を歩くと、気分が切りかわります。', k: '天気' };
@@ -796,7 +798,7 @@ VIEWS.home = () => {
       ...HX_W, ...HX2_W,
     };
     // 夜（21時〜5時）は、明日の準備・日記に関係しないものを1行にたたむ。押すと開く（並びは変えない） 20261222c
-    const NF = ['wkend', 'ppl', 'anniv', 'places', 'log', 'fun', 'fixed', 'links', 'memo', 'wk', 'shift', 'focus', 'review'];
+    const NF = ['wkend', 'ppl', 'anniv', 'places', 'log', 'fun', 'fixed', 'links', 'memo', 'wk', 'shift', 'focus', 'review', 'habit'];   // 夜は「まだ」の一覧で急かさない 20261222h
     if (nite) NF.forEach(k => { const f = W[k]; if (!f || (S.nfOpen || {})[k]) return; W[k] = () => { const h = f(); return h && !/class="hidden"/.test(h.slice(0, 80)) ? `<div class="dlbox hx0" data-ht="home"><button class="hx0l" data-act="nfOpen" data-v="${k}">${IC.moon || ''}<b>${esc((typeof WID_N !== 'undefined' && WID_N[k]) || HX_N[k] || '')}</b><span>夜はたたんでいます</span>${IC.right || ''}</button></div>` : h; }; });
     const c = widCfg(), at = c.ids.indexOf('clock'), on = k => !c.hide.includes(k) && W[k];
     // 20261222c 中身がまだない（1行にたたんだ）カードは、まとめて隠す。データも並びも変えない。下のボタンで出せる
@@ -929,6 +931,9 @@ async function loadTi(force) {
 // 出発時刻カードを描き直す（1行の形とふつうの形の枠も合わせる） 20261222d
 function depPaint() { const b = $('#depBox'); if (!b) return; const h = depHtml(); b.innerHTML = h; b.classList.toggle('hx0', h.startsWith('<!--hx0-->')); }
 function tiPaint() { const b = $('#trl'); if (b) b.outerHTML = trHtml(); depPaint(); if (typeof todHtml === 'function') hxFill($('#todBox'), todHtml()); badgeRe(); }
+// 運行情報が届いた時刻（表示はどこでも同じ時刻に）と、いま要るか（今日これから乗る電車があるか） 20261222h
+const tiAt = () => { const d = TI && TI.data; if (!d || !d.at) return ''; const y = ymd(new Date(d.at)); return (y === today() ? '' : `${+y.slice(5, 7)}/${+y.slice(8)} `) + (d.asOf && !/^\d{4}-\d\d-\d\dT/.test(d.asOf) ? d.asOf : hhmm(d.at)); };
+const tiNeed = () => { try { const p = depTarget(); return new Date().getHours() >= 5 && p.d === today() && !!p.tr; } catch (e) { return false; } };
 function trSum() {
   const d = TI && TI.data;
   let tx, cls = '', tm = '';
@@ -945,7 +950,7 @@ function trSum() {
     tm = old && a ? `${agT}${pre}${a}にショートカットで送った情報（${TI.ok ? hhmm(TI.ok) + 'に確認' : '確認待ち'}）${hN >= 1 && hN < 5 ? '・いまは運行時間外、朝の電車の前に再確認' : hN >= 5 && hN < 21 ? '・出かける前に「更新」で最新に' : ''}` : a;   // 20261222c
     cls = old ? 'old' : bad.length ? 'bad' : 'ok';
     if (stale && !(TI.err || TI.slow)) { tx = `${pre}${a}時点：${tx}（いまの状態は分かりません）`; }
-    if (d.at && Date.now() - d.at > 12 * 36e5 && !(TI.err || TI.slow)) { tx = '運行情報は失効中'; tm = `最後に届いたのは${pre}${a}（${agT.replace('・', '')}）・出かける前に「更新」で取り直せます`; cls = 'old'; }   // 20261222c 12時間より前の中身は出さない
+    if (d.at && Date.now() - d.at > 12 * 36e5 && !(TI.err || TI.slow)) { const need = tiNeed(); tx = need ? '運行情報は未確認' : '運行情報は電車に乗る日の朝に確認'; tm = `最後に届いたのは${tiAt()}${need ? `（${agT.replace('・', '')}）・「更新」で取り直せます` : ''}`; cls = 'old'; }   // 20261222c 12時間より前の中身は出さない
     if (TI.err || TI.slow) { tx = `前回${a ? ' ' + a : ''}の情報：${tx}`; tm = `取得失敗（最終取得 ${TI.ok ? upAt(TI.ok) : '-'}）・再試行できます`; if (!bad.length) cls = 'old'; }
   }
   return { tx, cls, tm };
@@ -5355,13 +5360,13 @@ function depWake(p, n = new Date()) {
   const w = tmMin(p.leave) - WAKE_PREP; if (w == null || isNaN(w)) return '';
   let m = w - (n.getHours() * 60 + n.getMinutes()); if (p.d !== ymd(n)) m += 1440;
   if (m <= 0) return `起きる目安 ${tmJp(minTm(w))}`;
-  return `起きる目安 ${tmJp(minTm(w))}・いま寝ると約${Math.round(m / 30) / 2}時間`;
+  m = Math.max(10, Math.round(m / 10) * 10); return `起きる目安 ${tmJp(minTm(w))}・起きるまであと${m >= 60 ? Math.floor(m / 60) + '時間' : ''}${m % 60 ? m % 60 + '分' : ''}`;   // 寝つくまでの時間は分からないので、眠れる時間とは言わない 20261222h
 }
 function depHtml() {
   if (!pass) return `<!--hx0--><div class="hx0l">${IC.train}<b>出発時刻</b><span>ログインすると表示します</span></div>`;
   const p = depTarget(), t = today(), isT = p.d === t, lab = isT ? '今日' : p.d === addD(t, 1) ? '明日' : md(p.d);
   const lm = p.tr && tmOk(p.leave) ? Math.round((pd(p.d).getTime() + tmMin(p.leave) * 60e3 - Date.now()) / 60e3) : null, left = lm != null && lm > 120 ? `・あと約${Math.round(lm / 60)}時間` : '';   // 20261222c 日付と残り時間も
-  const head = `<div class="dlh"><b>${IC.train}出発時刻</b><span class="muted">${lab}（${mdS(p.d)}・${WD_JP[p.w]}）${left}${p.ev ? '・予定から逆算' : p.usual ? '・いつもの電車' : ''}</span><button class="lnk" data-act="depOpen" data-v="${p.d}">変える</button></div>`;
+  const head = `<div class="dlh"><b>${IC.train}出発時刻</b><span class="muted">${lab}（${mdS(p.d)}・${WD_JP[p.w]}）${left}${p.ev ? '・予定から逆算' : p.usual ? '・いつもの電車' : p.own ? '・自分で入れた電車' : ''}</span><button class="lnk" data-act="depOpen" data-v="${p.d}">変える</button></div>`;
   if (!p.tr) {
     const late = new Date().getHours() >= 18, ev0 = DL ? (DL.ev || []).filter(e => e.d === p.d && e.tm).sort((a, b) => a.tm.localeCompare(b.tm)) : [];   // 20261222c
     if (p.off) return `<!--hx0--><button class="hx0l" data-act="depOpen" data-v="${p.d}">${IC.train}<b>出発時刻</b><span>${lab}は電車に乗らない日${ev0.length ? `（${esc(ev0.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 12)).join('・'))}）` : ''}</span>${IC.right}</button>`;   // 20261222c
@@ -5549,15 +5554,17 @@ function dlHeavyHtml() {
   const A = dlAck();
   // 20261222c 2週間より先で、いま目立たせる節目でないものは1行にまとめる（今週・節目のものだけ大きく）
   const isQ = x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), k = (x.key || x.t) + '|' + n; return n > 14 && !(DL_MS.includes(n) && !A[k]); };
-  const qs = xs.filter(isQ), main = xs.filter(x => !isQ(x));
-  const ql = qs.length ? `<div class="dlhq muted">${IC.flag}<span>ほかの大きな締切：${qs.map(x => `${esc(x.t)}（${md(x.d)}・あと${Math.round((pd(x.d) - pd(t)) / 864e5)}日）`).join('・')}</span></div>` : '';
+  // 大きく出す締切より早いものは、必ずその上に並べる（あとの締切だけが目立たないように） 20261222h
+  const lastD = xs.filter(x => !isQ(x)).map(x => x.d).pop() || '', main = xs.filter(x => !isQ(x) || x.d < lastD), qs = xs.filter(x => !main.includes(x));
+  const netTx = (x, n) => { const net = dlNet(t, x.d); return net !== n ? `・祝日と年末年始を除くと${net}日` : ''; };
+  const ql = qs.length ? `<div class="dlhq muted">${IC.flag}<span>ほかの大きな締切：${qs.map(x => `${esc(x.t)}（${md(x.d)}・あと${Math.round((pd(x.d) - pd(t)) / 864e5)}日${netTx(x, Math.round((pd(x.d) - pd(t)) / 864e5))}）`).join('・')}。14日前・7日前・3日前・前日に大きく出します</span></div>` : '';
   if (!main.length) return `<div class="dlhv">${ql}</div>`;
   return `<div class="dlhv">${main.map(x => { const n = Math.round((pd(x.d) - pd(t)) / 864e5), net = dlNet(t, x.d), ms = DL_MS.includes(n), k = (x.key || x.t) + '|' + n, ack = A[k], strong = ms && !ack, nm = DL_MS.find(m => m < n);
-    return `<div class="dlhr${strong ? ' st' : ' q'}">${IC.flag}<span><b>${esc(x.t)}</b>${DL_BIG.test(x.t) ? '<i class="dlhk">大きな締切</i>' : '<i class="dlhk">優先度：高</i>'}<small class="num">${md(x.d)}・${n === 0 ? '今日' : `あと${n}日`}${n > 0 && net !== n ? `（祝日・年末年始を除くと${net}日）` : ''}${!strong && nm != null ? `・${nm === 0 ? '当日' : `あと${nm}日`}にまた目立たせます` : ''}</small></span>${strong ? `<button class="lnk" data-act="dlAck" data-k="${esc(k)}" title="次の節目まで目立たない表示にします">確認した</button>` : ms && ack ? `<button class="lnk" data-act="dlUnack" data-k="${esc(k)}">戻す</button>` : ''}</div>`; }).join('')}${ql}</div>`;
+    return `<div class="dlhr${strong ? ' st' : ' q'}">${IC.flag}<span><b>${esc(x.t)}</b>${DL_BIG.test(x.t) ? '<i class="dlhk">大きな締切</i>' : '<i class="dlhk">優先度：高</i>'}<small class="num">${md(x.d)}・${n === 0 ? '今日' : `あと${n}日`}${n > 0 && net !== n ? `（祝日と年末年始を除くと${net}日）` : ''}${!strong && nm != null ? `・${nm === 0 ? '当日' : `あと${nm}日`}にまた目立たせます` : ''}</small></span>${strong ? `<button class="lnk" data-act="dlAck" data-k="${esc(k)}" title="次の節目まで目立たない表示にします">確認した</button>` : ms && ack ? `<button class="lnk" data-act="dlUnack" data-k="${esc(k)}">戻す</button>` : ''}</div>`; }).join('')}${ql}</div>`;
 }
 function dlBigHtml() {
   const t = today(); if (!DL || DL.day !== t || !DL.up) return '';
-  return dlHeavyHtml() + dlBigMain();
+  return dlHeavyHtml() + (niteOn() ? '' : dlBigMain());   // 夜は今日・明日の締切を「おやすみ前の時間」にまとめて出す 20261222h
 }
 // 今日・明日の締切が大きく出ているときは、秘書メモで同じ締切をくり返さない
 const dlBigOn = () => { try { const c = widCfg(); return c.ids.includes('dlbig') && !c.hide.includes('dlbig') && !!DL && DL.day === today() && DL.up.some(x => x.d === today() || x.d === addD(today(), 1)); } catch (e) { return false; } };
@@ -5750,8 +5757,9 @@ function wearInfo(n = new Date()) {
   const w = j < 0 ? null : { ic: WMO((dl.weather_code || [])[j])[0], hi: (dl.temperature_2m_max || [])[j], lo: (dl.temperature_2m_min || [])[j], pr: (dl.precipitation_probability_max || [])[j] };
   const tips = [], add = [];
   if (w) {
-    if (w.pr >= 50 || w.ic === 'rain' || w.ic === 'thunder') { tips.push(`雨の確率${Math.round(w.pr)}%。傘を持っていきましょう`); add.push('傘'); }
-    else if (w.pr >= 30) { tips.push(`雨の確率${Math.round(w.pr)}%。折りたたみ傘があると安心`); add.push('折りたたみ傘'); }
+    const u = umbLv(w); if (u === 3) { tips.push(`雨の確率${w.pr == null ? 'が高い日' : Math.round(w.pr) + '%'}。傘を持っていきましょう`); add.push('傘'); }
+    else if (u === 2) { tips.push(`雨の確率${Math.round(w.pr)}%。折りたたみ傘があると安心`); add.push('折りたたみ傘'); }
+    else if (u === 1) tips.push(`雨の確率${Math.round(w.pr)}%。折りたたみ傘は任意`);
     if (w.ic === 'snow') tips.push('雪の予報。すべりにくい靴で');
     if (w.lo != null && w.lo <= 5) tips.push(`最低${Math.round(w.lo)}℃。コートと手袋を`);
     else if (w.lo != null && w.lo <= 8) tips.push(`最低${Math.round(w.lo)}℃。コートがあると安心`);
@@ -5880,17 +5888,26 @@ function thawFor(d) {
   const inR = x => { const m = x.match(/([日月火水木金土])曜〜([日月火水木金土])曜/); if (m) { const a = W.indexOf(m[1]), b = W.indexOf(m[2]), i = W.indexOf(c); return i >= a && i <= b; } return x.includes(c + '曜'); };
   return tip.split('、').map(x => x.trim().replace(/と$/, '')).filter(x => x && inR(x));
 }
+// 寝る前の最後の確認：今日までの締切だけ1行。期限切れや先の締切は、夜は並べない。0〜4時は前の日の分 20261222h
+function niteDueHtml() {
+  if (!pass) return ''; const d = lifeDay(), f = fresh('cal'), lab = d === today() ? '今日' : mdS(d);
+  if (!DL || !isSure(f)) return DL && f.busy ? '' : `<div class="ntr na ntdue">${IC.flag}<span>${lab}までの締切は確認できません${DL ? `<small class="muted">（${upAt(DL.at)}時点の内容です）</small>` : ''}</span><button class="m3go" data-act="dlRef">再取得</button></div>`;
+  const xs = dueOpen(d), x = xs[0];
+  if (!x) return dueDoneTx(d) ? `<div class="ntr na ntdue">${IC.check}<span>${lab}までの締切は完了（${dueDoneTx(d)}）</span></div>` : '';
+  const id = m3Id(x.k); return `<div class="ntr ntdue on">${IC.flag}<span>${lab}までで未完了：<b>${pubOn() ? `${xs.length}件` : esc(x.t)}</b>${!pubOn() && xs.length > 1 ? `<small class="muted">（ほか${xs.length - 1}件）</small>` : ''}</span>${id && !pubOn() && navigator.onLine !== false && schPw() ? m3Btns(id, x.t) : ''}</div>`;
+}
 /* 夜モードの上の枠（並びの外。21〜5時） */
 function niteHtml() {
   const s = daySum(lifeDay());   // 0〜5時は前の日のまとめ（支出・ポイント・ふりかえり） 20261222c
   // 21時からは明日の出発・服装・持ち物をいちばん上に。出発の行から持ち物チェックへ1タップ 20261222c
   let prep = '';
   try { const I = wearInfo(), p = depDay(I.d), nn = depNone(p), lab = I.d === today() ? '今日' : '明日', on = bringChk(I.d).filter(x => I.items.includes(x)).length;
-    prep = `<div class="ntp"><div class="ntk">${lab}の準備</div>
-      <button class="ntr" data-act="depOpen" data-v="${I.d}">${IC.clock}<span>${p.tr && tmOk(p.leave) ? `次の出発：${lab} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車${p.ev ? `・${tmJp(p.evTm)}の予定へ` : p.dest ? '・' + esc(p.dest) : ''}）<small class="muted ntw">${esc(depWake(p))}</small>` : nn ? nn.why === 'brk' ? depBrkTx : `${lab}は電車を使わない予定` : `${lab}乗る電車はまだ決まっていません`}</span>${IC.right}</button>
+    const ld = `${lab}（${mdS(I.d)}・${WD_JP[pd(I.d).getDay()]}）`;   // 0時をまたいでも、どの日の話か分かるように日付を添える 20261222h
+    prep = niteDueHtml() + `<div class="ntp"><div class="ntk">${lab}の準備</div>
+      <button class="ntr" data-act="depOpen" data-v="${I.d}">${IC.clock}<span>${p.tr && tmOk(p.leave) ? `次の出発：${ld} <b class="num">${tmJp(p.leave)}</b>（${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車${p.ev ? `・${tmJp(p.evTm)}の予定へ` : p.dest ? '・' + esc(p.dest) : ''}）<small class="muted ntw">${esc(depWake(p))}</small>` : nn ? nn.why === 'brk' ? depBrkTx : `${lab}は電車を使わない予定` : `${lab}乗る電車はまだ決まっていません`}</span>${IC.right}</button>
       ${niteEvHtml(I.d)}
       ${(() => { const th = thawFor(I.d); return th.length ? `<div class="ntr na ntthaw">${IC.chef}<span>寝る前に冷凍庫から冷蔵庫へ：${esc(th.join('、'))}</span></div>` : ''; })()}
-      ${I.tips.length ? `<div class="ntr na">${IC.sun}<span>${esc(I.tips.slice(0, 2).join('・'))}</span></div>` : ''}
+      ${I.w ? `<div class="ntr na">${IC.sun}<span>${lab} <b class="num">${rnd(I.w.hi)}° / ${rnd(I.w.lo)}°</b>${I.w.pr != null ? `・雨 ${rnd(I.w.pr)}%` : ''}${I.tips.length ? '：' + esc(I.tips.slice(0, 2).map(x => x.replace(/^(雨の確率|最低|最高)-?\d+(%|℃)。/, '')).join('・')) : ''}</span></div>` : ''}
       <button class="btn sm pri ntb" data-act="bringGo" data-v="${I.d}">${IC.check}持ち物をチェック（${on ? `${on}/${I.items.length}` : `${I.items.length}つ`}）</button></div>`; } catch (e) { }
   return `<div class="dlbox nite-h" id="niteBox" data-ht="home"><div class="dlh"><b>${IC.moon}おやすみ前の時間</b><span class="muted">${mdS(s.t || lifeDay())}の夜</span><button class="lnk" data-act="niteOff">今夜はやめる</button></div><div class="pad hxp">
     ${prep}${cookAskHtml()}<div class="hxsum">${daySumRows(s, true)}</div>
@@ -6213,6 +6230,11 @@ async function schCall(action, payload) {
   if (!j.ok) throw new Error(j.error === 'auth' ? 'スケジュールのパスワードが違います' : String(j.error || '失敗しました'));
   return j.data;
 }
+const m3Btns = (id, tx) => M3P && M3P.id === id ? '<span class="m3wait">待機中…</span>' : `<button class="m3go" data-act="m3Done" data-id="${esc(id)}" data-t="${esc(tx)}">完了</button><button class="m3go" data-act="m3Post" data-id="${esc(id)}" data-t="${esc(tx)}">延期</button>`;
+// その日が期限のやること。終わったもの／まだのもの 20261222h
+const dueDone = d => ((DL && DL.done) || []).filter(x => x.d === d && !x.ev && !dlIsFun(x.t));
+const dueOpen = d => [...((DL && DL.open) || []).filter(x => x.d === d && !dlIsFun(x.t) && !(S.m3Hide || {})[m3Id(x.k)]), ...((DL && DL.up) || []).filter(x => x.d === d && x.k === 'ev').map(x => ({ k: x.key, t: x.t, d }))];   // カレンダーに入れた締切も
+const dueDoneTx = d => { const xs = dueDone(d); return xs.length && !dueOpen(d).length ? `${pubOn() ? `${xs.length}件` : esc(xs.slice(0, 2).map(x => String(x.t).slice(0, 16)).join('・')) + (xs.length > 2 ? ` ほか${xs.length - 2}件` : '')}` : ''; };
 const m3Id = k => { const s = String(k || ''); return s.startsWith('todo|') && !s.slice(5).includes('|') ? s.slice(5) : ''; };
 function m3Bar(msg) {
   let b = document.getElementById('undoBar');
@@ -6272,7 +6294,7 @@ function todHtml() {
     if (rem.length) ev = rem.slice(0, 6).map((e, i) => `${e.tm ? `<b class="num">${e.tm}</b> ` : ''}${esc(e.t)}${i === 0 ? nm(e) : ''}`).join('、') + (rem.length > 6 ? ` ほか${rem.length - 6}件` : '') + (dn ? `・締切 ${dn}件` : '') + (isSure(fc) ? '' : `<small class="muted">（${upAt(DL.at)}時点）</small>`);   // 予定が多い日も隠さない 20261222c
     else if (!isSure(fc)) { const was = `${upAt(DL.at)}時点では${es.length ? 'このあと予定なし' : '予定なし'}・${ageTx(DL.at)}`; evC = 'bad'; ev = fc.st === 'error' ? `<b class="bad">カレンダーを取得できませんでした</b>（${was}）` : fc.busy ? `今日の予定を確認中…（${was}）` : `<b class="warn">今日の予定は未確認</b>（${was}）`; }   // 最新でないときは「予定はありません」と言い切らない 20261222c
     else { const nx = (DL.ev || []).filter(e => e.d > t).sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || '')))[0]; evC = 'ok';
-      ev = (es.length ? '今日のカレンダーの予定はこのあとありません' : '今日のカレンダーの予定はありません') + (() => { try { const p = depPlan(t); return p && p.tr && !p.off && p.leave && tmMin(p.leave) > n.getHours() * 60 + n.getMinutes() ? `（${p.leave.replace(/^0/, '')}の出発はカレンダーとは別に出しています）` : ''; } catch (e) { return ''; } })() + (dn ? `・締切 ${dn}件` : '') + (nx ? `<small class="muted">${nx.d === addD(t, 1) ? '明日' : md(nx.d)}の予定：${nx.tm ? nx.tm + ' ' : ''}${esc(nx.t)}</small>` : ''); }
+      ev = (es.length ? '今日のカレンダーの予定はこのあとありません' : '今日のカレンダーの予定はありません') + (() => { try { const p = depPlan(t); return p && p.tr && !p.off && p.leave && tmMin(p.leave) > n.getHours() * 60 + n.getMinutes() ? `（${p.leave.replace(/^0/, '')}の出発はカレンダーとは別に出しています）` : ''; } catch (e) { return ''; } })() + (dn ? `・今日までの締切 ${dn}件` : dueDoneTx(t) ? '・今日までの締切は完了' : '') + (nx ? `<small class="muted">${nx.d === addD(t, 1) ? '明日' : md(nx.d)}の予定：${nx.tm ? nx.tm + ' ' : ''}${esc(nx.t)}</small>` : ''); }
     evSt = upSt(DL.at, dlF ? (dlAuth ? 'スケジュールのパスワードが違います' : '取得失敗') : '', 'dlRef', 30 * 60e3);
   }
   // 朝の3行（出発・優先・確認）。新しいカードは足さず、今日のまとめの先頭に置く 20261222c
@@ -6285,13 +6307,14 @@ function todHtml() {
       if (tp.off) v = `今日は電車を使わない設定${nx}`;
       else if (nn && nn.why === 'brk' && p.d !== t) v = `年末年始で、今日は電車を使わない日${nx}`;
       else if (nn && p.d !== t) v = `今日は電車を使わない予定${nn.ev.length && !pub ? `（${esc(nn.ev.map(e => tmJp(e.tm) + ' ' + String(e.t).slice(0, 10)).join('・'))}）` : ''}${nx}`;
-      else if (p.tr) v = `${p.d === t ? '' : p.d === addD(t, 1) ? '明日 ' : md(p.d) + ' '}<b class="num">${tmJp(p.leave)}</b>に家を出る → ${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車（${p.ev ? (pub ? '予定' : esc(String(p.evT || '予定').slice(0, 12))) : '通学' + (p.dest ? '・' + esc(p.dest) : '')}）`;
+      else if (p.tr) v = `${p.d === t ? '' : p.d === addD(t, 1) ? '明日 ' : md(p.d) + ' '}<b class="num">${tmJp(p.leave)}</b>に家を出る → ${tmJp(p.tr)}${p.ev ? 'ごろ' : ''}の電車（${p.ev ? (pub ? '予定' : esc(String(p.evT || '予定').slice(0, 12))) : (p.own ? '自分で入れた電車' : 'いつもの電車') + (p.dest ? '・' + esc(p.dest) : '')}）`;
       else v = '出発の予定はありません';
       const unsure = !isSure(fc) && !!p.ev && !tp.off;   // 予定から決まる出発だけ「要再確認」。定例の通学と「電車を使わない」設定は予定がなくても消さない
       if (unsure) v = `<b class="warn">要再確認</b>：${v}<small class="muted">（予定は${DL ? upAt(DL.at) + '時点' : '未取得'}）</small>`;
       else if (!isSure(fc) && DL && !tp.off) v += `<small class="muted">（予定は${upAt(DL.at)}時点）</small>`;
-      if (ft.st === 'expired' || ft.st === 'error') v += `<small class="muted">・運行情報は未確認${ft.at ? `（${upAt(ft.at)}）` : ''}</small>`;
-      L.push(['出発', v, '@' + (p.d || t), unsure ? ['再取得', 'dlRef'] : null]);
+      const tiBad = (ft.st === 'expired' || ft.st === 'error') && p.d === t && !!p.tr;   // 今日これから乗るときだけ。明日の電車なら、いまの運行情報は要らない 20261222h
+      if (tiBad) v += `<small class="muted">・運行情報は未確認${ft.at ? `（${tiAt()}）` : ''}</small>`;
+      L.push(['出発', v, '@' + (p.d || t), unsure ? ['再取得', 'dlRef'] : tiBad ? (/iPhone/.test(navigator.userAgent || '') ? ['運行情報を更新', 'tiRun', TI_SC] : ['読み直す', 'tiRef']) : null]);
     } catch (e) { }
     try {
       let v, act = null, extra = '';
@@ -6302,10 +6325,10 @@ function todHtml() {
         const why = st ? '★を付けたもの' : td ? '今日が期限' : ov ? `${Math.round((pd(t) - pd(ov.d)) / 864e5)}日すぎ` : nxt ? '2日以内' : '';
         const tgt = st ? { id: m3Id(st.k), t: st.t } : td ? { id: m3Id(td.key), t: td.t } : ov ? { id: m3Id(ov.k), t: ov.t } : nxt ? { id: m3Id(nxt.key), t: nxt.t } : null;
         if (pub) v = `今日まで ${up.filter(x => x.d === t).length}件・期限切れ ${DL.over || 0}件<small class="muted">（人前モード中は名前を隠しています）</small>`;
-        else v = st ? `★ ${esc(st.t)}${st.d ? `（${st.d === t ? '今日' : md(st.d)}まで）` : ''}` : td ? `今日まで：${esc(td.t)}${td.tm ? ' ' + td.tm : ''}` : ov ? `期限切れ：${esc(ov.t)}${DL.over > 1 ? `<small class="muted">（ほか${DL.over - 1}件）</small>` : ''}` : nxt ? `${nxt.d === addD(t, 1) ? '明日' : md(nxt.d)}まで：${esc(nxt.t)}` : sure ? '急ぎの締切はありません' : '<b class="warn">急ぎの締切は未確認</b>';
+        else v = st ? `★ ${esc(st.t)}${st.d ? `（${st.d === t ? '今日' : md(st.d)}まで）` : ''}` : td ? `今日まで：${esc(td.t)}${td.tm ? ' ' + td.tm : ''}` : ov ? `期限切れ：${esc(ov.t)}${DL.over > 1 ? `<small class="muted">（ほか${DL.over - 1}件）</small>` : ''}` : nxt ? `${nxt.d === addD(t, 1) ? '明日' : md(nxt.d)}まで：${esc(nxt.t)}` : sure ? dueDoneTx(t) ? `今日までの締切は完了<small class="muted">（${dueDoneTx(t)}）</small>` : '急ぎの締切はありません' : '<b class="warn">急ぎの締切は未確認</b>';
         if (why && !pub) v += `<small class="muted">（${why}）</small>`;
         if (!sure) { v += `<small class="muted">（${upAt(DL.at)}時点・${ageTx(DL.at)}${tgt && tgt.id ? '・完了と延期は取り直すと使えます' : ''}）</small>`; act = fc.busy ? null : ['再取得', 'dlRef']; }
-        else if (tgt && tgt.id && !fc.busy && navigator.onLine !== false && schPw()) extra = M3P && M3P.id === tgt.id ? '<span class="m3wait">待機中…</span>' : `<button class="m3go" data-act="m3Done" data-id="${esc(tgt.id)}" data-t="${esc(tgt.t)}">完了</button><button class="m3go" data-act="m3Post" data-id="${esc(tgt.id)}" data-t="${esc(tgt.t)}">延期</button>`;
+        else if (tgt && tgt.id && !fc.busy && navigator.onLine !== false && schPw()) extra = m3Btns(tgt.id, tgt.t);
       }
       L.push(['優先', v, SCHEDULE_URL, act, extra]);
     } catch (e) { }
@@ -6316,9 +6339,11 @@ function todHtml() {
       else { v = k ? `判断待ちの提案：<b class="num">${k}</b>件<small class="muted">（最終同期 ${fs.at ? upAt(fs.at) : '-'}）</small>` : `<b class="warn">判断待ちは未確認</b><small class="muted">（最終同期 ${fs.at ? upAt(fs.at) : '-'}・この端末では0件）</small>`; act = ['同期する', 'syncGo']; }
       L.push(['確認', v, '!propGo', act]);
     } catch (e) { }
+    // 夜は上の「おやすみ前の時間」に、出発・予定・今日までの締切・持ち物がそろっているので重ねない。判断待ちの提案があるときだけ残す 20261222h
+    if (niteOn(n)) { let k = 0; try { k = propNew(); } catch (e) { } L.splice(0, L.length, ...L.filter(x => x[0] === '確認' && k)); }
     const r3 = ([k, v, u, act, extra]) => { const inner = `<span class="m3k">${k}</span><span class="m3v">${v}</span>`;
       const main = u[0] === '@' ? `<button class="m3m" data-act="depOpen" data-v="${u.slice(1)}">${inner}</button>` : u[0] === '!' ? `<button class="m3m" data-act="${u.slice(1)}">${inner}</button>` : `<a class="m3m" href="${u}" target="_blank" rel="noopener">${inner}</a>`;
-      return `<div class="m3r">${main}${extra || ''}${act ? `<button class="m3go" data-act="${act[1]}">${act[0]}</button>` : ''}</div>`; };
+      return `<div class="m3r">${main}${extra || ''}${act ? act[2] ? `<a class="m3go" href="${act[2]}" data-act="${act[1]}">${act[0]}</a>` : `<button class="m3go" data-act="${act[1]}">${act[0]}</button>` : ''}</div>`; };
     return L.length ? `<div class="m3" aria-label="朝の3行">${L.map(r3).join('')}</div>` : '';
   })();
   const vid = !niteOn(n) && hqAct(n) && typeof hqVidBtn === 'function' ? hqVidBtn() : '';   // 夜は上の「おやすみ前の時間」にあるので出さない 20261222c
@@ -7861,6 +7886,12 @@ $('#loginBtn').onclick = doLogin;
 $('#pwIn').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
 $('#localBtn').onclick = useLocal;
 let started = false;
+// 開いたままの画面も、日付や時間帯（5時・11時・17時・18時・19時・21時）が変わったら描き直す。0時に前の日のまま残さない 20261222h
+let dayK = '';
+function dayTick() {
+  const h = new Date().getHours(), k = `${today()}|${[5, 11, 17, 18, 19, 21].filter(x => h >= x).length}`; if (k === dayK) return;
+  const first = !dayK; dayK = k; if (first) return; loadDl(); loadWx(); if (route() === 'home') softRender();
+}
 /* 「ショートカットで更新」を押して戻ってきたら、届いた分を少し待ってからもう一度読む */
 let hkWait = 0;
 function start() {
@@ -7871,7 +7902,8 @@ function start() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); loadDl(); loadTi(Date.now() - tiWait < 10 * 60e3); loadDia(); if (route() === 'home') render();
     if (Date.now() - tiWait < 10 * 60e3) { tiWait = 0; [3e3, 8e3].forEach(ms => setTimeout(() => loadTi(true), ms)); }
     if (Date.now() - hkWait < 10 * 60e3) { hkWait = 0; [3e3, 8e3, 15e3].forEach(ms => setTimeout(() => sync(), ms)); } } });
-  setInterval(() => { sync(); if (!document.hidden) loadWx(); }, 5 * 60e3);   // 天気も開いている間は30分ごとに取り直す 20261222c
+  setInterval(() => { sync(); if (!document.hidden) { loadWx(); loadDl(); if (tiNeed()) loadTi(); } }, 5 * 60e3);   // 予定と、乗る前の運行情報も 20261222h
+  dayTick(); setInterval(() => { if (!document.hidden) dayTick(); }, 30e3);   // 天気も開いている間は30分ごとに取り直す 20261222c
   const offl = () => { const b = $('#offl'); if (b) b.classList.toggle('hidden', navigator.onLine !== false); };
   window.addEventListener('offline', offl);
   window.addEventListener('online', () => { offl(); sync(); loadWx(true); if (route() === 'home') loadDl(); });
