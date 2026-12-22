@@ -112,10 +112,10 @@ function aicCard(s, J) {
 const aicBox = (n, l, sub, cls, tgt) => `<button class="aics ${cls}" data-act="aicGo" data-v="${tgt}"><b class="num">${n}</b><span>${l}</span><small class="aicp">${sub}</small></button>`;
 function aicView() {
   const head = hd('AI管制室', pubBtn()), hero = heroX('AI CONTROL CENTER', 'AI管制室', '利用枠・リセット時刻・担当作業');
-  if (!pass) return head + `<div class="page" id="ai">${hero}<div class="card" style="margin-top:12px"><div class="empty">ログインすると、自分の記録を表示します</div></div></div>`;
+  if (!pass) return head + `<div class="page" id="aicPage">${hero}<div class="card" style="margin-top:12px"><div class="empty">ログインすると、自分の記録を表示します</div></div></div>`;
   const D = aicSum(), J = D.J, act = J.filter(j => j.st !== 'done'), done = J.filter(j => j.st === 'done'), ns = xs => xs.map(s => s.nm).join('・');
   const sec = (l, side = '') => `<div class="sec"><h3>${l}</h3>${side}</div>`, plan = D.on.filter(s => !s.api && !s.via), api = D.on.filter(s => s.api || s.via), hid = AIC.filter(s => aicCfg(s.k).hide);
-  return head + `<div class="page aicpage" id="ai">${hero}
+  return head + `<div class="page aicpage" id="aicPage">${hero}
     <div class="aicsum">${aicBox(D.yes.length, '利用可能', D.yes.length ? esc(ns(D.yes)) : `未確認 ${D.unk.length}`, 'g', 'plan')}${aicBox(D.low.length, '残りが少ない枠', D.low.length ? esc(D.low.map(o => o.s.nm).filter((x, i, a) => a.indexOf(x) === i).join('・')) : '20%以下の記録なし', D.low.some(o => o.x.lv === 'r') ? 'r' : D.low.length ? 'y' : '', D.low[0] ? D.low[0].s.k : 'plan')}${aicBox(D.run.length, '稼働中の作業', D.run[0] ? esc(D.run[0].ti) : 'なし', '', 'jobs')}${aicBox(D.ask.length, '承認待ち', D.ask[0] ? esc(D.ask[0].ti) : 'なし', D.ask.length ? 'y' : '', 'jobs')}</div>
     ${D.unk.length || D.no.length ? `<p class="aicun muted">${[D.no.length ? `使えない・停止中：${esc(ns(D.no))}` : '', D.unk.length ? `未確認：${esc(ns(D.unk))}` : ''].filter(Boolean).join('　')}</p>` : ''}
     <div id="aic-jobs">${sec('担当作業', `<button class="lnk" data-act="aicJob">作業を足す</button>`)}
@@ -134,7 +134,7 @@ function aicRecSheet(k) {
   const s = aicSv(k), W = aicWins(k), cnt = s.md === 'cnt', md = S.aicMd && S.aicMd[k] || s.md;
   openSheet(`${aicH(`${esc(s.nm)}の残りを記録`)}<p class="muted" style="margin:0 0 10px">${esc(s.path)} の数字を写します。空欄の枠は変えません。時刻は日本時間です。</p>
     ${cnt ? '' : `<div class="chips aicmd" role="radiogroup" aria-label="数字の種類"><label class="chip"><input type="radio" name="aicM" value="left"${md !== 'used' ? ' checked' : ''}>残り%を入れる</label><label class="chip"><input type="radio" name="aicM" value="used"${md === 'used' ? ' checked' : ''}>使った%を入れる</label></div>`}
-    ${W.map((q, i) => { const r = q.r || {}, x = aicQ(q), rs = r.reset > Date.now() ? r.reset : 0; return `<div class="card aicf" data-i="${i}"><div class="pad"><div class="aicfh"><b>${esc(q.lb)}</b><span class="muted num">${x.st === 'ok' ? `いま 残り ${aicPct(x.left)}` : '未確認'}</span></div>
+    ${W.map((q, i) => { const r = q.r || {}, x = aicQ(q), rs = r.reset > Date.now() ? r.reset : 0; return `<div class="card aicf" data-i="${i}"><div class="pad"><div class="aicfh"><b>${esc(q.lb)}</b><span class="muted num aicp">${x.st === 'ok' ? `いま 残り ${aicPct(x.left)}` : '未確認'}</span></div>
       ${cnt ? `<div class="aicf2"><label class="f"><span>使った回数</span><input data-f="n" type="number" inputmode="numeric" min="0" step="1"></label><label class="f"><span>上限の回数</span><input data-f="cap" type="number" inputmode="numeric" min="1" step="1" value="${esc(r.cap || '')}"></label></div>`
         : `<label class="f"><span>数字（%）</span><input data-f="v" type="number" inputmode="decimal" min="0" max="100" step="0.1"></label>`}
       <label class="f"><span>次のリセット（日時）</span><input data-f="rs" type="datetime-local" value="${aicIn(rs)}"></label>

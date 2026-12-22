@@ -1,5 +1,6 @@
 /* AI管制室（#ai とホームの #aiBox） */
-.aicpage{max-width:1100px}
+.page.aicpage{max-width:1100px}
+.hd .pubt{display:none}.hd .pubb.on{padding:0;width:40px;display:grid}
 .aicsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 16px 0}
 .aics{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);min-width:0}
 .aics b{font-size:24px;line-height:1.15}.aics span{font-size:12.5px;font-weight:700}.aics small{font-size:11.5px;color:var(--sub);width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -27,12 +28,12 @@
 .aicl{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--acc);font-weight:600;font-size:13px}.aicl svg{width:16px;height:16px}.aicl span{display:flex;flex-direction:column;min-width:0}.aicl small{font-weight:400;overflow-wrap:anywhere}
 .aicnt{margin-top:8px;font-size:11.5px;line-height:1.65}.aicnt a{color:var(--acc);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .aicdn{margin-top:10px}.aicdn summary{margin:0 18px 8px;font-size:13px;color:var(--sub);cursor:pointer}
-.aicmd{padding:0 0 12px}.aicmd input{margin:0 6px 0 0}.aicf{margin:0 0 12px}.aicf .f{margin-bottom:10px}.aicfh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:8px}
+.chips.aicmd{padding:0 0 12px}.aicmd input{margin:0 6px 0 0}.card.aicf{margin:0 0 12px}.aicf .f{margin-bottom:10px}.aicfh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:8px}
 .aicf2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.aicf input,#aicAt{min-width:0;font-size:16px}
 .aicf .lnk{color:var(--acc);font-size:12.5px;font-weight:600;padding:4px 0}.aicf .aicdel{color:var(--red);margin-left:auto}
 .aicck{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px}.aicck input{width:18px;height:18px}
 .aichm{display:flex;flex-direction:column;gap:2px}.aichr{display:flex;align-items:center;gap:9px;min-height:34px;font-size:13.5px;color:inherit}.aichr>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aichr>small{flex:none}.aichr .aicst{min-width:66px;text-align:center}
 /* 人前モード：残量・プラン・作業の名前をぼかす */
-.pubm #ai .aicp,.pubm #aiBox .aicp{filter:blur(6px);-webkit-user-select:none;user-select:none}.pubm #ai .aicb i{visibility:hidden}.pubm #ai .aicq.y .aicqh b,.pubm #ai .aicq.r .aicqh b{color:inherit}
+.pubm .aicp{filter:blur(6px);-webkit-user-select:none;user-select:none}.pubm #aicPage .aicb i{visibility:hidden}.pubm #aicPage .aicq.y .aicqh b,.pubm #aicPage .aicq.r .aicqh b{color:inherit}
 @media(min-width:760px){.aicsum{grid-template-columns:repeat(4,minmax(0,1fr))}.aicg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1080px){.aicg{grid-template-columns:repeat(3,minmax(0,1fr))}}
