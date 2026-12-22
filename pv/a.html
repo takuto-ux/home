@@ -1402,5 +1402,5 @@ a.m3go{text-decoration:none}
 <script src="code.js?v=20261222j"></script>
 <script src="aictl.js?v=20261222j"></script>
 <script src="pv/app.js"></script>
-</body>
+<div id="dbg" style="position:fixed;left:0;right:0;top:0;z-index:999;background:#fff;color:#c00;font:12px monospace;white-space:pre-wrap"></div><script>const DE=[];const L0=loadWx;let WN=0;loadWx=function(f){WN++;DE.push('W'+hhmm(Date.now())+(wxBusy?'busy':'')+(S.wx?S.wx.day.slice(8):'-')+today().slice(8));return L0(f)};addEventListener('error',e=>DE.push('E:'+e.message));addEventListener('unhandledrejection',e=>DE.push('R:'+(e.reason&&e.reason.message)));setInterval(()=>{document.getElementById('dbg').textContent=['wx',wxBusy,S.wx&&S.wx.day,S.wx&&hhmm(S.wx.at),S.wxErr,'k',dayK,'p',dayPend,dayPart,'n',WN,'hid',document.hidden,DE.slice(-9).join(' ; ')].join(' ')},500)</script></body>
 </html>
