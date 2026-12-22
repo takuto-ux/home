@@ -1336,7 +1336,7 @@ p,.muted,.dks,.dkwarn{text-wrap:pretty;word-break:auto-phrase}
 .tile .tn{word-break:keep-all;overflow-wrap:anywhere}
 .tile .te,.tile .te.tel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.08em}
 .tile .th>div:last-child{min-width:0}
-.tilew .tile .te{max-width:calc(100% - 4px)}#bbsTile .te{padding-right:66px}
+.tilew .tile .te{max-width:calc(100% - 4px)}#bbsTile .te{visibility:hidden}#bbsTile .tbtn{top:5px;right:8px;gap:4px}#bbsTile .tbtn .icb{width:28px;height:28px;position:relative}#bbsTile .tbtn .icb::after{content:"";position:absolute;inset:-5px -2px}
 /* カードの本文：決めた行数より下の行が途中まで見えるのを直す */
 .tile .tb{flex:0 1 auto;margin-bottom:auto}
 .tile[data-r=health] .tb,.tile[data-r=food] .tb,.tile[data-r=room] .tb{-webkit-line-clamp:3}
@@ -1357,6 +1357,8 @@ p,.muted,.dks,.dkwarn{text-wrap:pretty;word-break:auto-phrase}
 @media (max-width:979px){#home .dash{grid-template-columns:repeat(2,minmax(0,1fr))}#home .dash>.col>*{min-width:0}}
 @media (max-width:430px){.hbr{grid-template-columns:minmax(64px,1fr) repeat(7,minmax(0,28px)) 26px;gap:3px}.hbc{width:100%;height:28px}}
 .hbr>span small{font-size:10.5px}
+@media (max-width:430px){.tile[data-r=sched] .tn{font-size:13.5px;letter-spacing:0}.tile[data-r=desk] .tn{font-size:12.5px;letter-spacing:0}}
+.fxt{flex-wrap:wrap}.fxt b{white-space:nowrap}
 /* 小さすぎる文字 */
 #home .wxh>div small.pr{font-size:11.5px;color:#9accb7}.htabs button{font-size:11px}
 #home .orbwrap .trl .trdup{color:#b7d1c4}
