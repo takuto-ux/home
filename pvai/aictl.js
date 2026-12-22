@@ -98,7 +98,7 @@ function aicCard(s, J) {
   const ref = s.via ? aicSv(aicVia()) : null, sh = !s.via && s.uses.length > 1 && s.w.length;
   const add = !s.via && (s.api || !s.w.length || W.some(q => q.cu));
   return `<div class="card aicc" id="aic-${s.k}"><div class="pad">
-    <div class="aich"><i class="aiclg" style="background:${s.c}">${s.ab}</i><div class="aicn"><b>${esc(s.nm)}</b><small class="muted">${s.uses.length > 1 ? s.uses.join('・') : s.api ? '使った分だけの料金（月額とは別）' : ref ? `${esc(ref.nm)}の枠を使う` : ''}</small></div><i class="aicst ${st[0]}">${st[1]}</i></div>
+    <div class="aich"><i class="aiclg" style="background:${s.c}">${s.ab}</i><div class="aicn"><b>${esc(s.nm)}</b><small class="muted">${s.uses.length > 1 ? s.uses.join('・') : s.api ? '月額プランとは別の枠' : ref ? `${esc(ref.nm)}の枠を使う` : ''}</small></div><i class="aicst ${st[0]}">${st[1]}</i></div>
     <dl class="aicd"><dt>プラン</dt><dd class="aicp">${c.plan ? esc(c.plan) : '<span class="muted">未確認</span>'}</dd><dt>使えるモデル</dt><dd class="aicp">${c.models ? esc(c.models) : '<span class="muted">未確認</span>'}</dd></dl>
     ${sh ? `<div class="aicsh">${IC.link || ''}${s.uses.join('・')}で1つの枠</div>` : ref ? `<div class="aicsh">${IC.link || ''}${esc(ref.nm)}と同じ枠（ここでは数えません）</div>` : ''}
     ${W.length ? W.map(aicRow).join('') : `<div class="aicq u"><div class="aicqh"><span>${s.api || (ref && ref.api) ? 'モデルごとの枠' : '利用枠'}</span><b>未確認</b></div><div class="aicb"></div><div class="aicqs"><span>${s.api || (ref && ref.api) ? 'Gemini APIの「モデルを足す」で記録できます' : '画面に出ている枠を「枠を足す」で記録できます'}</span></div></div>`}
@@ -201,7 +201,7 @@ const AIC_ANY = () => recs('health').some(r => (r.t === 'aiq' && r.left != null)
 function aicHome() {
   if (!pass) return '';
   if (!AIC_ANY()) return hxEmpty('ctl', 'AI管制室', '利用枠と担当作業を記録できます', '#ai');
-  const D = aicSum(), low = D.low.slice(0, 3), jr = (xs, l, c) => `<a class="aichr" href="#ai"><i class="aicst ${c}">${l}</i>${xs.length ? `<span class="aicp">${esc(xs[0].ti)}<small class="muted">（${esc(aicNm(xs[0]))}）</small></span>${xs.length > 1 ? `<small class="muted num">ほか${xs.length - 1}件</small>` : ''}` : '<span class="muted">なし</span>'}</a>`;
+  const D = aicSum(), low = D.low.slice(0, 3), jr = (xs, l, c) => `<a class="aichr" href="#ai"><i class="aicst ${c}">${l}</i>${xs.length ? `<span class="aicp">${esc(xs[0].ti)}</span><small class="muted num">${esc(aicNm(xs[0]))}${xs.length > 1 ? `・ほか${xs.length - 1}件` : ''}</small>` : '<span class="muted">なし</span>'}</a>`;
   return hxHead('ctl', 'AI管制室', '<a class="lnk" href="#ai">開く</a>') + `<div class="pad hxp aichm">
     <a class="aichr" href="#ai"><i class="aicst idle">利用可能</i><span class="aicp">${D.yes.length ? esc(D.yes.map(s => s.nm).join('・')) : '<span class="muted">確認できたAIはありません</span>'}</span>${D.unk.length ? `<small class="muted num">未確認 ${D.unk.length}</small>` : ''}</a>
     ${low.length ? low.map(o => `<a class="aichr" href="#ai"><i class="aicst ${o.x.lv === 'r' ? 'stop' : 'ask'}">残り少</i><span class="aicp">${esc(o.s.nm)} ${esc(o.q.lb)} <b class="num">${aicPct(o.x.left)}</b></span>${o.x.reset ? `<small class="muted num">${aicFmt(o.x.reset)}</small>` : ''}</a>`).join('') + (D.low.length > 3 ? `<small class="muted">ほか${D.low.length - 3}つの枠</small>` : '') : '<a class="aichr" href="#ai"><i class="aicst">残り少</i><span class="muted">20%以下の記録はありません</span></a>'}
