@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261223a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261223b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -7888,7 +7888,7 @@ $('#pwIn').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
 $('#localBtn').onclick = useLocal;
 let started = false;
 // 開いたままの画面も、日付や時間帯（5時・11時・17時・18時・19時・21時）が変わったら描き直す。0時に前の日のまま残さない 20261222h
-// 20261223a 30秒ごとの確認だと時計だけ先に進むので、1秒ごとに見る。入力中などですぐ描き直せないときも忘れず、空いたらすぐ描き直す
+// 20261223b 30秒ごとの確認だと時計だけ先に進むので、1秒ごとに見る。入力中などですぐ描き直せないときも忘れず、空いたらすぐ描き直す
 let dayK = '', dayPend = 0, dayPart = 0, dayTry = 0;
 const inDirty = () => [...$('#app').querySelectorAll('input[id],textarea[id]')].filter(e => !/^(checkbox|radio|file|range|hidden|button|submit)$/.test(e.type) && e.value !== e.defaultValue);
 // 書きかけの文字と、開いた夜のニュースを引き継いで描き直す
