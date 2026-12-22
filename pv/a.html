@@ -1352,6 +1352,11 @@ p,.muted,.dks,.dkwarn{text-wrap:pretty;word-break:auto-phrase}
 /* 入力欄の見た目・棒と次の見出しの間 */
 .memi input{padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-size:16px;min-width:0;outline:none}.memi input:focus{border-color:var(--g2);box-shadow:0 0 0 3px rgba(0,112,79,.14)}
 .pg+.pg{margin-top:10px}
+[data-theme=dark] .pgb i{background:#2f9d6c}
+/* スマホ幅：2列の幅を同じに。習慣の表は、右端の今日と「連続」が切れないように詰める */
+@media (max-width:979px){#home .dash{grid-template-columns:repeat(2,minmax(0,1fr))}#home .dash>.col>*{min-width:0}}
+@media (max-width:430px){.hbr{grid-template-columns:minmax(64px,1fr) repeat(7,minmax(0,28px)) 26px;gap:3px}.hbc{width:100%;height:28px}}
+.hbr>span small{font-size:10.5px}
 /* 小さすぎる文字 */
 #home .wxh>div small.pr{font-size:11.5px;color:#9accb7}.htabs button{font-size:11px}
 #home .orbwrap .trl .trdup{color:#b7d1c4}
