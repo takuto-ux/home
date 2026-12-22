@@ -277,7 +277,7 @@ async function sync() {
       if (syncBuyExp()) changed = true;
       kkSoon(2000);
       setSync(pendingCount() ? 'wait' : 'ok');
-      if (changed) softRender();
+      if (changed) bgRender();
       // 同期の途中で増えた変更は、次の5分を待たずにすぐ送る（同じ物を送り続けないよう、この同期の開始後に増えた分だけ） 20261222d
       if (KEYS.some(k => Object.values(PEND[k]).some(r => r && (r.u || 0) >= S.syncT0))) { clearTimeout(pushT); pushT = setTimeout(sync, 800); }
       return true;
@@ -486,7 +486,7 @@ async function loadNews(cat, force) {
   // 10秒で打ち切りの表示になったあとの「再試行」は、前の通信を待たずにやり直せる
   if ((S.newsBusy[cat] && !(force && S.newsSlow[cat])) || (!force && Date.now() - (S.newsTry[cat] || 0) < 60e3)) return;
   const tok = S.newsTry[cat] = Date.now(); S.newsBusy[cat] = tok; S.newsSlow[cat] = 0;
-  const slow = setTimeout(() => { if (S.newsBusy[cat] === tok) { S.newsSlow[cat] = 1; badgeRe(); if (route() === 'news' || route() === 'home') softRender(); } }, SRC_TO);
+  const slow = setTimeout(() => { if (S.newsBusy[cat] === tok) { S.newsSlow[cat] = 1; badgeRe(); if (route() === 'news' || route() === 'home') bgRender(); } }, SRC_TO);
   let ok = false;
   try {
     const r = await Promise.race([api('news', { cat }), new Promise((_, no) => setTimeout(() => no(new Error('時間内に返事がありませんでした')), 45e3))]);
@@ -496,7 +496,7 @@ async function loadNews(cat, force) {
   } catch (e) { if (!S.newsBusy[cat] || S.newsBusy[cat] === tok) { const m = String(e && e.message || e); S.newsE[cat] = /bad cat|unknown action/.test(m) ? 'Apps Script が古い版のため読めません（PCで更新が必要）' : 'ニュースを取得できませんでした（' + m + '）'; errLog('ニュース（' + cat + '）', m); } }
   finally { clearTimeout(slow); if (S.newsBusy[cat] === tok) { delete S.newsBusy[cat]; S.newsSlow[cat] = 0; } }
   badgeRe();
-  if (route() === 'news' || route() === 'home') softRender();
+  if (route() === 'news' || route() === 'home') bgRender();
   return ok ? 'ok' : 'fail';
 }
 /* 読み込み中・失敗・空のときの表示（カテゴリごと。失敗したら「もう一度」） */
@@ -1242,7 +1242,7 @@ async function kkSync() {
     if (er.code === 'auth') localStorage.removeItem('kk_pass');
   } finally { kkState.busy = false; }
   if (n) { Object.values(KKR.m).forEach(c => { c.at = 0; }); Object.values(KKR.s).forEach(c => { c.at = 0; }); }
-  if (n && ['kakei', 'home'].includes(route())) softRender();
+  if (n && ['kakei', 'home'].includes(route())) bgRender();
   return n;
 }
 /* ===== 家計簿アプリのデータを読む（読むだけ。この端末にだけ控えを置く hm_kk_c。ホームの同期には載せない） ===== */
@@ -1257,7 +1257,7 @@ function kkLoadMonth(m, force) {
   KKL.m[m] = 1;
   kkApi('list', { month: m }).then(j => { KKR.m[m] = { at: Date.now(), recs: j.records || [] }; KKL.err = ''; kkSave(); })
     .catch(e => { KKL.err = e.code === 'auth' ? '家計簿アプリのパスワードが変わったようです。入れ直してください' : '家計簿アプリから読めませんでした（' + e.message + '）'; if (e.code === 'auth') localStorage.removeItem('kk_pass'); })
-    .finally(() => { delete KKL.m[m]; if (['kakei', 'home', 'review', 'room'].includes(route())) softRender(); });
+    .finally(() => { delete KKL.m[m]; if (['kakei', 'home', 'review', 'room'].includes(route())) bgRender(); });
 }
 function kkLoadSum(m) {
   if (!kkPass() || KKL.s[m]) return;
@@ -7888,11 +7888,36 @@ $('#pwIn').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
 $('#localBtn').onclick = useLocal;
 let started = false;
 // 開いたままの画面も、日付や時間帯（5時・11時・17時・18時・19時・21時）が変わったら描き直す。0時に前の日のまま残さない 20261222h
-let dayK = '';
-function dayTick() {
-  const h = new Date().getHours(), k = `${today()}|${[5, 11, 17, 18, 19, 21].filter(x => h >= x).length}`; if (k === dayK) return;
-  const first = !dayK; dayK = k; if (first) return; loadDl(); loadWx(); if (route() === 'home') softRender();
+// 20261223a 30秒ごとの確認だと時計だけ先に進むので、1秒ごとに見る。入力中などですぐ描き直せないときも忘れず、空いたらすぐ描き直す
+let dayK = '', dayPend = 0, dayPart = 0, dayTry = 0;
+const inDirty = () => [...$('#app').querySelectorAll('input[id],textarea[id]')].filter(e => !/^(checkbox|radio|file|range|hidden|button|submit)$/.test(e.type) && e.value !== e.defaultValue);
+// 書きかけの文字と、開いた夜のニュースを引き継いで描き直す
+function keepIn(fn) {
+  const R = inDirty().map(e => [e.id, e.value]), nt = $('.ntnews'), op = !!(nt && nt.open), y = window.scrollY || 0; fn();
+  R.forEach(([k, v]) => { const e = document.getElementById(k); if (e && e.value === e.defaultValue) e.value = v; }); if (op && $('.ntnews')) $('.ntnews').open = true; if (y && window.scrollY !== y) window.scrollTo(0, y);
 }
+const bgRender = () => keepIn(softRender);   // 同期やニュースが届いて裏で描き直すとき
+const inBusy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && $('#app').contains(a)) || !$('#sheet').classList.contains('hidden') || Date.now() - (LS.touchAt || 0) < 1000; };
+function dayPaint() {
+  const busy = inBusy(); if (busy && dayPart) return false;
+  if (route() !== 'home') { if (busy || inDirty().length) return false; const y = window.scrollY || 0; render(); if (y) window.scrollTo(0, y); return true; }
+  const D = inDirty(), t = document.createElement('template'); if (!busy || !dayPart) t.innerHTML = VIEWS.home();
+  if (!busy && D.every(e => t.content.getElementById(e.id))) { keepIn(render); return true; }   // 書きかけの欄が消えてしまうときは、空くまで待つ
+  if (dayPart) return false; dayPart = 1;
+  // 入力の途中・画面を開いている間は、書いている場所を含まないカードだけ先に新しくする
+  const keep = e => e.contains(document.activeElement) || D.some(x => e.contains(x));
+  document.querySelectorAll('#home > [id]').forEach(e => { const n = t.content.getElementById(e.id); if (n && !keep(e)) e.replaceWith(n); });
+  const a = [...document.querySelectorAll('#home .dash .tile')], b = [...t.content.querySelectorAll('.dash .tile')]; if (a.length === b.length) a.forEach((e, k) => { if (!keep(e)) e.replaceWith(b[k]); });
+  dlPaint(); updWx(); return false;
+}
+function dayTick() {
+  const h = new Date().getHours(), k = `${today()}|${[5, 11, 17, 18, 19, 21].filter(x => h >= x).length}`;
+  if (k !== dayK) { const old = dayK; dayK = k; if (old) { if (old.slice(0, 10) !== k.slice(0, 10)) { dayPend = 2; dayTry = 0; loadDia(); rmLoadDiary(); } else if (!dayPend) dayPend = route() === 'home' ? 1 : 0; dayPart = 0; loadDl(); loadWx(); } }
+  // 日付が変わる瞬間に読み込み中だった予定は前の日の分なので、今日の分を取り直す
+  if (pass && DL && DL.day !== today() && !dlBusy && Date.now() - dayTry > 60e3) { dayTry = Date.now(); loadDl(); }
+  if (dayPend && (dayPend === 2 || route() === 'home') && dayPaint()) dayPend = dayPart = 0;
+}
+const dayBack = () => { if (route() === 'home' && !dayPend) { dayPend = 1; dayPart = 0; } dayTick(); };   // 裏に置いた画面・スリープから戻ったとき
 /* 「ショートカットで更新」を押して戻ってきたら、届いた分を少し待ってからもう一度読む */
 let hkWait = 0;
 function start() {
@@ -7900,11 +7925,11 @@ function start() {
   if (started) { render(); return; }
   started = true; render();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') rmBgmStop(); else if (route() === 'room') rmBgmArm(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); loadDl(); loadTi(Date.now() - tiWait < 10 * 60e3); loadDia(); if (route() === 'home') render();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); loadDl(); loadTi(Date.now() - tiWait < 10 * 60e3); loadDia(); dayBack();
     if (Date.now() - tiWait < 10 * 60e3) { tiWait = 0; [3e3, 8e3].forEach(ms => setTimeout(() => loadTi(true), ms)); }
     if (Date.now() - hkWait < 10 * 60e3) { hkWait = 0; [3e3, 8e3, 15e3].forEach(ms => setTimeout(() => sync(), ms)); } } });
   setInterval(() => { sync(); if (!document.hidden) { loadWx(); loadDl(); if (tiNeed()) loadTi(); } }, 5 * 60e3);   // 予定と、乗る前の運行情報も 20261222h
-  dayTick(); setInterval(() => { if (!document.hidden) dayTick(); }, 30e3);   // 天気も開いている間は30分ごとに取り直す 20261222c
+  dayTick(); setInterval(() => { if (!document.hidden) dayTick(); }, 1000); window.addEventListener('pageshow', () => { if (!document.hidden) dayTick(); });   // 天気も開いている間は30分ごとに取り直す 20261222c
   const offl = () => { const b = $('#offl'); if (b) b.classList.toggle('hidden', navigator.onLine !== false); };
   window.addEventListener('offline', offl);
   window.addEventListener('online', () => { offl(); sync(); loadWx(true); if (route() === 'home') loadDl(); });
