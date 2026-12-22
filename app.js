@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261222d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261222e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -803,7 +803,7 @@ VIEWS.home = () => {
     let ufN = 0; const UF = ['ppl', 'places', 'anniv', 'fun', 'fixed', 'links', 'memo', 'log', 'focus'];
     if (!nite && !S.ufOpen) UF.forEach(k => { const f = W[k]; if (!f) return; W[k] = () => { const h = f(); if (h && /^<div class="dlbox[^"]*\bhx0\b/.test(h)) { ufN++; return h.replace('class="dlbox', 'class="dlbox ufold'); } return h; }; });
     const pre = c.ids.slice(0, at).filter(on).map(k => W[k]()).join(''), post = c.ids.slice(at + 1).filter(on).map(k => W[k]()).join('');
-    const uf = ufN || S.ufOpen ? `<div class="hord" data-ht="home"><button class="lnk" data-act="ufTog">${S.ufOpen ? 'まだ使っていないカードをたたむ' : `まだ使っていないカード ${ufN}つを表示`}</button></div>` : '';
+    const uf = ufN || S.ufOpen ? `<div class="hord hwid" data-ht="home"><button class="lnk" data-act="ufTog">${S.ufOpen ? 'まだ使っていないカードをたたむ' : `まだ使っていないカード ${ufN}つを表示`}</button></div>` : '';
     return (nite ? niteHtml() : '') + pre + DASH_HTML + post + uf + `<div class="hord hwid" data-ht="home"><button class="lnk" data-act="widOpen">${IC.list || ''}ホームの並び替え・表示</button></div>`;
   })()}
   <a class="mstrip" data-ht="apps" href="#muse"><span class="ms-i">${IC.inbox}</span><span class="ms-t"><b>muse 受け取り</b><span>museが読み取った商品・場所・お店を、買い物・旅行へ</span></span><span class="ms-c">保存済み：ラボの商品 ${lab}品 · 旅行の場所 ${tv.length}件</span>${IC.right}</a>
