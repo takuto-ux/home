@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261223e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261223f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -154,7 +154,7 @@ const wx3 = (ic, night) => { const k = night && (ic === 'sun' || ic === 'partly'
 /* ===== テーマ ===== */
 let theme = localStorage.getItem('hm_theme') === 'dark' ? 'dark' : 'light';
 function applyTheme() {
-  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.theme = theme; document.documentElement.dataset.look = lookOn() ? 'bloom' : 'card';
   document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#0d2a1f' : '#004d36';
   $$('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === theme));
 }
@@ -630,6 +630,7 @@ function tick() {
   if (t.textContent !== hm) { t.textContent = hm; t.setAttribute('aria-label', `${n.getHours()}時${n.getMinutes()}分`); }
   const dt = $('#odt'), ds = `${n.getMonth() + 1}月${n.getDate()}日 ${WDJ[n.getDay()]}曜日`;
   if (dt && dt.textContent !== ds) dt.textContent = ds;
+  if (!$('#dayArc')) { blmDay(); if (tickMin !== hm) { const first = !tickMin; tickMin = hm; if (!first && $('#sheet').classList.contains('hidden')) depPaint(); } return; }   // 光の花のホームは、文字盤のかわりに一日の線
   const [r, st] = sunT(), k = `${hm}|${r}|${st}`;
   if (k !== dialKey || !$('#dayArc').getAttribute('d')) {
     dialKey = k;
@@ -770,7 +771,7 @@ VIEWS.home = () => {
   <div class="dash">
     <div class="col" data-ht="apps">${L.join('')}</div>
     <div class="core" data-ht="home"><div class="orbwrap">
-      <div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>
+      ${lookOn() ? '' : `<div class="orb">${orbSvg()}<div class="mid"><div class="tm num" id="clk"></div><div class="dt num" id="odt"></div><div class="nowx hidden" id="nowWx"></div></div></div>`}
       <div id="wxBox">${wxHtml()}${wxHrHtml()}</div>
       ${trHtml()}
       <div class="loc"><span>${IC.pin.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-2px"')} <span id="wxLoc">${esc(pass ? locN(wxLoc(today())) : locF(wxLoc(today())))}</span></span><span id="wxAt">${wxAtHtml()}</span><button class="wxref" data-act="wxRetry" aria-label="天気を更新">${IC.ref}</button></div>
@@ -778,11 +779,12 @@ VIEWS.home = () => {
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
   </div>`;
-  after = () => { tick(); updWx(); dlFix(); haloMount(); S.hIn = 1; };   // hin：開いた最初の1回だけ、カードがふわっと出る 20261222c
+  after = () => { tick(); updWx(); dlFix(); lookOn() ? blmMount() : haloMount(); S.hIn = 1; };   // hin：開いた最初の1回だけ、カードがふわっと出る 20261222c
   const nite = niteOn();
-  return `<section id="home" data-tab="${S.htab}" class="${nite ? 'nite' : ''}${S.hIn ? '' : ' hin'}"><div class="hbg"></div>
+  return `<section id="home" data-tab="${S.htab}" class="${nite ? 'nite' : ''}${S.hIn || lookOn() ? '' : ' hin'}"><div class="hbg"></div>${lookOn() ? '<div class="blm-stage" aria-hidden="true"></div>' : ''}
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME${pass ? ' · ' + esc(locN(wxLoc(today()))) : ''}</span></div>
-    ${syncBadge()}${pubBtn()}${themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+    ${syncBadge()}${pubBtn()}${lookOn() ? `<button class="icb" data-act="blmLock" aria-label="ロック画面にする">${IC.lock || P('<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>')}</button>` : themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
+  ${lookOn() ? '<div class="blm-hero"><div class="blm-clk"><div class="dt num" id="odt"></div><div class="tm num" id="clk"></div><div class="nowx hidden" id="nowWx"></div><div id="blmDay" role="img"><i></i><p><small></small><small></small></p></div></div><button class="blm-hit" data-act="blmTap" aria-label="光を広げる"></button></div>' : ''}
   ${pass ? gasBanner() : ''}
   ${(() => {
     const W = {
@@ -1401,7 +1403,7 @@ function settingsSheet() {
     <div id="bkBox" style="margin:4px 0 10px;line-height:1.7">${bkInner()}</div>
     ${pass ? `<div class="row"><button class="btn" data-act="bkNow">${IC.ref}今すぐバックアップ</button>${BK && safeUrl(BK.folder) ? `<a class="btn" href="${esc(BK.folder)}" target="_blank" rel="noopener">${IC.ext}ドライブのフォルダ</a>` : ''}</div>` : ''}
     <p class="muted" style="margin-top:8px;font-size:12px;line-height:1.6">ドライブの HomeApp/backup に、全部のデータ（買い物・旅行・英単語・健康・料理・筋トレ・ふりかえりの一言）を1つのファイルで保存します。アプリを使ったときに、前回から7日たっていれば取ります。</p></div></div>
-  <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div><div class="muted">ホームの見た目</div><div class="blm-set" role="group" aria-label="ホームの見た目">${[['bloom', '光の花'], ['card', '時計のカード（前の見た目）']].map(([k, l]) => `<button data-act="blmLook" data-v="${k}" class="${(lookOn() ? 'bloom' : 'card') === k ? 'on' : ''}">${l}</button>`).join('')}</div>${lookOn() ? `<div class="muted">ロック画面を出すとき</div><div class="blm-set" role="group" aria-label="ロック画面を出すとき">${[['open', '開くたび'], ['day', '朝の最初だけ'], ['off', '出さない']].map(([k, l]) => `<button data-act="blmMode" data-v="${k}" class="${mlMode() === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}<div class="muted">明るさ</div><div style="height:6px"></div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad" id="gasBox">${gasInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad" id="errBox">${errInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
@@ -3314,6 +3316,9 @@ const ACT = {
     render(); const el = $('#cq') || $('.flash'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   settings: settingsSheet,
+  blmLock: () => blmLock(), blmTap: () => blmTap(),
+  blmLook: el => { try { localStorage.setItem('hm_look', el.dataset.v); } catch (e) { } applyTheme(); render(); settingsSheet(); },
+  blmMode: el => { try { localStorage.setItem('hm_lock', el.dataset.v); } catch (e) { } settingsSheet(); },
   syncNow: async () => { toast((await sync()) ? '同期しました' : '同期できませんでした'); closeSheet(); render(); },
   logout: () => { closeSheet(); logout(); },
   toLogin: () => { closeSheet(); showLogin(); },
@@ -8968,3 +8973,14 @@ aiwfInit();   // AI連携室（aiwf.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+
+/* ロック画面に出す「次にやること」1つ：今日の出発 → このあとの予定 → 今日の締切。人前モードでは名前を出さない */
+function blmNext() {
+  if (!pass) return null; const n = new Date(), t = today(), now = n.getHours() * 60 + n.getMinutes(), pub = pubOn();
+  const w = wxDay(t), ws = w ? `${w.tx}・雨 ${rnd(w.pr)}%` : '';
+  try { const p = depTarget(n); if (p && p.tr && !p.off && tmOk(p.leave)) { if (p.d === t && tmMin(p.leave) >= now && !p.late) return [`${tmJp(p.leave)}に家を出る`, [`${tmJp(p.tr)}の電車`, ws].filter(Boolean).join('・')]; } } catch (e) { }
+  try { const e = (DL && DL.ev || []).filter(e => e.d === t && e.tm && tmMin(e.tm) > now).sort((a, b) => a.tm.localeCompare(b.tm))[0]; if (e) return [`${tmJp(e.tm)} ${pub ? '予定' : String(e.t).slice(0, 18)}`, ws]; } catch (e) { }
+  try { const p = depTarget(n); if (p && p.tr && !p.off && p.d === addD(t, 1)) return [`明日は${tmJp(p.leave)}に家を出る`, `${tmJp(p.tr)}の電車`]; } catch (e) { }
+  return ws ? [w.tx, `${rnd(w.hi)}° / ${rnd(w.lo)}°・雨 ${rnd(w.pr)}%`] : null;
+}
+if (typeof blmStart === 'function') blmStart();
