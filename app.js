@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261223d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261223e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -5663,8 +5663,8 @@ function secHtml() {
 /* 4. 思い出アーカイブ：ふりかえり・過去の予定・作った料理・行きつけ・記念日・箱庭のおでかけを月ごとに */
 function memItems() {
   const t = today(), L = [];
-  try { const by = {}; plogs().forEach(x => { (by[x.d] = by[x.d] || []).push(x); }); Object.entries(by).forEach(([d, xs]) => { const lu = xs.some(x => x.k === 'lunch'), ms = xs.filter(x => x.k === 'memo').map(x => x.txt); let a = 0, st = null; xs.forEach(x => { if (x.k === 'ws') st = x.at; if (x.k === 'we' && st) { a += (x.at - st) / 60e3; st = null; } });
-    L.push({ d, k: 'pl', t: [a ? `学校で作業 ${Math.floor(a / 60) ? Math.floor(a / 60) + '時間' : ''}${Math.round(a % 60)}分` : '', lu ? 'お昼を学校で' : '', ...ms].filter(Boolean).join('・') || '学校', s: '場所のログ' }); }); } catch (e) { }   // 20261222c
+  try { const X = slIdx(); Object.keys(X).forEach(d => { const c = slCalc(d, Date.now(), X), ms = c.notes.filter(x => x.k === 'memo').map(x => x.txt); if (!c.rows.length && !c.notes.length) return;
+    L.push({ d, k: 'pl', t: [c.mins ? `学校で作業 ${slHM(c.mins)}` : '', c.lunch.length ? `お昼 ${c.lunch.map(x => slSpan(x[0], x[1])).join('、')}` : '', c.notes.some(x => x.k === 'lunch') ? 'お昼を学校で' : '', ...ms].filter(Boolean).join('・') || '学校', s: '場所のログ' }); }); } catch (e) { }   // 20261223e 自動の記録も入れる
   Object.entries(SRCH.dia || {}).forEach(([d, v]) => { const c = v.claude || {}, mi = v.mine || {}; if (c.summary || mi.text || mi.th) L.push({ d, k: 'dia', t: c.summary || mi.text || '写真', th: mi.th, s: (c.did || []).slice(0, 3).join('／') }); });
   ((SRCH.sch || {}).events || []).forEach(e => { const d = String((e && e.start) || '').slice(0, 10); if (e && d && d < t && d >= addD(t, -365)) L.push({ d, k: 'ev', t: e.title || '(無題)', s: e.location || '' }); });
   recs('food').forEach(r => { const m = /^meal:(\d{4}-\d\d-\d\d):(\d+)$/.exec(r.id || ''); if (!m || !r.on) return; const p = planOf(m[1]).meals[+m[2]]; if (!p) return; const d = addD(m[1], p.d); if (d <= t) L.push({ d, k: 'meal', t: String((p.dish || [])[0] || p.q || '料理').replace(/（.*?）/g, ''), s: p.t || '' }); });
@@ -6352,7 +6352,7 @@ function todHtml() {
   return hxHead('list', '今日のまとめ', `<span class="muted num">${md(t)}</span>`) + m3 + `<div class="tdl">`
     + (vid ? `<div class="tdr tdw">${wic}<span class="tdk">天気</span><span class="tdv">${wv}${wxSt}</span>${vid}</div>` : row(wic, '天気', wv, '', '', wxSt))
     + (tr ? row(IC.train, '電車', esc(tr.tx), NORIKAE_URL, tr.cls === 'bad' ? 'bad' : '', tiF ? upSt(TI.ok, '取得失敗') : tr.tm ? `<small class="muted num tdt">${esc(tr.tm)}</small>` : '') : '')
-    + depRow + (niteOn(n) ? '' : geoRow(row)) + row(IC.cal, '予定', ev, SCHEDULE_URL, evC, evSt) + scDueRow() + (pass ? grkTodRow(row, n) : '') + `</div>`
+    + depRow + (niteOn(n) ? '' : geoRow(row)) + slRow(row, n) + row(IC.cal, '予定', ev, SCHEDULE_URL, evC, evSt) + scDueRow() + (pass ? grkTodRow(row, n) : '') + `</div>`
     + (rb ? `<div class="tdf">${rb}</div>` : '');
 }
 // 料理・教養：日替わりで1行。開くと今日のレシピと教養をひとつずつ 20261222c
@@ -7626,8 +7626,8 @@ function geoGet(force) {
 }
 async function geoRec(force) {
   if (!pass || !geoMode() || GEO.rq || (!force && Date.now() - GEO.recAt < 5 * 60e3)) return; GEO.rq = 1;
-  try { const d = await api('locGet'); GEO.rec = (d && d.xs) || []; GEO.recErr = ''; } catch (e) { GEO.recErr = /unknown action/.test(e.message || '') ? 'deploy' : (e.message || '読めませんでした'); }
-  finally { GEO.rq = 0; GEO.recAt = Date.now(); geoPaint(); }
+  try { const d = await api('locGet'); GEO.rec = ((d && d.xs) || []).map(slEv); GEO.recErr = ''; if (!syncedOnce && syncing) await syncing; } catch (e) { GEO.recErr = /unknown action/.test(e.message || '') ? 'deploy' : (e.message || '読めませんでした'); }
+  finally { GEO.rq = 0; GEO.recAt = Date.now(); slTake(); geoPaint(); }
 }
 function geoPaint() { try { const b = $('#todBox'); if (b && typeof todHtml === 'function') hxFill(b, todHtml()); } catch (e) { } }
 // いまの状態：この端末の位置とショートカットの記録のうち新しいほう（3時間以内）
@@ -7637,7 +7637,7 @@ function geoState() {
   if (!u) return null;
   const nr = geoNear(u.lat, u.lng), pv = u.src === 'dev' ? GEO.prev : ((GEO.rec || [])[1] || null);
   let v = null; if (u.src === 'dev' && u.spd != null) v = u.spd * 3.6; else if (pv && u.at - pv.at >= 30e3 && u.at - pv.at < 20 * 60e3) v = geoKm(pv.lat, pv.lng, u.lat, u.lng) / ((u.at - pv.at) / 36e5);
-  const sc = u.src === 'sc' && u.ev === 'leave' && now - u.at < 2.5 * 36e5, moving = sc || (v != null && v >= 25 && nr.d < 3);
+  const sc = u.src === 'sc' && u.ev === 'leave' && !SL_SC.test(String(u.place || '')) && now - u.at < 2.5 * 36e5, moving = sc || (v != null && v >= 25 && nr.d < 3);
   let dir = 0; if (pv) { const h = STA['小山'], a = geoKm(pv.lat, pv.lng, h[0], h[1]), b = geoKm(u.lat, u.lng, h[0], h[1]); if (Math.abs(b - a) > 0.3) dir = b > a ? 1 : -1; }   // 1＝小山から離れる（東京方面）
   if (!dir && sc) { const h = STA['小山'], b = geoKm(u.lat, u.lng, h[0], h[1]); dir = b < 3 ? 1 : 0; }
   return { ...u, nr, v, moving, dir, pv };
@@ -7650,25 +7650,136 @@ const geoPt = k => { if (k === 'oyama') return STA['小山']; if (k === 'ocha') 
 function geoPlace(st) {
   if (!st) return null;
   if (st.src === 'sc' && st.ev !== 'leave') { const p = String(st.place || ''); const k = /自宅|家/.test(p) ? 'home' : /学校|大学|研究室|理工/.test(p) ? 'school' : /御茶ノ水/.test(p) ? 'ocha' : /小山/.test(p) ? 'oyama' : ''; if (k) return k; }
-  if (st.moving) return null;
+  if (st.moving || (st.src === 'sc' && st.ev === 'leave' && SL_SC.test(String(st.place || '')))) return null;   // 学校を出たら、学校や駅にいることにも電車に乗ったことにもしない 20261223e
   let b = null; Object.entries(GEO_PL).forEach(([k, [, r]]) => { const c = geoPt(k); if (!c) return; const d = geoKm(st.lat, st.lng, c[0], c[1]) * 1000; if (d <= r && (!b || d / r < b.q)) b = { k, q: d / r }; }); return b && b.k;
 }
 const plogs = d => recs('health').filter(r => r.t === 'plog' && (!d || String(r.d) === d)).sort((a, b) => (a.at || 0) - (b.at || 0));
+/* ===== 学校の自動記録 20261223e：iPhoneの「学校に到着／学校を出発」から、作業の開始・お昼・再開・終了を決める。
+ *  元の出入りは健康データの t:'gate'（id は受け取った時刻なので、どの端末で読んでも1件）、手で直した分は t:'gfix'（元は消さない）。
+ *  手で押した記録（t:'plog'）と直した時刻を優先する。1日は朝5時で区切る。表示する中身は毎回ここで計算し直す（遅れて届いても合う）。 */
+const SL_L0 = 11 * 60, SL_L1 = 15 * 60, SL_NEAR = 5 * 60e3, SL_PASS = 3 * 60e3, SL_DUP = 10 * 60e3;   // お昼は11:00〜15:00。5分以内の出て戻る・3分以内の通りすぎは数えない
+const SL_SC = /学校|大学|研究室|理工/;
+const slDay = at => ymd(new Date(at - 5 * 36e5));
+const slMin = at => { const d = new Date(at); return d.getHours() * 60 + d.getMinutes(); };
+const slHm = at => hhmm(at).replace(/^0(\d)/, '$1');
+const slHM = m => { m = Math.max(0, Math.round(m)); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? m % 60 + '分' : ''}` : `${m}分`; };
+const slSpan = (a, b) => `${slHm(a)}〜${b ? slHm(b) : ''}`;
+const slAt = (d, hm) => { const [h, m] = hm.split(':').map(Number), x = pd(h < 5 ? addD(d, 1) : d); x.setHours(h, m, 0, 0); return x.getTime(); };
+// 着いた・出たの欄が空でも、場所の文字（例「学校に到着」）から読む
+const slEv = r => { if (!r || r.ev) return r; const p = String(r.place || ''), ev = /出/.test(p) ? 'leave' : /到着|着/.test(p) ? 'arrive' : ''; return ev ? { ...r, ev } : r; };
+// 受け取った記録から、学校の出入りだけを残す。学校を出た記録がないまま遠く（3km以上）で記録が届いたら、もう学校にいないと分かる
+function slTake(now = Date.now()) {
+  if (!pass || !syncedOnce) return 0; let n = 0; const S0 = geoPt('school'), xs = (GEO.rec || []).slice().sort((a, b) => a.at - b.at), raw = DB.health, far = r => S0 && geoKm(r.lat, r.lng, S0[0], S0[1]);
+  xs.forEach(r => { if (!r || !r.at || !r.ev || !SL_SC.test(String(r.place || ''))) return; const id = 'gate:' + r.at.toString(36); if (raw[id]) return;
+    put('health', { id, t: 'gate', d: slDay(r.at), at: r.at, e: r.ev === 'leave' ? 'out' : 'in', src: 'sc' }); n++; });
+  const f = /iPhone|Android.*Mobile/.test(navigator.userAgent || '') && GEO.fix && GEO.fix.acc <= 150 && Date.now() - GEO.fix.at < 10 * 60e3 ? GEO.fix : null;
+  // この端末の位置を使うのはスマホだけ（置いたままのPCの位置で始まり・終わりを決めない）。ホームを学校で開いたとき：まだ何も届いていない日だけ、その時刻を始まりにする
+  if (f && geoPlace({ ...f, src: 'dev' }) === 'school') { const d = slDay(f.at), id = 'gate:dev:' + d; if (!raw[id] && slCalc(d, f.at).state === 'none') { put('health', { id, t: 'gate', d, at: f.at, e: 'in', src: 'dev' }); n++; } }
+  if (S0 && GEO.rec && !GEO.recErr) [...new Set([...xs, ...(f ? [f] : [])].map(r => slDay(r.at)))].forEach(d => { const c = slCalc(d, now); if (!c.openAt) return;
+    const hit = xs.concat(f ? [f] : []).filter(r => slDay(r.at) === d && r.at > c.openAt && far(r) > 3).sort((a, b) => a.at - b.at)[0]; if (!hit) return;
+    const near = xs.filter(r => r.at > c.openAt + 10 * 60e3 && r.at < hit.at && far(r) <= 0.7).pop(), id = 'gate:far:' + hit.at.toString(36); if (raw[id]) return;
+    put('health', { id, t: 'gate', d, at: hit.at, e: 'far', nr: near ? near.at : null, src: 'sc' }); n++; });
+  return n;
+}
+function slIdx() { const X = {}, fix = {}, add = (d, x) => (X[d] = X[d] || []).push(x), rs = recs('health');
+  rs.forEach(r => { if (r.t === 'gfix') fix[r.id.slice(5)] = r; });
+  rs.forEach(r => { if (r.t === 'gate') { const f = fix[r.id]; add(r.d, { id: r.id, at: f && f.at ? f.at : r.at, at0: r.at, e: r.e, nr: r.nr, src: r.src, x: f && f.x ? 1 : 0, m: f && f.at ? 1 : 0 }); }
+    else if (r.t === 'plog' && r.at) add(slDay(r.at), r.k === 'ws' || r.k === 'we' ? { id: r.id, at: r.at, e: r.k === 'ws' ? 'in' : 'out', m: 1, fin: r.k === 'we' ? 1 : 0, src: 'me' } : { id: r.id, at: r.at, e: 'note', k: r.k, txt: r.txt }); });
+  Object.values(X).forEach(L => L.sort((a, b) => a.at - b.at || (a.e === 'in' ? -1 : 1))); return X; }
+function slCalc(d, now = Date.now(), X = slIdx()) {
+  const all = X[d] || [], notes = all.filter(x => x.e === 'note'), hid = all.filter(x => x.x), E0 = all.filter(x => !x.x && x.e !== 'note');
+  const sc1 = E0.find(x => x.src === 'sc' && (x.e === 'in' || x.e === 'out')), drop = new Set(), st = [];
+  E0.forEach(x => { if (x.src === 'dev' && sc1 && sc1.at <= x.at) { drop.add(x.id); return; }   // 出入りが届いている日は、そちらに任せる
+    if (x.m || x.e === 'far') return; const p = st[st.length - 1];
+    if (p && p.e === x.e) { if (x.at - p.at < SL_DUP) drop.add(x.id); else st.push(x); return; }
+    if (p && x.at - p.at < (x.e === 'in' ? SL_NEAR : SL_PASS)) { drop.add(p.id); drop.add(x.id); st.pop(); return; }
+    st.push(x); });
+  if (st.length === 0) { const l = E0.filter(x => !x.m && x.e !== 'far').pop(); if (l && l.e === 'in') drop.delete(l.id); }
+  const segs = []; let cur = null, gone = 0;
+  E0.filter(x => !drop.has(x.id)).forEach(x => { const l = segs[segs.length - 1];
+    if (x.e === 'in') { gone = 0; if (!cur) cur = { a: x }; else if (x.m && !cur.a.m) cur.a = x; }
+    else if (x.e === 'out') { if (cur) { cur.b = x; segs.push(cur); cur = null; } else if (!l) segs.push({ a: null, b: x }); else if (x.m) l.fin = 1; else if (!l.b || !l.b.m) segs.push({ a: null, b: x }); }
+    else if (cur) { cur.b = x.nr > cur.a.at ? { id: x.id, at: x.nr, est: 1 } : null; cur.far = x; segs.push(cur); cur = null; gone = 1; } else gone = 1; });
+  const now5 = slDay(now); if (cur && d < now5) { segs.push(cur); cur = null; }
+  const isL = x => { const m = slMin(x.at); return m >= SL_L0 && m < SL_L1; }, rows = [], lunch = []; let mins = 0, miss = 0, state = 'none', openAt = 0;
+  const q = cur ? segs.concat(cur) : segs;
+  q.forEach((g, i) => { const nx = q[i + 1], last = !nx;
+    if (g.a) rows.push({ ...g.a, lab: i ? '再開' : '作業開始' }); else { miss++; rows.push({ lab: i ? '戻った時刻がありません' : '始まりの時刻がありません', no: 1 }); }
+    if (g === cur) { state = 'on'; openAt = g.a.at; mins += (now - g.a.at) / 60e3; return; }
+    if (!g.b) { miss++; rows.push({ lab: '終わりの時刻がありません', no: 1 }); state = 'end'; if (!g.far) openAt = g.a.at; return; }
+    if (g.a) mins += (g.b.at - g.a.at) / 60e3;
+    const inL = isL(g.b), wait = last && inL && !g.b.fin && !g.fin && !gone && !g.b.est && d === now5 && now < Math.max(slAt(d, '15:00'), g.b.at + 36e5);
+    if (!last) { rows.push({ ...g.b, lab: inL ? 'お昼' : '離れた' }); if (inL && nx.a) lunch.push([g.b.at, nx.a.at]); }
+    else if (wait) { rows.push({ ...g.b, lab: 'お昼' }); state = 'lunch'; openAt = g.b.at; lunch.push([g.b.at, 0]); }
+    else { rows.push({ ...g.b, lab: '作業終了' }); state = 'end'; } });
+  return { d, rows, notes, hid, mins: Math.round(mins), miss, state, openAt, lunch, first: q[0] && q[0].a ? q[0].a.at : 0, end: state === 'end' && q.length && q[q.length - 1].b ? q[q.length - 1].b : null };
+}
+const slAuto = () => recs('health').some(r => r.t === 'gate' && r.src === 'sc' && (r.e === 'in' || r.e === 'out'));
+const slSum = c => [c.state === 'on' ? '作業中' : c.state === 'lunch' ? 'お昼中' : c.end ? '作業終了' : '', c.first ? `<b class="num">${slSpan(c.first, c.end ? c.end.at : 0)}${c.end && c.end.est ? 'ごろ' : ''}</b>` : c.end ? `<b class="num">${slHm(c.end.at)}</b>まで` : '', c.mins ? `作業 <b class="num">${slHM(c.mins)}</b>` : '', c.lunch.length ? `お昼 <span class="num">${c.lunch.map(x => slSpan(x[0], x[1])).join('、')}</span>` : ''].filter(Boolean).join('・') + (c.miss ? '<b class="warn">・時刻が足りません</b>' : '');
+const slBtns = c => { const b = (v, l, p) => `<button class="btn sm${p ? ' pri' : ''}" data-act="plog" data-v="${v}">${l}</button>`;
+  return (c.state === 'on' ? b('we', '作業を終える') : c.state === 'lunch' ? b('ws', '再開する', 1) + b('we', '今日は終わる') : b('ws', c.state === 'end' ? '再開する' : '作業を始める', 1)) + b('lunch', 'お昼をここで食べた') + b('memo', 'メモ'); };
+const slNote = x => x.k === 'lunch' ? 'お昼をここで食べた' : esc(x.txt || 'メモ');
+function slCard() { const c = slCalc(slDay(Date.now())), L = c.rows.filter(x => !x.no).concat(c.notes.map(x => ({ ...x, lab: slNote(x) }))).sort((a, b) => a.at - b.at);
+  return `<div class="gpl"><b>学校のログ</b>${c.rows.length ? `<span>${slSum(c)}</span>` : ''}
+      <div class="row gplb">${slBtns(c)}</div>
+      ${L.length ? `<div class="gpll">${L.slice(-6).map(x => `<span><b class="num">${slHm(x.at)}</b> ${x.lab}${x.est ? '（駅の記録から）' : ''}</span>`).join('')}</div>` : ''}
+      <span class="gpla"><button class="lk slk" data-act="slOpen">記録を見る・直す</button>${slAuto() ? '' : '<button class="lk slk" data-act="slGuide">自動で残す設定</button>'}</span></div>`; }
+// 学校にいないときも、今日の分を1行で見られるように。きのうの時刻が足りないときも出す
+function slRow(row, n = new Date()) { if (!pass) return ''; geoRec(); try { slTake(); } catch (e) { }
+  let pk = ''; try { pk = geoMode() && !niteOn(n) ? geoPlace(geoState()) : ''; } catch (e) { }
+  const X = slIdx(), t = slDay(n.getTime()), c = slCalc(t, n.getTime(), X), y = addD(t, -1), cy = slCalc(y, n.getTime(), X), v = [];
+  if (pk !== 'school' && c.rows.length) v.push(`${slSum(c)} <button class="lk slk" data-act="slOpen">直す</button>`);
+  if (cy.miss) v.push(`<b class="warn">きのうの時刻が足りません</b> <button class="lk slk" data-act="slOpen" data-v="${y}">足す</button>`);
+  return v.length ? row(IC.pin, '学校', v.join('<br>')) : ''; }
+function slSheet(d) { const t = slDay(Date.now()); d = d && d <= t ? d : t; S.slD = d; const c = slCalc(d), src = x => x.src === 'me' ? '手で入れた' : x.est ? '駅の記録から' : x.src === 'dev' ? 'ホームを開いた時刻' : x.m ? `自動・直した（元は${slHm(x.at0)}）` : '自動';
+  openSheet(`<h2>学校の記録<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div id="slBox">
+  <div class="slnav"><button class="btn sm" data-act="slOpen" data-v="${addD(d, -1)}">前の日</button><b class="num">${d === t ? '今日 ' : ''}${md(d)}</b><button class="btn sm" data-act="slOpen" data-v="${addD(d, 1)}"${d >= t ? ' disabled' : ''}>次の日</button></div>
+  <p class="slsum">${c.rows.length ? slSum(c) : 'この日の記録はありません'}</p>
+  ${c.rows.map(x => x.no ? `<div class="slr no"><b class="warn">${x.lab}</b><span class="muted">下で足してください</span></div>` : `<div class="slr"><span><b>${x.lab}</b><small class="muted">${src(x)}</small></span><input type="time" value="${hhmm(x.at)}" data-sl="${esc(x.id)}" data-e="${x.est ? 'est' : x.src}" aria-label="${x.lab}の時刻"><button class="lk slk" data-act="slDel" data-id="${esc(x.id)}">消す</button></div>`).join('')}
+  ${c.notes.map(x => `<div class="slr"><span><b>${slNote(x)}</b><small class="muted num">${slHm(x.at)}</small></span><button class="lk slk" data-act="slDel" data-id="${esc(x.id)}">消す</button></div>`).join('')}
+  ${c.rows.some(x => !x.no) ? '<button class="btn sm slsv" data-act="slSave">直した時刻を保存</button>' : ''}
+  <h3>足りない時刻を足す</h3>
+  <div class="sladd"><select id="slK" aria-label="種類"><option value="ws">着いた・始めた</option><option value="we">離れた・終えた</option></select><input id="slT" type="time" aria-label="時刻"><button class="btn sm pri" data-act="slAdd">足す</button></div>
+  ${c.hid.length ? `<p class="muted">消した自動の記録が${c.hid.length}件あります。<button class="lk slk" data-act="slBack">元に戻す</button></p>` : ''}
+  <p class="muted slnote">11時〜15時に離れて戻ると「お昼」、ほかの時間は「離れた」になり、どちらも作業の時間に入れません。戻らなかった日は、最後に離れた時刻が作業終了です。</p>
+  <button class="lk slk" data-act="slGuide">学校の自動記録の設定</button></div>`); }
+function slGuide() { const step = (t, d) => `<li><b>${t}</b>${d ? `<div class="muted" style="margin-top:3px;line-height:1.7">${d}</div>` : ''}</li>`;
+  openSheet(`<h2>学校の自動記録<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="guide slg">
+  <p>${slAuto() ? '学校の到着・出発が届いています。設定は終わっています。' : '学校の到着・出発はまだ届いていません。iPhoneのショートカットで、次の設定を1回だけします。'}</p>
+  <ol>
+  ${step('「位置を送る」を複製する', 'ショートカットの一覧で「位置を送る」を長押しして「複製」。名前を <code>学校に着いた</code> にします。')}
+  ${step('place を文字に変える', '複製した方を開き、「URLの内容を取得」の <code>place</code> の中身を消して、文字で <code>学校に到着</code> と打ちます。ほかの欄はそのままです。')}
+  ${step('もう1つ作る', '「学校に着いた」を複製して、名前を <code>学校を出た</code>、<code>place</code> を <code>学校を出発</code> にします。')}
+  ${step('到着のオートメーション', '「オートメーション」→「＋」→「到着」→ 場所に学校。丸は校舎が入る大きさにして、駅は入れません。時間は「いつでも」、「すぐに実行」。動かすのは「ショートカットを実行」→「学校に着いた」。')}
+  ${step('出発のオートメーション', '同じように「出発」で作り、「学校を出た」を選びます。')}
+  ${step('試す', '「学校に着いた」と「学校を出た」を続けて▶で動かし、この画面を開き直します。届いていれば、上に「届いています」と出ます。3分以内に続けて動かした分は、記録に数えません。')}
+  </ol>
+  <p class="muted" style="line-height:1.7">校舎のすぐ近くで食べた日は、iPhoneが「出発」に気づかず、お昼が残らないことがあります。そのときは「記録を見る・直す」で足せます。</p></div>`);
+  if (pass && !slAuto() && geoMode()) geoRec(true).then(() => { if (slAuto() && !$('#sheet').classList.contains('hidden') && $('#sheetBody h2') && /自動記録/.test($('#sheetBody h2').textContent)) slGuide(); }).catch(() => { }); }
+Object.assign(ACT, {
+  slOpen: a => { slSheet(a.dataset.v); },
+  slGuide: () => slGuide(),
+  slAdd: () => { const v = $('#slT').value, k = $('#slK').value; if (!/^\d\d:\d\d$/.test(v)) { toast('時刻を入れてください'); return; } const at = slAt(S.slD, v); if (at > Date.now()) { toast('これからの時刻は入れられません'); return; }
+    put('health', { id: 'plog:' + at.toString(36) + Math.random().toString(36).slice(2, 5), t: 'plog', d: S.slD, at, pl: 'school', k, txt: '' }); toast('足しました'); slSheet(S.slD); geoPaint(); },
+  slDel: a => { const id = a.dataset.id; if (!confirm('この記録を消しますか？')) return; if (/^gate:/.test(id)) put('health', { id: 'gfix:' + id, t: 'gfix', x: 1 }); else del('health', id); toast('消しました'); slSheet(S.slD); geoPaint(); },
+  slSave: () => { const L = $$('#slBox [data-sl]').filter(t => t.value !== t.defaultValue); if (!L.length) { toast('変わった時刻はありません'); return; }
+    if (L.some(t => !/^\d\d:\d\d$/.test(t.value) || slAt(S.slD, t.value) > Date.now())) { toast('時刻を確かめてください（これからの時刻は入れられません）'); return; }
+    L.forEach(t => { const id = t.dataset.sl, at = slAt(S.slD, t.value);
+      if (t.dataset.e === 'est') put('health', { id: 'plog:' + at.toString(36) + Math.random().toString(36).slice(2, 5), t: 'plog', d: S.slD, at, pl: 'school', k: 'we', txt: '' });
+      else if (/^gate:/.test(id)) put('health', { id: 'gfix:' + id, t: 'gfix', at }); else { const r = get('health', id); if (r) put('health', { ...r, at, d: S.slD }); } });
+    toast('時刻を直しました'); slSheet(S.slD); geoPaint(); },
+  slBack: () => { slCalc(S.slD).hid.forEach(x => del('health', 'gfix:' + x.id)); toast('元に戻しました'); slSheet(S.slD); geoPaint(); },
+});
 function geoPlaceHtml(k, n = new Date()) {
   const t = ymd(n), nowM = n.getHours() * 60 + n.getMinutes(); let p = null; try { p = depTarget(n); } catch (e) { }
   const dd = p ? (p.d === t ? '今日' : p.d === addD(t, 1) ? `明日（${mdS(p.d)}）` : md(p.d)) : '';
   if (k === 'home') { if (!p) return ''; const nn = depNone(p);
-    return `<div class="gpl"><b>${dd}の電車</b>${p.tr ? `<span><b class="num">${tmJp(p.tr)}</b>の電車・家を出る <b class="num">${tmJp(p.leave)}</b>${p.ev ? `（${tmJp(p.evTm)}の予定へ）` : ''}</span>` : nn ? `<span>電車を使わない予定</span>` : `<span>まだ決まっていません</span><button class="lk" data-act="depOpen" data-v="${p.d}">電車を入れる</button>`}</div>`; }
+    return `<div class="gpl"><b>${dd}の電車</b>${p.tr ? `<span><b class="num">${tmJp(p.tr)}</b>の電車・家を出る <b class="num">${tmJp(p.leave)}</b>${p.ev ? `（${tmJp(p.evTm)}の予定へ）` : ''}</span>` : nn ? `<span>電車を使わない予定</span>` : `<span>まだ決まっていません</span><button class="lk slk" data-act="depOpen" data-v="${p.d}">電車を入れる</button>`}</div>`; }
   if (k === 'oyama') { const tr = pass ? trSum() : null, m = p && p.d === t && p.tr ? tmMin(p.tr) - nowM : null;
-    return `<div class="gpl"><b>乗る電車</b>${m != null ? `<span><b class="num">${tmJp(p.tr)}</b>${m >= 0 ? `（あと${m}分）` : `（${-m}分前に出ています）`}${p.dest ? '・' + esc(p.dest) : ''}</span>` : '<span>今日の電車は決まっていません</span>'}${tr ? `<small class="muted">${esc(tr.tx)}</small>` : ''}<a class="lk" href="${NORIKAE_URL}" target="_blank" rel="noopener">乗り換えで見る</a></div>`; }
+    return `<div class="gpl"><b>乗る電車</b>${m != null ? `<span><b class="num">${tmJp(p.tr)}</b>${m >= 0 ? `（あと${m}分）` : `（${-m}分前に出ています）`}${p.dest ? '・' + esc(p.dest) : ''}</span>` : '<span>今日の電車は決まっていません</span>'}${tr ? `<small class="muted">${esc(tr.tx)}</small>` : ''}<a class="lk slk" href="${NORIKAE_URL}" target="_blank" rel="noopener">乗り換えで見る</a></div>`; }
   if (k === 'ocha') { const tr = pass ? trSum() : null;
-    return `<div class="gpl"><b>小山へ帰る電車</b><span>時刻は乗り換えアプリで見られます</span>${tr ? `<small class="muted">${esc(tr.tx)}</small>` : ''}<a class="lk" href="${NORIKAE_URL}" target="_blank" rel="noopener">乗り換えを開く（御茶ノ水→小山）</a></div>`; }
-  if (k === 'school') { const L = plogs(t), on = (() => { let s = null; L.forEach(x => { if (x.k === 'ws') s = x; if (x.k === 'we') s = null; }); return s; })();
-    const mins = (() => { let a = 0, s = null; L.forEach(x => { if (x.k === 'ws') s = x.at; if (x.k === 'we' && s) { a += (x.at - s) / 60e3; s = null; } }); if (s) a += (Date.now() - s) / 60e3; return Math.round(a); })();
-    const lab = x => x.k === 'ws' ? '作業を始めた' : x.k === 'we' ? '作業を終えた' : x.k === 'lunch' ? 'お昼をここで食べた' : esc(x.txt || 'メモ');
-    return `<div class="gpl"><b>学校のログ</b>${mins ? `<span>今日の作業 <b class="num">${Math.floor(mins / 60) ? Math.floor(mins / 60) + '時間' : ''}${mins % 60}分</b>${on ? '（作業中）' : ''}</span>` : ''}
-      <div class="row gplb"><button class="btn sm${on ? '' : ' pri'}" data-act="plog" data-v="${on ? 'we' : 'ws'}">${on ? '作業を終える' : '作業を始める'}</button><button class="btn sm" data-act="plog" data-v="lunch">お昼をここで食べた</button><button class="btn sm" data-act="plog" data-v="memo">メモ</button></div>
-      ${L.length ? `<div class="gpll">${L.slice(-5).map(x => `<span><b class="num">${hhmm(x.at)}</b> ${lab(x)}</span>`).join('')}</div>` : ''}</div>`; }
+    return `<div class="gpl"><b>小山へ帰る電車</b><span>時刻は乗り換えアプリで見られます</span>${tr ? `<small class="muted">${esc(tr.tx)}</small>` : ''}<a class="lk slk" href="${NORIKAE_URL}" target="_blank" rel="noopener">乗り換えを開く（御茶ノ水→小山）</a></div>`; }
+  if (k === 'school') return slCard();
   return '';
 }
 function geoCheck(st, n = new Date()) {
@@ -7710,6 +7821,9 @@ function geoGuide() {
   <h3>自宅と学校の位置</h3>
   <p class="muted" style="line-height:1.7">その場所にいるときに押すと、いまの位置を登録します（住所は使いません）。登録すると、自宅では次の電車、学校では作業やお昼のログを出します。小山駅・御茶ノ水駅は登録しなくても分かります。</p>
   ${['home', 'school'].map(k => { const r = get('health', 'geop:' + k); return `<div class="row gpreg"><b>${GEO_PL[k][0]}</b><span class="muted">${r ? `登録済み（${md(ymd(new Date(r.at || Date.now())))}）` : 'まだ登録していません'}</span><button class="btn sm${r ? '' : ' pri'}" data-act="geoSetPl" data-v="${k}">いまの位置を${GEO_PL[k][0]}にする</button>${r ? `<button class="lk" data-act="geoDelPl" data-v="${k}">消す</button>` : ''}</div>`; }).join('')}
+  <h3>学校の作業を自動で残す</h3>
+  <p class="muted" style="line-height:1.7">学校に着いた・出たで、開始・お昼・再開・終了が自動で残ります。</p>
+  <button class="btn sm" data-act="slGuide">学校の自動記録を設定する</button>
   <h3>ショートカットで、駅に着いた・出たを送る</h3>
   <p class="muted" style="line-height:1.7">送り先（運行情報・ヘルスケアと同じ）</p>
   <div class="cp"><input id="hkUrl" readonly value="${esc(API_URL)}"><button class="btn sm pri" data-act="copyUrl">コピー</button></div>
@@ -7717,7 +7831,7 @@ function geoGuide() {
   ${step('1. ショートカットを作る（名前：位置を送る）', '「現在地を取得」→「位置情報の詳細を取得」で「緯度」→「変数を設定」名前 <code>lat</code>。もう一度「位置情報の詳細を取得」で「経度」→ 名前 <code>lng</code>。')}
   ${step('2. 「URLの内容を取得」', 'URLに上の送り先を貼る。方法「POST」、本文を要求「JSON」。フィールド（すべてテキスト）：<br><code>action</code> = <code>locIn</code><br><code>pass</code> = ホームのパスワード<br><code>lat</code> = 変数 lat<br><code>lng</code> = 変数 lng<br><code>ev</code> = ショートカットの入力<br><code>place</code> = ショートカットの入力')}
   ${step('3. オートメーションを作る', 'ショートカット App →「オートメーション」→「＋」→「到着」→ 場所に「小山駅」、<b>「すぐに実行」</b>→「次へ」→「新規空白オートメーション」。「テキスト」アクションに <code>小山駅に到着</code> と入れ、続けて「ショートカットを実行」で「位置を送る」を選び、入力をそのテキストにする。「出発」でも同じように作り、テキストを <code>小山駅を出発</code> にする。御茶ノ水駅など、よく使う駅でも同じように作る。')}
-  ${step('（自宅・学校も）', '「到着」「出発」の場所に自宅（地図でピンを置く）や学校を選び、テキストを <code>自宅に到着</code>・<code>自宅を出発</code>・<code>学校に到着</code>・<code>学校を出発</code> にする。')}
+  ${step('（自宅も）', '「到着」「出発」の場所に自宅（地図でピンを置く）を選び、テキストを <code>自宅に到着</code>・<code>自宅を出発</code> にする。')}
   ${step('4. 一度手で実行する', '作ったショートカットをタップ。位置の許可が出たら「許可」。このシートを閉じて、今日のまとめの「いま」に出れば完了です（Apps Scriptの更新が済んでいる必要があります）。')}
   </ol>
   <p class="muted" style="line-height:1.7">パスワードはショートカットの中に保存されるので、ショートカットを人に共有しないでください。Apps Scriptに残るのは最新40件です。</p>
@@ -7730,7 +7844,7 @@ Object.assign(ACT, {
     put('health', { id: 'geop:' + k, t: 'geop', lat: f.lat, lng: f.lng, at: Date.now() }); toast(`いまの位置を${GEO_PL[k][0]}にしました`); geoGuide(); geoPaint(); },
   geoDelPl: a => { const k = a.dataset.v; if (!confirm(`${GEO_PL[k][0]}の位置を消しますか？`)) return; del('health', 'geop:' + k); geoGuide(); geoPaint(); },
   plog: a => { const k = a.dataset.v; let txt = ''; if (k === 'memo') { txt = (prompt('学校のメモ（例：研究室で実験）') || '').trim().slice(0, 60); if (!txt) return; }
-    const now = Date.now(); put('health', { id: 'plog:' + now.toString(36), t: 'plog', d: today(), at: now, pl: 'school', k, txt }); toast(k === 'ws' ? '作業を始めた時刻を残しました' : k === 'we' ? '作業を終えた時刻を残しました' : k === 'lunch' ? 'お昼をここで食べた、を残しました' : 'メモを残しました'); geoPaint(); },
+    const now = Date.now(); put('health', { id: 'plog:' + now.toString(36), t: 'plog', d: slDay(now), at: now, pl: 'school', k, txt }); toast(k === 'ws' ? '作業を始めた時刻を残しました' : k === 'we' ? '作業を終えた時刻を残しました' : k === 'lunch' ? 'お昼をここで食べた、を残しました' : 'メモを残しました'); geoPaint(); if (S.slD && !$('#sheet').classList.contains('hidden') && $('#slBox')) slSheet(S.slD); },
   geoOn: () => { try { localStorage.setItem('hm_geo', 'on'); } catch (e) { } GEO.err = ''; geoGet(true); geoRec(true); geoPaint(); toast('位置を確かめます（はじめは許可の確認が出ます）'); },
   geoNow: () => { GEO.err = ''; geoGet(true); geoRec(true); geoPaint(); },
   geoGuide: () => geoGuide(),
