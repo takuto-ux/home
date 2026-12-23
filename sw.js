@@ -1,6 +1,6 @@
 /* ホーム: いつもネットから最新を取りに行く（iPhone の古いキャッシュを避けるため URL に毎回ちがう印を付ける）。
    オフラインのとき・3秒たっても返らないときは保存しておいたファイルを使う。 */
-const C = 'home-v165';
+const C = 'home-v166';
 const BL = 'bloom-1';
 const FILES = ['./', 'index.html', 'app.js', 'aictl.js', 'aictl.css', 'aiwf.js', 'aiwf.css', 'bloom.js', 'bloom-meta.js', 'bloom.css', 'data.js', 'words.js', 'code.js', 'toeic.js', 'kanken.js', 'pref.json', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'img/wx/sun.webp', 'img/wx/partly.webp', 'img/wx/cloud.webp', 'img/wx/rain.webp', 'img/wx/moon.webp'];
 const fresh = url => { const u = new URL(url, location.href); u.searchParams.set('_sw', Date.now()); return fetch(u.href, { cache: 'no-store', credentials: 'same-origin' }); };

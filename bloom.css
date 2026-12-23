@@ -42,6 +42,7 @@
 /* 明るい表示：上だけ夜の窓のように切り取り、カードは今までどおり明るく */
 [data-look=bloom][data-theme=light] #home[data-tab=home] .blm-stage{height:calc(var(--bw)*1.14 + 24px + env(safe-area-inset-top));border-radius:0 0 34px 34px}
 [data-look=bloom][data-theme=light] .blm-stage .blm-cv{height:var(--bh)}
+[data-look=bloom][data-theme=light] .blm-stage::after{bottom:auto;height:var(--bh)}
 [data-look=bloom][data-theme=light] #home[data-tab=home] .blm-hero{margin-bottom:calc(30px + env(safe-area-inset-top))}
 /* 下のタブ：浮いた形 */
 @media (max-width:979px){
