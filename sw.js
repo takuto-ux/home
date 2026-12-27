@@ -1,8 +1,8 @@
 /* ホーム: いつもネットから最新を取りに行く（iPhone の古いキャッシュを避けるため URL に毎回ちがう印を付ける）。
    オフラインのとき・3秒たっても返らないときは保存しておいたファイルを使う。 */
-const C = 'home-v170';
+const C = 'home-v171';
 const BL = 'bloom-1';
-const FILES = ['./', 'index.html', 'app.js', 'aictl.js', 'aictl.css', 'aiwf.js', 'aiwf.css', 'music.js', 'music.css', 'bloom.js', 'bloom-meta.js', 'bloom.css', 'appfx.js', 'appfx.css', 'data.js', 'words.js', 'code.js', 'toeic.js', 'kanken.js', 'pref.json', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'img/wx/sun.webp', 'img/wx/partly.webp', 'img/wx/cloud.webp', 'img/wx/rain.webp', 'img/wx/moon.webp'];
+const FILES = ['./', 'index.html', 'app.js', 'aictl.js', 'aictl.css', 'aiwf.js', 'aiwf.css', 'music.js', 'music.css', 'anime.js', 'anime.css', 'bloom.js', 'bloom-meta.js', 'bloom.css', 'appfx.js', 'appfx.css', 'data.js', 'words.js', 'code.js', 'toeic.js', 'kanken.js', 'pref.json', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'img/wx/sun.webp', 'img/wx/partly.webp', 'img/wx/cloud.webp', 'img/wx/rain.webp', 'img/wx/moon.webp'];
 const fresh = url => { const u = new URL(url, location.href); u.searchParams.set('_sw', Date.now()); return fetch(u.href, { cache: 'no-store', credentials: 'same-origin' }); };
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => Promise.all(FILES.map(f => fresh(f).then(r => r.ok && c.put(f, r)).catch(() => { })))).then(() => self.skipWaiting()));

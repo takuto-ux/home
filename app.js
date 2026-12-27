@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261227d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261227e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -52,6 +52,8 @@ const IC = {
   ext: P('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),
   right: P('<path d="M9 5l7 7-7 7"/>'),
   chart: P('<path d="M4 20V4M4 20h16"/><path d="M7 16l4-5 3 3 5-7"/>'),
+  tvset: P('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/>'),
+  anime: P('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/><path d="M10.2 11v1.2M13.8 11v1.2"/>'),
   film: P('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>'),
   link: P('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>'),
   pulse: P('<path d="M3 12h4l2-6 4 12 2-6h6"/>'),
@@ -708,12 +710,12 @@ setInterval(tick, 1000);
 function tile(o) {
   const attrs = o.href ? (o.same ? `href="${o.href}"` : `href="${o.href}" target="_blank" rel="noopener"`) : `href="#${o.r}"`;
   return `<a class="tile ${o.cls || ''}" data-r="${o.r}" ${attrs} style="--tc:${o.tc || 'rgba(197,216,0,.3)'}" aria-label="${esc(o.n)}">
-    <div class="th"><div class="ti">${o.i}</div><div><div class="te${String(o.e).length > 14 ? ' tel' : ''}">${o.e}</div><div class="tn">${esc(o.n).replace(/・/g, '・<wbr>').replace(/と(?=[映ド])/g, 'と<wbr>').replace('トレーディング', 'トレーディング<wbr>')}</div></div></div>
+    <div class="th"><div class="ti">${o.i}</div><div><div class="te${String(o.e).length > 14 ? ' tel' : ''}">${o.e}</div><div class="tn">${esc(o.n).replace(/・/g, '・<wbr>').replace(/と(?=[ドア])/g, 'と<wbr>').replace('トレーディング', 'トレーディング<wbr>')}</div></div></div>
     <div class="tb">${o.b}</div>
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室', music: 'music' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマとアニメ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室', music: 'music' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.map(k => k === 'aitalk' ? 'bbs' : k).filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
@@ -754,8 +756,8 @@ VIEWS.home = () => {
     tile({ r: 'words', i: IC.book, e: 'ENGLISH', n: '英単語', b: `${WSETS[wSet()].s} 今日 ${wt.todayDone}/${wt.todayTotal}${wU(wSet())} · 復習 ${wt.due}${wU(wSet())}`, f: `${IC.fire.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;color:#e86a1a"')} ${wt.streak ? `${wt.streak}日連続` : '今日1問で1日目'} · 定着 ${wt.mastered}`, tc: 'rgba(197,216,0,.35)' }),
     (() => { const L = cLang(), cs = codeStats(L), n = (CODE_LANGS.find(l => l.k === L) || CODE_LANGS[0]).n; return tile({ r: 'code', i: IC.code, e: 'CODING', n: 'コード学習', b: `${esc(n)} 今日 ${cs.todayDone}/${cs.todayTotal}問 · 復習 ${cs.due}問`, f: `Python · C · C++ · ITパス · 定着 ${codeStats().mastered}`, tc: 'rgba(43,108,212,.28)' }); })(),
     (() => { const ko = kyKo(today()), w = kyDay(today())[0]; return tile({ r: 'kyoyo', i: IC.pillar, e: 'CULTURE', n: '教養', b: `${esc(ko.n)}（${esc(ko.y)}）<br><span class="muted">${esc(w.t.split(' ').slice(0, 2).join(' '))}…</span>`, f: '名画・鉱物・世界の街かど・花・ことば', tc: 'rgba(150,120,80,.25)' }); })(),
-    (() => { const b = mdAll('book'), m = mdAll('movie'), bw = b.filter(r => r.st !== 'done').length, mw = m.filter(r => r.st !== 'done').length;
-      return tile({ r: 'media', i: IC.film, e: 'BOOKS, MOVIES & DRAMA', n: '本と映画とドラマ', b: bw || mw ? `読みたい ${bw}冊 · 観たい ${mw}本` : (t => `おすすめ：${esc(t.length > 24 ? t.slice(0, 24).replace(/[…\s]+$/, "") + "…" : t)}`)(MD_REC.book.xs[0][1]), f: `読んだ ${b.length - bw}冊 · 観た ${m.length - mw}本`, tc: 'rgba(150,110,220,.25)' }); })(),
+    (() => { const b = mdAll('book'), m = mdAll('movie'), bw = b.filter(r => r.st !== 'done').length, mw = m.filter(r => r.st !== 'done').length, dn = recs('health').filter(r => r.t === 'drm').length, an = recs('health').filter(r => r.t === 'anm').length;
+      return tile({ r: 'media', i: IC.film, e: 'BOOKS & TV', n: '本と映画とドラマとアニメ', b: bw || mw ? `読みたい ${bw}冊 · 観たい ${mw}本` : (t => `おすすめ：${esc(t.length > 24 ? t.slice(0, 24).replace(/[…\s]+$/, "") + "…" : t)}`)(MD_REC.book.xs[0][1]), f: dn || an ? `ドラマ ${dn}作品 · アニメ ${an}作品` : `読んだ ${b.length - bw}冊 · 観た ${m.length - mw}本`, tc: 'rgba(150,110,220,.25)' }); })(),
     (() => { const cs = coAll(), h = cs.filter(c => c.hold).length; return tile({ r: 'co', i: IC.bldg, e: 'COMPANIES', n: '会社図鑑', b: cs.length ? `${cs.length}社${h ? ` · 保有中 <b class="num">${h}</b>社` : ''}` : '気になる会社を1社1枚のカードに', f: '検索・業種・保有中・メモ', tc: 'rgba(43,108,212,.2)' }); })(),
     (() => { const c = coAll().find(x => !coUnl(x)), jq = c && c.code && JPQ[String(c.code).trim()], real = jq && jq.st === 'ok' && jq.d && (jq.d.xs || []).length >= 30;   // デスクと同じ元：本物の日足が読めていればその値、なければ架空値 20261222c
       const e = dkEval(real ? dkInd(jq.d.xs.map(x => ({ d: x.d, c: +x.c, v: +x.v || 0 }))) : dkSim(c ? (c.code || c.nm) : 'demo'));
@@ -3192,7 +3194,7 @@ async function loadSrch() {
   try { await Promise.all(tasks); } finally { SRCH.busy--; updSrch(); }
 }
 const snip = (txt, q) => { const s = String(txt || '').replace(/\s+/g, ' '), i = s.toLowerCase().indexOf(String(q).toLowerCase().trim()); return i < 0 ? s.slice(0, 50) : (i > 18 ? '…' : '') + s.slice(Math.max(0, i - 18), i + 40); };
-const SR_T = [['shop', '買い物', 'bag'], ['travel', '旅行', 'plane'], ['eat', '飲食', 'food'], ['recipe', '料理レシピ', 'chef'], ['music', '音楽', 'music'], ['diary', 'ふりかえり', 'book'], ['ev', '予定', 'cal'], ['todo', 'やること', 'check']];
+const SR_T = [['shop', '買い物', 'bag'], ['travel', '旅行', 'plane'], ['eat', '飲食', 'food'], ['recipe', '料理レシピ', 'chef'], ['music', '音楽', 'music'], ['media', '本・映画・ドラマ・アニメ', 'film'], ['diary', 'ふりかえり', 'book'], ['ev', '予定', 'cal'], ['todo', 'やること', 'check']];
 function srchAll(q) {
   const k = norm(q); if (!k) return null;
   const txt = (...xs) => xs.flat(3).filter(x => x != null && x !== '').join(' ');
@@ -3204,6 +3206,7 @@ function srchAll(q) {
   museRecipes().forEach(r => { if (hit(r.name, r.ing, r.src, r.memo)) R.recipe.push({ t: r.name, s: 'museで受け取ったレシピ' + (r.src ? ' · ' + r.src : ''), act: 'srMuse', id: r.id }); });
   RECIPES.forEach(r => { if (hit(r.name, r.cat, r.tags, r.ing)) R.recipe.push({ t: r.name, s: `今日のおすすめ · ${r.cat || ''} · 約${r.min}分`, act: 'srRcp', id: r.id }); });
   R.music.push(...musSearch(hit));
+  recs('health').forEach(r => { if ((r.t === 'drm' || r.t === 'anm') && hit(r.ti, r.orig, r.cast, r.ch, r.stu)) R.media.push({ t: r.ti, s: drMeta(r), act: 'srMed', id: r.id }); else if (r.t === 'md' && hit(r.ti, r.by, r.memo)) R.media.push({ t: r.ti, s: `${r.k === 'book' ? '本' : '映画'} · ${MD_L[r.k][r.st === 'done' ? 2 : 1]}`, act: 'srMed', id: r.id }); });
   Object.entries(SRCH.dia || {}).sort((a, b) => b[0].localeCompare(a[0])).forEach(([d, v]) => {
     const c = v.claude || {}, all = txt(c.summary, c.did, c.withClaude, c.next, v.mine && v.mine.text);
     if (norm(all).includes(k)) R.diary.push({ t: md(d), s: snip(all, q), act: 'srDia', id: d, th: v.mine && v.mine.th });
@@ -3219,7 +3222,7 @@ function srchHtml() {
   const q = S.gq || '', R = srchAll(q);
   const st = [SRCH.busy ? 'ふりかえり・予定を読み込み中…' : '', SRCH.diaErr ? 'ふりかえり：' + SRCH.diaErr : '', SRCH.schErr ? '予定・やること：' + SRCH.schErr : ''].filter(Boolean);
   const stHtml = st.length ? `<div class="muted srst">${st.map(esc).join('<br>')}</div>` : '';
-  if (!R) return stHtml + `<div class="empty">買い物ランキング・旅行・飲食・料理レシピ・自分のプレイリスト・ふりかえり・スケジュールの予定とやることを、まとめて探せます。</div>`;
+  if (!R) return stHtml + `<div class="empty">買い物ランキング・旅行・飲食・料理レシピ・自分のプレイリスト・本や映画、ドラマ、アニメ・ふりかえり・スケジュールの予定とやることを、まとめて探せます。</div>`;
   const n = SR_T.reduce((a, [x]) => a + R[x].length, 0);
   if (!n) return stHtml + `<div class="empty">「${esc(q)}」は見つかりませんでした。</div>`;
   return stHtml + SR_T.filter(([x]) => R[x].length).map(([x, l, ic]) => {
@@ -6124,12 +6127,14 @@ function mdSumSheet(ti, k) {
   mdWiki(ti, k).then(w => fill(w ? `<p class="mdsumt">${esc(w.x)}</p><p class="muted mdsums">Wikipedia（CC BY-SA）の記事「${esc(w.t)}」の冒頭です。題名が同じ別の作品の記事のこともあるので、題名を確かめてください。 <a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(w.t)}" target="_blank" rel="noopener">記事を開く</a></p>` : `<p class="muted mdsumt">この題名の要約は見つかりませんでした。下のボタンで、あらすじを検索できます。</p>`))
     .catch(() => fill(`<p class="muted mdsumt">いまは要約を読みこめませんでした（オフラインかもしれません）。下のボタンで、あらすじを検索できます。</p>`));
 }
+const mdHd = () => hd('本と映画とドラマとアニメ').replace('<h1>', '<h1 class="mdh1">').replace('とドラマ', 'と<wbr>ドラマ');
+const mdChips = k => `<div class="chips mdchips">${[['book', '本', IC.book], ['movie', '映画', IC.film], ['drama', 'ドラマ', IC.tvset], ['anime', 'アニメ', IC.anime]].map(([v, t, i]) => `<button class="chip${k === v ? ' on' : ''}" data-act="mdK" data-v="${v}" aria-pressed="${k === v}">${i}${t}</button>`).join('')}</div>`;
 VIEWS.media = () => {
   const k = S.mdk === 'movie' ? 'movie' : 'book', L = MD_L[k], xs = mdAll(k), want = xs.filter(r => r.st !== 'done').sort((a, b) => (b.at || 0) - (a.at || 0)), done = xs.filter(r => r.st === 'done').sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))), R = MD_REC[k];
   const row = r => `<div class="mdr"><div class="memt"><b>${esc(r.ti)}</b><span class="muted">${[r.by, r.st === 'done' && r.dt ? md(r.dt) : ''].filter(Boolean).map(esc).join(' · ')}</span>${r.memo ? `<span class="muted">${esc(String(r.memo).slice(0, 80))}</span>` : ''}${r.st === 'done' ? stars(r.rt, r.id) : ''}${mdLinks(r, k)}</div>
     <div class="mdb">${r.st === 'done' ? '' : `<button class="btn sm" data-act="mdDone" data-id="${esc(r.id)}">${IC.check}${L[2]}</button>`}<button class="icb" data-act="mdEdit" data-id="${esc(r.id)}" aria-label="直す">${IC.edit}</button><button class="icb" data-act="mdDel" data-id="${esc(r.id)}" aria-label="消す">${IC.trash}</button></div></div>`;
-  return hd('本と映画とドラマ') + `<div class="page">${heroX(k === 'book' ? 'BOOKS' : 'MOVIES', k === 'book' ? '読みたい本と、読んだ本' : '観たい映画と、観た映画', `${L[1]} ${want.length}${k === 'book' ? '冊' : '本'}・${L[2]} ${done.length}${k === 'book' ? '冊' : '本'}`)}
-  <div class="chips" style="margin:4px 0 8px"><button class="chip${k === 'book' ? ' on' : ''}" data-act="mdK" data-v="book">${IC.book}本</button><button class="chip${k === 'movie' ? ' on' : ''}" data-act="mdK" data-v="movie">${IC.film}映画</button></div>
+  return mdHd() + `<div class="page">${heroX(k === 'book' ? 'BOOKS' : 'MOVIES', k === 'book' ? '読みたい本と、読んだ本' : '観たい映画と、観た映画', `${L[1]} ${want.length}${k === 'book' ? '冊' : '本'}・${L[2]} ${done.length}${k === 'book' ? '冊' : '本'}`)}
+  ${mdChips(k)}
   <div class="card"><div class="pad"><label class="f"><span>${L[1]}${L[0]}を追加</span><input id="mdT" maxlength="80" placeholder="タイトル"></label><label class="f"><span>${k === 'book' ? '著者' : '監督・メモ'}（なくても可）</span><input id="mdB" maxlength="60"></label><div class="row" style="margin-top:8px"><button class="btn pri" data-act="mdAdd">${IC.plus}${L[1]}に入れる</button></div></div></div>
   <div class="sec"><h3>${L[1]}</h3><span class="muted">${want.length}${k === 'book' ? '冊' : '本'}</span></div><div class="card">${want.length ? want.map(row).join('') : `<div class="empty">まだありません。下のおすすめからも入れられます。</div>`}</div>
   <div class="sec"><h3>${L[2]}</h3><span class="muted">${done.length}${k === 'book' ? '冊' : '本'}・★で評価</span></div><div class="card">${done.length ? done.map(row).join('') : `<div class="empty">${L[2]}${L[0]}はここに並びます。</div>`}</div>
@@ -8290,7 +8295,7 @@ Object.assign(ACT, {
   aiuDel: a => { const r = get('health', a.dataset.id); if (r && confirm(`${aiuWhen(r.at)}の記録を消しますか？`)) { del('health', r.id); softRender(); } },
 });
 
-/* ===== ドラマメモ（本と映画の中） 20261222c =====
+/* ===== ドラマメモ・アニメメモ（本と映画の中） 20261222c／アニメは20261227e（一覧と放送時間は anime.js） =====
  *  作品ごとに、あらすじ・基本情報・何話まで観たか・話数ごとのメモ・キャスト・リンク・予告動画をまとめる。 */
 const DR_SEED = [
   { ti: '100日の嘘', orig: '100일의 거짓말', yr: '2026', ch: 'tvN（韓国）／Netflix配信', cast: '', castN: 12, eps: 16,
@@ -8299,32 +8304,34 @@ const DR_SEED = [
   { ti: 'ブラッサム', orig: '', yr: '2026', ch: 'NHK総合（連続テレビ小説）', castN: 21 },
   { ti: 'べらぼう〜蔦重栄華乃夢噺〜', orig: '', yr: '2025', ch: 'NHK総合（大河ドラマ）', castN: 16 },
   { ti: '御上先生', orig: '', yr: '2025', ch: 'TBS系（日曜劇場）', castN: 41 }];
-const drAll = () => pass ? recs('health').filter(r => r.t === 'drm') : [];
+const DRK = { drama: { t: 'drm', n: 'ドラマ', e: 'DRAMA MEMO', q: 'drq', id: 'drId', ca: 'キャスト', by: '俳優', ic: 'tvset', ex: '例：TBS系（日曜劇場）', cu: '例：TVerで7日間' }, anime: { t: 'anm', n: 'アニメ', e: 'ANIME MEMO', q: 'anq', id: 'anId', ca: '声優', by: '声優', ic: 'anime', ex: '例：TOKYO MX', cu: '例：ABEMAで7日間' } };
+const drK = () => S.mdk === 'anime' ? DRK.anime : DRK.drama, drKo = r => r && r.t === 'anm' ? DRK.anime : DRK.drama;   // いま開いているほう／その作品のほう
+const drAll = () => pass ? recs('health').filter(r => r.t === drK().t) : [];
 function drList() {
-  const q = norm(S.drq || ''), s = S.drs || 'up', dsc = S.drd !== 0;
+  const q = norm(S[drK().q] || ''), s = S.drs || 'up', dsc = S.drd !== 0;
   let xs = drAll().filter(r => !q || norm([r.ti, r.orig, r.cast, r.ch].join(' ')).includes(q));
   const key = { add: r => r.at || 0, up: r => r.up || r.at || 0, ti: r => r.ti || '' }[s] || (r => 0);
   xs.sort((a, b) => { const x = key(a), y = key(b); const c = typeof x === 'string' ? x.localeCompare(y, 'ja') : x - y; return dsc ? -c : c; });
   return [...xs.filter(r => r.pin), ...xs.filter(r => !r.pin)];
 }
-const drMeta = r => ['ドラマ', r.yr ? r.yr + '年' : '', r.ch].filter(Boolean).join(' · ');
+const drMeta = r => [drKo(r).n, r.yr ? r.yr + '年' : '', r.ch].filter(Boolean).join(' · ');
 function drProg(r) { const e = +r.eps || 0, s = +r.seen || 0; return e ? `<div class="drpg"><i style="width:${Math.min(100, s / e * 100).toFixed(0)}%"></i></div><span class="num muted drpt">${s}/${e}話${s >= e ? '・観終わった' : ''}</span>` : s ? `<span class="num muted drpt">${s}話まで</span>` : ''; }
 function drCardH(r) {
-  return `<div class="drc${r.pin ? ' pin' : ''}"><button class="drcb" data-act="drOpen" data-id="${esc(r.id)}"><b>${esc(r.ti)}</b>${r.orig ? `<small class="muted">${esc(r.orig)}</small>` : ''}<span class="muted dks">${esc(drMeta(r))}</span><span class="muted dks">主要キャスト ${r.castN || (r.cast ? String(r.cast).split('\n').filter(Boolean).length : 0)}人${(r.notes || []).length ? ` · メモ ${(r.notes || []).length}件` : ''}</span>${drProg(r)}</button>
+  return `<div class="drc${r.pin ? ' pin' : ''}"><button class="drcb" data-act="drOpen" data-id="${esc(r.id)}"><b>${esc(r.ti)}</b>${r.orig ? `<small class="muted">${esc(r.orig)}</small>` : ''}<span class="muted dks">${esc(drMeta(r))}</span><span class="muted dks">${r.t === 'anm' ? (r.air ? esc(r.air) : '放送時間は未入力') : `主要キャスト ${r.castN || (r.cast ? String(r.cast).split('\n').filter(Boolean).length : 0)}人`}${(r.notes || []).length ? ` · メモ ${(r.notes || []).length}件` : ''}</span>${drProg(r)}</button>
     <button class="drpin${r.pin ? ' on' : ''}" data-act="drPin" data-id="${esc(r.id)}" aria-pressed="${!!r.pin}">${IC.pin}${r.pin ? 'ピン留め中' : 'ピン留め'}</button></div>`;
 }
 function drDetail(r) {
-  const tab = S.drTab || 'ov', notes = (r.notes || []).slice().sort((a, b) => (b.ep || 0) - (a.ep || 0) || (b.at || 0) - (a.at || 0)), vid = ytId(r.vid);
-  const T = [['ov', '概要'], ['ep', '話数メモ'], ['cast', 'キャスト'], ['link', '動画・リンク']];
+  const K = drKo(r), an = r.t === 'anm', tab = S.drTab || 'ov', notes = (r.notes || []).slice().sort((a, b) => (b.ep || 0) - (a.ep || 0) || (b.at || 0) - (a.at || 0)), vid = ytId(r.vid);
+  const T = [['ov', '概要'], ['ep', '話数メモ'], ['cast', K.ca], ['link', '動画・リンク']];
   const body = tab === 'ep' ? `<div class="drst"><span>いま</span><button class="icb" data-act="drSeen" data-id="${esc(r.id)}" data-v="-1" aria-label="1話もどす">−</button><b class="num">${+r.seen || 0}</b><button class="icb" data-act="drSeen" data-id="${esc(r.id)}" data-v="1" aria-label="1話すすめる">＋</button><span>話まで観た${r.eps ? `（全${r.eps}話）` : ''}</span></div>${drProg(r)}
-      <label class="f"><span>何話終了時点のメモ</span><input id="drEp" type="number" min="1" inputmode="numeric" value="${+r.seen || 1}"></label><label class="f"><span>メモ（あらすじ・気づき・気になった人物など）</span><textarea id="drNt" rows="4" maxlength="1200" placeholder="例：2話終了。ガギョンが通訳生の試験に受かった。テウンはまだ正体に気づいていない"></textarea></label>
+      <label class="f"><span>何話終了時点のメモ</span><input id="drEp" type="number" min="1" inputmode="numeric" value="${+r.seen || 1}"></label><label class="f"><span>メモ（あらすじ・気づき・気になった人物など）</span><textarea id="drNt" rows="4" maxlength="1200" placeholder="${an ? '例：2話終了。新しい仲間が入った。最後の手紙の差出人が気になる' : '例：2話終了。ガギョンが通訳生の試験に受かった。テウンはまだ正体に気づいていない'}"></textarea></label>
       <div class="row"><button class="btn pri sm" data-act="drNote" data-id="${esc(r.id)}">${IC.check}メモを保存</button></div>
       ${notes.length ? notes.map(n => `<div class="drn"><div class="drnh"><b>${n.ep}話終了</b><span class="muted num">${coDate(n.at)}</span><button class="lnk" data-act="drNoteDel" data-id="${esc(r.id)}" data-at="${n.at}">消す</button></div><div class="dks">${esc(n.tx).replace(/\n/g, '<br>')}</div></div>`).join('') : '<p class="muted dks">まだメモはありません。観たところまでのメモを残すと、続きを観る前に思い出せます。</p>'}`
-    : tab === 'cast' ? `${r.cast ? `<div class="drcast">${String(r.cast).split('\n').filter(Boolean).map(l => { const [a, b] = l.split(/[：:]/); return `<div><b>${esc((b ? a : l).trim())}</b>${b ? `<span class="muted">${esc(b.trim())}</span>` : ''}</div>`; }).join('')}</div>` : `<p class="muted dks">${r.castN ? `画像では主要キャスト${r.castN}人と出ていますが、名前は写っていません。` : ''}「直す」から、1行に1人ずつ「役名：俳優」で入れられます。</p>`}`
+    : tab === 'cast' ? `${r.cast ? `<div class="drcast">${String(r.cast).split('\n').filter(Boolean).map(l => { const [a, b] = l.split(/[：:]/); return `<div><b>${esc((b ? a : l).trim())}</b>${b ? `<span class="muted">${esc(b.trim())}</span>` : ''}</div>`; }).join('')}</div>` : `<p class="muted dks">${r.castN ? `画像では主要キャスト${r.castN}人と出ていますが、名前は写っていません。` : ''}「直す」から、1行に1人ずつ「役名：${K.by}」で入れられます。</p>`}${an && r.cast && r.wk ? '<p class="muted dks">Wikipediaから入れた役名と声優には、抜けや古い情報があるかもしれません。</p>' : ''}`
     : tab === 'link' ? `${vid ? ytEmbed(vid, r.ti + 'の予告') : '<p class="muted dks">予告編などの公式動画のURL（YouTube）を「直す」から入れると、ここで再生できます。</p>'}
-      <div class="drl">${safeUrl(r.url) ? `<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${IC.globe}公式サイト</a>` : ''}${/netflix/i.test(r.ch || '') ? `<a class="btn sm" href="https://www.netflix.com/search?q=${encodeURIComponent(r.ti)}" target="_blank" rel="noopener">${IC.ext}Netflixで探す</a>` : ''}${(r.links || []).filter(l => safeUrl(l.u)).map(l => `<a class="btn sm" href="${esc(l.u)}" target="_blank" rel="noopener">${IC.link}${esc(l.l || 'リンク')}</a>`).join('')}</div>
+      <div class="drl">${safeUrl(r.url) ? `<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${IC.globe}公式サイト</a>` : ''}${an && r.wk ? `<a class="btn sm" href="${esc(anWiki(r.wk))}" target="_blank" rel="noopener">${IC.ext}Wikipediaの記事</a>` : ''}${an && !safeUrl(r.url) ? `<a class="btn sm" href="https://www.google.com/search?q=${encodeURIComponent(r.ti + ' アニメ 公式サイト')}" target="_blank" rel="noopener">${IC.search}公式サイトを探す</a>` : ''}${/netflix/i.test([r.ch, r.vod].join(' ')) ? `<a class="btn sm" href="https://www.netflix.com/search?q=${encodeURIComponent(r.ti)}" target="_blank" rel="noopener">${IC.ext}Netflixで探す</a>` : ''}${(r.links || []).filter(l => safeUrl(l.u)).map(l => `<a class="btn sm" href="${esc(l.u)}" target="_blank" rel="noopener">${IC.link}${esc(l.l || 'リンク')}</a>`).join('')}</div>
       <p class="muted dks">Wikipediaなどのリンクは「直す」の「リンク」に、1行に1つ「名前 URL」で入れられます。</p>`
-    : `${r.syn ? `<h4 class="drh4">あらすじ</h4><p class="dks drsyn">${esc(r.syn)}</p>` : ''}<h4 class="drh4">基本情報</h4><div class="drinfo">${[['種別', 'ドラマ'], ['年', r.yr ? r.yr + '年' : ''], ['放送・配信', r.ch], ['放送', r.air], ['見逃し配信', r.cu], ['話数', r.eps ? `全${r.eps}話` : ''], ['主要キャスト', r.castN ? r.castN + '人' : '']].filter(x => x[1]).map(([k, v]) => `<div><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    : `${r.syn ? `<h4 class="drh4">あらすじ</h4><p class="dks drsyn">${esc(r.syn)}</p>` : ''}<h4 class="drh4">基本情報</h4><div class="drinfo">${[['種別', K.n], ['年', r.yr ? r.yr + '年' : ''], ['放送・配信', r.ch], ['初回', an ? anMd(r.st) : ''], ['放送', r.air], ['配信', r.vod], ['見逃し配信', r.cu], ['話数', r.eps ? `全${r.eps}話` : ''], ['制作', r.stu], an ? ['', ''] : ['主要キャスト', r.castN ? r.castN + '人' : '']].filter(x => x[1]).map(([k, v]) => `<div><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>${an ? `<div class="row" style="margin-top:8px"><button class="btn sm${r.air ? '' : ' pri'}" data-act="anTime" data-id="${esc(r.id)}">${IC.search}${r.air ? '放送時間を選び直す' : '放送時間を探す'}</button></div>${r.airS ? `<p class="muted dks">放送時間：${esc(r.airS)}から</p>` : ''}` : ''}
       ${r.hl ? `<h4 class="drh4">Museの一言</h4><p class="dks">${esc(r.hl)}</p>` : ''}${r.museSrc ? `<p class="muted dks">放送・見逃し配信・一言：${esc(r.museSrc)}</p>` : ''}
       ${r.about ? `<h4 class="drh4">作品について</h4><blockquote class="drab">${esc(r.about)}</blockquote>` : ''}${r.src ? `<p class="muted dks">${esc(r.src)}</p>` : ''}`;
   return `<div class="drtop"><button class="btn sm" data-act="drBack">${IC.back}一覧へ</button><div class="row" style="gap:6px;margin-left:auto"><button class="btn sm" data-act="drEdit" data-id="${esc(r.id)}">${IC.edit}直す</button><button class="icb" data-act="drDel" data-id="${esc(r.id)}" aria-label="消す">${IC.trash}</button></div></div>
@@ -8333,36 +8340,37 @@ function drDetail(r) {
     <div class="drtabs" role="tablist">${T.map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="drTab" data-v="${k}">${t}</button>`).join('')}</div><div class="drbody">${body}</div></div></div>`;
 }
 function drView() {
-  const all = drAll(), r = S.drId && get('health', S.drId);
-  const chips = `<div class="chips" style="margin:4px 0 8px"><button class="chip" data-act="mdK" data-v="book">${IC.book}本</button><button class="chip" data-act="mdK" data-v="movie">${IC.film}映画</button><button class="chip on" data-act="mdK" data-v="drama">${IC.film}ドラマ</button></div>`;
-  if (r && r.t === 'drm') return hd('本と映画とドラマ') + `<div class="page">${heroX('DRAMA MEMO', 'ドラマメモ', esc(r.ti))}${chips}${drDetail(r)}</div>`;
+  const K = drK(), an = K.t === 'anm', all = drAll(), r = S[K.id] && get('health', S[K.id]);
+  const chips = mdChips(an ? 'anime' : 'drama');
+  if (r && r.t === K.t) return mdHd() + `<div class="page">${heroX(K.e, K.n + 'メモ', esc(r.ti))}${chips}${drDetail(r)}</div>`;
   const xs = drList(), s = S.drs || 'up';
-  return hd('本と映画とドラマ') + `<div class="page">${heroX('DRAMA MEMO', 'ドラマメモ', all.length ? `${all.length}作品・観ている途中 ${all.filter(x => +x.seen > 0 && !(x.eps && +x.seen >= +x.eps)).length}作品` : '観たドラマを、話数ごとにメモ')}${chips}
-  ${!pass ? '<div class="card"><div class="empty">ログインすると、ドラマメモを作って同期できます。</div></div>' : `
-  <div class="card"><div class="pad"><label class="f"><span>作品名で探す</span><input id="drQ" type="search" value="${esc(S.drq || '')}" placeholder="作品名・原題・キャスト"></label>
+  return mdHd() + `<div class="page">${heroX(K.e, K.n + 'メモ', all.length ? `${all.length}作品・観ている途中 ${all.filter(x => +x.seen > 0 && !(x.eps && +x.seen >= +x.eps)).length}作品` : `観た${K.n}を、話数ごとにメモ`)}${chips}
+  ${!pass ? '<div class="card"><div class="empty">ログインすると、メモを作って同期できます。</div></div>' + (an ? anCard() : '') : `
+  <div class="card drfind"><div class="pad"><label class="f"><span>作品名で探す</span><input id="drQ" type="search" value="${esc(S[K.q] || '')}" placeholder="作品名・原題・${K.ca}"></label>
     <div class="chips drsort">${[['add', '追加順'], ['up', '更新順'], ['ti', 'タイトル順']].map(([k, t]) => `<button class="chip${s === k ? ' on' : ''}" data-act="drSort" data-v="${k}">${t}</button>`).join('')}<button class="chip" data-act="drDir">${S.drd === 0 ? '昇順' : '降順'}</button><span class="muted num">${xs.length}件</span></div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm pri" data-act="drNew">${IC.plus}作品を追加</button><button class="btn sm lime" data-act="drMuse">${IC.inbox}Museから取り込む</button>${all.length ? '' : '<button class="btn sm" data-act="drSeed">画像の4作品を取り込む</button>'}</div></div></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm pri" data-act="drNew">${IC.plus}作品を追加</button><button class="btn sm lime" data-act="drMuse">${IC.inbox}Museから取り込む</button>${all.length || an ? '' : '<button class="btn sm" data-act="drSeed">画像の4作品を取り込む</button>'}</div></div></div>
   ${drThisWeek()}
-  <div id="drListBox">${xs.length ? xs.map(drCardH).join('') : `<div class="card"><div class="empty">${all.length ? '当てはまる作品がありません。' : 'まだ作品がありません。「画像の4作品を取り込む」で、100日の嘘・ブラッサム・べらぼう・御上先生を入れられます。'}</div></div>`}</div>`}</div>`;
+  <div id="drListBox">${xs.length ? xs.map(drCardH).join('') : `<div class="card"><div class="empty">${all.length ? '当てはまる作品がありません。' : an ? 'まだ作品がありません。下の「新作アニメ」から選ぶか、「作品を追加」で入れられます。' : 'まだ作品がありません。「画像の4作品を取り込む」で、100日の嘘・ブラッサム・べらぼう・御上先生を入れられます。'}</div></div>`}</div>${an ? anCard() : ''}`}</div>`;
 }
 function drSheet(id) {
-  const r = id ? get('health', id) : {}; if (id && !r) return;
+  const r = id ? get('health', id) : {}; if (id && !r) return; const K = id ? drKo(r) : drK(), an = K.t === 'anm';
   openSheet(`<h2>${id ? '作品を直す' : '作品を追加'}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="card" style="margin:0"><div class="pad">
-    <label class="f"><span>タイトル</span><input id="drT" maxlength="80" value="${esc(r.ti || '')}"></label><label class="f"><span>原題（なくても可）</span><input id="drO" maxlength="80" value="${esc(r.orig || '')}"></label>
-    <div class="scin"><label><span>年</span><input id="drY" maxlength="4" inputmode="numeric" value="${esc(r.yr || '')}"></label><label><span>全何話</span><input id="drE" type="number" min="0" inputmode="numeric" value="${esc(r.eps || '')}"></label><label><span>主要キャスト人数</span><input id="drCN" type="number" min="0" inputmode="numeric" value="${esc(r.castN || '')}"></label></div>
-    <label class="f"><span>放送・配信</span><input id="drC" maxlength="60" value="${esc(r.ch || '')}" placeholder="例：TBS系（日曜劇場）"></label>
-    <div class="scin"><label><span>放送の曜日と時刻</span><input id="drAir" maxlength="40" value="${esc(r.air || '')}" placeholder="例：毎週日曜 21:00"></label><label><span>見逃し配信</span><input id="drCu" maxlength="60" value="${esc(r.cu || '')}" placeholder="例：TVerで7日間"></label></div>
+    <label class="f"><span>タイトル</span><input id="drT" maxlength="120" value="${esc(r.ti || '')}"></label><label class="f"><span>原題（なくても可）</span><input id="drO" maxlength="80" value="${esc(r.orig || '')}"></label>
+    <div class="scin"><label><span>年</span><input id="drY" maxlength="4" inputmode="numeric" value="${esc(r.yr || '')}"></label><label><span>全何話</span><input id="drE" type="number" min="0" inputmode="numeric" value="${esc(r.eps || '')}"></label><label><span>${an ? '主な声優の人数' : '主要キャスト人数'}</span><input id="drCN" type="number" min="0" inputmode="numeric" value="${esc(r.castN || '')}"></label></div>
+    <label class="f"><span>放送・配信</span><input id="drC" maxlength="60" value="${esc(r.ch || '')}" placeholder="${K.ex}"></label>
+    <div class="scin"><label><span>放送の曜日と時刻</span><input id="drAir" maxlength="40" value="${esc(r.air || '')}" placeholder="例：毎週日曜 21:00"></label><label><span>見逃し配信</span><input id="drCu" maxlength="60" value="${esc(r.cu || '')}" placeholder="${K.cu}"></label>${an ? `<label><span>初回の日</span><input id="drSt" type="date" value="${esc(r.st || '')}"></label>` : ''}</div>${an ? '<p class="muted dks">深夜は「月曜 25:30」でも「火曜 1:30」でも入れられます。</p>' : ''}
     <label class="f"><span>あらすじ</span><textarea id="drS" rows="3" maxlength="1200">${esc(r.syn || '')}</textarea></label><label class="f"><span>作品について</span><textarea id="drA" rows="2" maxlength="1200">${esc(r.about || '')}</textarea></label>
-    <label class="f"><span>キャスト（1行に1人「役名：俳優」）</span><textarea id="drCa" rows="3" maxlength="1500">${esc(r.cast || '')}</textarea></label>
+    <label class="f"><span>${K.ca}（1行に1人「役名：${K.by}」）</span><textarea id="drCa" rows="3" maxlength="1500">${esc(r.cast || '')}</textarea></label>
     <label class="f"><span>公式サイトのURL</span><input id="drU" type="url" maxlength="500" value="${esc(r.url || '')}" placeholder="https://"></label>
     <label class="f"><span>予告などの動画（YouTubeのURL）</span><input id="drV" type="url" maxlength="500" value="${esc(r.vid || '')}" placeholder="https://www.youtube.com/watch?v=..."></label>
     <label class="f"><span>リンク（1行に1つ「名前 URL」。例：作家のモデル https://ja.wikipedia.org/wiki/...）</span><textarea id="drL" rows="2" maxlength="1500">${esc((r.links || []).map(l => `${l.l} ${l.u}`).join('\n'))}</textarea></label>
     <div class="row" style="margin-top:8px"><button class="btn pri" data-act="drSave" data-id="${esc(id || '')}">${IC.check}保存</button></div></div></div>`);
 }
-VIEWS.media = (orig => () => S.mdk === 'drama' ? drView() : orig().replace(/(<button class="chip[^"]*" data-act="mdK" data-v="movie">[\s\S]*?<\/button>)/, `$1<button class="chip" data-act="mdK" data-v="drama">${IC.film}ドラマ</button>`))(VIEWS.media);
+VIEWS.media = (orig => () => S.mdk === 'drama' || S.mdk === 'anime' ? drView() : orig())(VIEWS.media);
 Object.assign(ACT, {
-  drOpen: a => { S.drId = a.dataset.id; S.drTab = 'ov'; render(); window.scrollTo(0, 0); },
-  drBack: () => { S.drId = ''; render(); },
+  srMed: a => { const r = get('health', a.dataset.id); if (!r) return; if (r.t === 'md') { S.mdk = r.k; go('media'); } else { S.mdk = r.t === 'anm' ? 'anime' : 'drama'; S[drKo(r).id] = r.id; S.drTab = 'ov'; go('media'); } },
+  drOpen: a => { const r = get('health', a.dataset.id); if (!r) return; S.mdk = r.t === 'anm' ? 'anime' : 'drama'; S[drKo(r).id] = r.id; S.drTab = 'ov'; render(); window.scrollTo(0, 0); },
+  drBack: () => { S[drK().id] = ''; render(); },
   drTab: a => { S.drTab = a.dataset.v; softRender(); },
   drSort: a => { S.drs = a.dataset.v; softRender(); },
   drDir: () => { S.drd = S.drd === 0 ? 1 : 0; softRender(); },
@@ -8372,19 +8380,19 @@ Object.assign(ACT, {
   drNote: a => { const r = get('health', a.dataset.id), ep = parseInt($('#drEp').value, 10), tx = String($('#drNt').value || '').trim(); if (!r) return; if (!(ep > 0) || !tx) { toast('何話かと、メモを入れてください'); return; }
     const notes = (r.notes || []).filter(n => n.ep !== ep).concat([{ ep, tx: tx.slice(0, 1200), at: Date.now() }]); put('health', { ...r, notes, seen: Math.max(+r.seen || 0, ep), up: Date.now() }); toast(`${ep}話終了時点のメモを保存しました`); softRender(); },
   drNoteDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm('このメモを消しますか？')) return; put('health', { ...r, notes: (r.notes || []).filter(n => String(n.at) !== a.dataset.at), up: Date.now() }); softRender(); },
-  drDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？メモも消えます。`)) return; del('health', r.id); S.drId = ''; render(); },
+  drDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？メモも消えます。`)) return; del('health', r.id); S[drKo(r).id] = ''; render(); },
   drSave: a => { const ti = String($('#drT').value || '').trim(); if (!ti) { toast('タイトルを入れてください'); return; }
     const bad = ['#drU', '#drV'].map(s => String($(s).value || '').trim()).find(u => u && !safeUrl(u)); if (bad) { toast('URLは https:// から入れてください'); return; }
     if (String($('#drV').value || '').trim() && !ytId(String($('#drV').value).trim())) { toast('動画はYouTubeのURLを入れてください'); return; }
     const links = String($('#drL').value || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? { l: m[1].trim().slice(0, 40) || 'リンク', u: m[2] } : null; }).filter(Boolean).slice(0, 12);
     const id = a.dataset.id, o = id ? get('health', id) || {} : {}, now = Date.now();
-    const r = { ...o, t: 'drm', id: id || 'drm:' + now + ':' + Math.random().toString(36).slice(2, 6), ti: ti.slice(0, 80), orig: $('#drO').value.trim().slice(0, 80), yr: $('#drY').value.trim().slice(0, 4), eps: +$('#drE').value || 0, castN: +$('#drCN').value || 0, ch: $('#drC').value.trim().slice(0, 60), air: ($('#drAir') || { value: o.air || '' }).value.trim().slice(0, 40), cu: ($('#drCu') || { value: o.cu || '' }).value.trim().slice(0, 60),
-      syn: $('#drS').value.trim(), about: $('#drA').value.trim(), cast: $('#drCa').value.trim(), url: $('#drU').value.trim(), vid: $('#drV').value.trim(), links, at: o.at || now, up: now };
-    put('health', r); closeSheet(); if (!id) S.drId = r.id; toast(id ? '直しました' : '追加しました'); render(); },
-  drSeed: () => { if (!pass || drAll().length) return; const now = Date.now(); DR_SEED.forEach((x, i) => put('health', { t: 'drm', id: 'drm:' + now + ':' + i, ...x, seen: 0, notes: [], links: [], src: 'スクリーンショット（Threadsの投稿・Museのアプリの画面）から写しました。画像で切れている所は「…」にしています。', at: now - i, up: now - i }));
+    const K = id ? drKo(o) : drK(), r = { ...o, t: K.t, id: id || K.t + ':' + now + ':' + Math.random().toString(36).slice(2, 6), ti: ti.slice(0, 120), orig: $('#drO').value.trim().slice(0, 80), yr: $('#drY').value.trim().slice(0, 4), eps: +$('#drE').value || 0, castN: +$('#drCN').value || 0, ch: $('#drC').value.trim().slice(0, 60), air: ($('#drAir') || { value: o.air || '' }).value.trim().slice(0, 40), cu: ($('#drCu') || { value: o.cu || '' }).value.trim().slice(0, 60),
+      syn: $('#drS').value.trim(), about: $('#drA').value.trim(), cast: $('#drCa').value.trim(), ...($('#drSt') ? { st: $('#drSt').value } : {}), url: $('#drU').value.trim(), vid: $('#drV').value.trim(), links, at: o.at || now, up: now };
+    put('health', r); closeSheet(); if (!id) S[K.id] = r.id; toast(id ? '直しました' : '追加しました'); render(); },
+  drSeed: () => { if (!pass || drK().t !== 'drm' || drAll().length) return; const now = Date.now(); DR_SEED.forEach((x, i) => put('health', { t: 'drm', id: 'drm:' + now + ':' + i, ...x, seen: 0, notes: [], links: [], src: 'スクリーンショット（Threadsの投稿・Museのアプリの画面）から写しました。画像で切れている所は「…」にしています。', at: now - i, up: now - i }));
     toast('画像の4作品を取り込みました'); softRender(); },
 });
-document.addEventListener('input', e => { const t = e.target; if (t && t.id === 'drQ') { S.drq = t.value; const b = $('#drListBox'); if (b) { const xs = drList(); b.innerHTML = xs.length ? xs.map(drCardH).join('') : '<div class="card"><div class="empty">当てはまる作品がありません。</div></div>'; } } });
+document.addEventListener('input', e => { const t = e.target; if (t && t.id === 'drQ') { S[drK().q] = t.value; const b = $('#drListBox'); if (b) { const xs = drList(); b.innerHTML = xs.length ? xs.map(drCardH).join('') : '<div class="card"><div class="empty">当てはまる作品がありません。</div></div>'; } } });
 function aiuStrip() {
   if (!aiuNow().some(o => o.r && (aiuPct(o.r) != null || o.r.use != null))) return `<a class="aiulk" href="#aiuse">AIのトークン消費を記録する ›</a>`;   // 20261222c 記録がないあいだは小さなリンクだけ   // 記録がないあいだは1行 20261222c
   const xs = aiuNow(), got = xs.filter(o => o.r && (aiuPct(o.r) != null || o.r.use != null)), top = got.filter(o => aiuPct(o.r) != null).sort((a, b) => aiuPct(b.r) - aiuPct(a.r))[0], p = top ? Math.round(aiuPct(top.r)) : null;
@@ -8932,48 +8940,55 @@ Object.assign(ACT, {
  *  MuseにはMY HOMEから読みにいく口がないので、Museに決まった形で書いてもらい、それを貼りつけて取り込む。
  *  取り込んだ値はMuse由来として出典を残す（自分で書いたメモとは分ける）。 */
 const DR_WD = '日月火水木金土';
-const drAirP = s => { const m = String(s || '').match(/([日月火水木金土])曜?日?\D{0,4}?(\d{1,2})(?:[:：時](\d{2})?)?/); return m ? { d: DR_WD.indexOf(m[1]), h: Math.min(23, +m[2]), mi: +(m[3] || 0) } : null; };
+const drAirP = s => { const m = String(s || '').match(/([日月火水木金土])曜?日?\D{0,4}?(\d{1,2})(?:[:：時](\d{2})?)?/); if (!m) return null; const h = Math.min(29, +m[2]), o = h > 23 ? 1 : 0; return { d: (DR_WD.indexOf(m[1]) + o) % 7, h: h - 24 * o, mi: +(m[3] || 0) }; };   // 25:30 は次の日の 1:30 20261227e
 const drCuDays = s => { const t = String(s || ''); const m = t.match(/(\d+)\s*日/); if (m) return Math.min(60, +m[1]); if (/1\s*週|一週/.test(t)) return 7; if (/2\s*週/.test(t)) return 14; return 0; };
-function drWeek(r, now) {   // 次の放送と、いちばん新しい回の見逃し期限
-  const a = drAirP(r.air); if (!a) return null; const n = new Date(now || Date.now()), nx = new Date(n); nx.setHours(a.h, a.mi, 0, 0); nx.setDate(nx.getDate() + ((a.d - nx.getDay() + 7) % 7)); if (nx <= n) nx.setDate(nx.getDate() + 7);
-  const pv = new Date(nx); pv.setDate(pv.getDate() - 7); const cd = drCuDays(r.cu), cut = cd ? new Date(pv.getTime() + cd * 864e5) : null; return { nx, pv, cut };
+function drWeek(r, now) {   // 次の放送と、いちばん新しい回の見逃し期限。初回の日（st）より前は放送なし、終わりの日（en）を過ぎたら次はなし
+  const a = drAirP(r.air); if (!a) return null; const n = new Date(now || Date.now()), day = (s, k) => { const d = /^\d{4}-\d\d-\d\d$/.test(s || '') ? new Date(s + 'T00:00:00') : null; if (d && !isNaN(d)) { d.setDate(d.getDate() + k); return d; } return null; }, s0 = day(r.st, 0), e0 = day(r.en, 8);
+  const b = s0 && s0 > n ? s0 : n; let nx = new Date(b); nx.setHours(a.h, a.mi, 0, 0); nx.setDate(nx.getDate() + ((a.d - nx.getDay() + 7) % 7)); if (nx <= n) nx.setDate(nx.getDate() + 7);
+  let pv = new Date(nx); pv.setDate(pv.getDate() - 7); const one = !!(s0 && pv < s0); if (one) pv = null; if (e0 && nx >= e0) nx = null;
+  const cd = pv ? drCuDays(r.cu) : 0, cut = cd ? new Date(pv.getTime() + cd * 864e5) : null; return nx || (cut && cut > n && !(e0 && pv >= e0)) ? { nx, pv, cut, one } : null;
 }
+const drNt = d => d.getHours() < 5 ? `・${DR_WD[(d.getDay() + 6) % 7]}曜の深夜` : '';
 const drDt = d => `${d.getMonth() + 1}/${d.getDate()}（${DR_WD[d.getDay()]}）${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 function drThisWeek() {
-  const now = Date.now(), xs = drAll().filter(r => !(r.eps && +r.seen >= +r.eps)).map(r => [r, drWeek(r, now)]).filter(x => x[1]).sort((a, b) => a[1].nx - b[1].nx);
-  return `<div class="card drwk"><div class="pad"><div class="dkh">${IC.film}<b>今週のドラマ</b><span class="muted">放送日と見逃し期限</span></div>
-    ${xs.length ? xs.map(([r, w]) => `<button class="drwr" data-act="drOpen" data-id="${esc(r.id)}"><b>${esc(r.ti)}</b><span class="num">次の放送 ${drDt(w.nx)}${w.nx - now < 7 * 864e5 && new Date(w.nx).toDateString() === new Date(now).toDateString() ? ' · 今日' : ''}</span><span class="muted num">${w.cut ? (w.cut > now ? `${w.pv.getMonth() + 1}/${w.pv.getDate()}放送分の見逃し配信は${w.cut.getMonth() + 1}/${w.cut.getDate()}まで` : '前回の見逃し配信は終わりました') : esc(r.cu || '見逃し配信の期間は未入力')}${r.ch ? ' · ' + esc(r.ch) : ''}</span></button>`).join('')
-      : '<p class="muted dks">「Museから取り込む」で放送の曜日・時刻と見逃し配信を入れると、ここに今週の放送と見逃し期限が出ます。</p>'}</div></div>`;
+  const K = drK(), now = Date.now(), xs = drAll().filter(r => !(r.eps && +r.seen >= +r.eps)).map(r => [r, drWeek(r, now)]).filter(x => x[1]).sort((a, b) => (a[1].nx || a[1].cut) - (b[1].nx || b[1].cut));
+  const cut = (r, w) => w.cut ? (w.cut > now ? `${w.pv.getMonth() + 1}/${w.pv.getDate()}放送分の見逃し配信は${w.cut.getMonth() + 1}/${w.cut.getDate()}まで` : '前回の見逃し配信は終わりました') : w.one ? esc(r.cu ? '見逃し配信：' + r.cu : '') : esc(r.cu || '見逃し配信の期間は未入力');
+  return `<div class="card drwk"><div class="pad"><div class="dkh">${IC[K.ic]}<b>今週の${K.n}</b><span class="muted">放送日と見逃し期限</span></div>
+    ${xs.length ? xs.map(([r, w]) => `<button class="drwr" data-act="drOpen" data-id="${esc(r.id)}"><b>${esc(r.ti)}</b><span class="num">${w.nx ? `${w.one ? '初回' : '次の放送'} ${drDt(w.nx)}${drNt(w.nx)}${new Date(w.nx).toDateString() === new Date(now).toDateString() ? ' · 今日' : ''}` : '放送は終わりました'}</span><span class="muted num">${[cut(r, w), esc(r.ch || '')].filter(Boolean).join(' · ')}</span></button>`).join('')
+      : `<p class="muted dks">${K.t === 'anm' ? '作品に放送の曜日・時刻を入れると、ここに次の放送と見逃し期限が出ます。' : '「Museから取り込む」で放送の曜日・時刻と見逃し配信を入れると、ここに今週の放送と見逃し期限が出ます。'}</p>`}</div></div>`;
 }
 const DR_MUSE_Q = '私が観ている（観る予定の）ドラマを、1行に1作品、次の形で書いてください。分からない所は空けてください。\n題名 | 放送・配信 | 放送の曜日と時刻（例：毎週月曜 21:00） | 全何話 | 見逃し配信（例：TVerで7日間） | 一言の見どころ';
+const AN_MUSE_Q = '私が観ている（観る予定の）アニメを、1行に1作品、次の形で書いてください。分からない所は空けてください。\n題名 | 放送・配信 | 放送の曜日と時刻（例：毎週月曜 23:30） | 全何話 | 見逃し配信（例：ABEMAで7日間） | 一言の見どころ | 主な声優（例：役名：声優、役名：声優） | 初回の日（例：2027-01-04）', drMQ = () => drK().t === 'anm' ? AN_MUSE_Q : DR_MUSE_Q;
 function drMuseParse(t) {
   const s = String(t || '').trim(), out = [];
-  try { const j = JSON.parse(s); (Array.isArray(j) ? j : [j]).forEach(o => { if (o && (o.title || o.ti)) out.push({ ti: o.title || o.ti, ch: o.channel || o.ch || '', air: o.air || o.schedule || '', eps: +(o.eps || o.episodes) || 0, cu: o.catchup || o.cu || '', hl: o.note || o.hl || '' }); }); if (out.length) return out.slice(0, 30); } catch (e) { }
+  try { const j = JSON.parse(s); (Array.isArray(j) ? j : [j]).forEach(o => { if (o && (o.title || o.ti)) out.push({ ti: o.title || o.ti, ch: o.channel || o.ch || '', air: o.air || o.schedule || '', eps: +(o.eps || o.episodes) || 0, cu: o.catchup || o.cu || '', hl: o.note || o.hl || '', ca: o.cast || '', st: o.start || o.st || '' }); }); if (out.length) return out.slice(0, 30); } catch (e) { }
   s.split('\n').map(l => l.replace(/^[\s\-・*\d.）)]+/, '').trim()).filter(l => /[|｜]/.test(l)).forEach(l => { const c = l.split(/\s*[|｜]\s*/).map(x => x.trim());
-    if (!c[0] || /^題名$|^タイトル$/.test(c[0]) || /^-+$/.test(c[0])) return; out.push({ ti: c[0], ch: c[1] || '', air: c[2] || '', eps: parseInt(c[3], 10) || 0, cu: c[4] || '', hl: c[5] || '' }); });
+    if (!c[0] || /^題名$|^タイトル$/.test(c[0]) || /^-+$/.test(c[0])) return; out.push({ ti: c[0], ch: c[1] || '', air: c[2] || '', eps: parseInt(c[3], 10) || 0, cu: c[4] || '', hl: c[5] || '', ca: c[6] || '', st: c[7] || '' }); });
   return out.slice(0, 30);
 }
 function drMuseSheet() {
   openSheet(`<h2>Museから取り込む<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><div class="card" style="margin:0"><div class="pad">
-    <p class="muted dks">1. 下の頼み方をコピーしてMuseに送る　2. Museの答えをここに貼る　3. 「取り込む」。同じ題名の作品は、放送・見逃し配信・話数・一言だけ書き換えます（自分のメモはそのまま）。</p>
-    <textarea id="drMq" class="kbta" rows="4" readonly>${esc(DR_MUSE_Q)}</textarea><div class="row" style="margin:4px 0 8px"><button class="btn sm" data-act="drMuseQ">${IC.copy || IC.check}頼み方をコピー</button></div>
-    <label class="f"><span>Museの答え</span><textarea id="drMi" class="kbta" rows="6" placeholder="例：ブラッサム | NHK総合 | 毎週月曜 8:00 | 125 | NHKプラスで7日間 | 主人公の上京編"></textarea></label>
+    <p class="muted dks">1. 下の頼み方をコピーしてMuseに送る　2. Museの答えをここに貼る　3. 「取り込む」。同じ題名の作品は、放送・見逃し配信・話数・一言${drK().t === 'anm' ? '・声優・初回の日' : ''}だけ書き換えます（自分のメモはそのまま）。</p>
+    <textarea id="drMq" class="kbta" rows="4" readonly>${esc(drMQ())}</textarea><div class="row" style="margin:4px 0 8px"><button class="btn sm" data-act="drMuseQ">${IC.copy || IC.check}頼み方をコピー</button></div>
+    <label class="f"><span>Museの答え</span><textarea id="drMi" class="kbta" rows="6" placeholder="${drK().t === 'anm' ? '例：見本のアニメ | TOKYO MX | 毎週月曜 23:30 | 12 | ABEMAで7日間 | 仲間集めの回 | 主人公：声優の名前 | 2027-01-04' : '例：ブラッサム | NHK総合 | 毎週月曜 8:00 | 125 | NHKプラスで7日間 | 主人公の上京編'}"></textarea></label>
     <div class="row"><button class="btn pri" data-act="drMuseImp">${IC.check}取り込む</button></div></div></div>`);
 }
 Object.assign(ACT, {
   drMuse: () => drMuseSheet(),
-  drMuseQ: () => { const b = $('#drMq'); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(DR_MUSE_Q) : Promise.reject()).then(() => toast('頼み方をコピーしました。Museに貼って送ってください'), () => { if (b) b.select(); toast('頼み方を選んだので、コピーしてMuseに貼ってください'); }); },
+  drMuseQ: () => { const b = $('#drMq'); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(drMQ()) : Promise.reject()).then(() => toast('頼み方をコピーしました。Museに貼って送ってください'), () => { if (b) b.select(); toast('頼み方を選んだので、コピーしてMuseに貼ってください'); }); },
   drMuseImp: () => { if (!pass) return; const xs = drMuseParse(($('#drMi') || {}).value); if (!xs.length) { toast('「題名 | 放送・配信 | 曜日と時刻 | …」の行が見つかりませんでした'); return; }
-    const now = Date.now(), all = drAll(), src = `Museの答えを貼りつけ（${new Date(now).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}）`; let nNew = 0, nUp = 0;
-    xs.forEach((x, i) => { const ti = String(x.ti).slice(0, 80), o = all.find(r => norm(r.ti) === norm(ti)), f = { ch: String(x.ch).slice(0, 60), air: String(x.air).slice(0, 40), cu: String(x.cu).slice(0, 60), hl: String(x.hl).slice(0, 200), museSrc: src, museAt: now };
+    const K = drK(), now = Date.now(), all = drAll(), src = `Museの答えを貼りつけ（${new Date(now).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}）`; let nNew = 0, nUp = 0;
+    xs.forEach((x, i) => { const ti = String(x.ti).slice(0, 120), o = all.find(r => norm(r.ti) === norm(ti)), f = { ch: String(x.ch).slice(0, 60), air: String(x.air).slice(0, 40), cu: String(x.cu).slice(0, 60), hl: String(x.hl).slice(0, 200), museSrc: src, museAt: now };
       Object.keys(f).forEach(k => { if (!f[k] && o) delete f[k]; }); if (x.eps) f.eps = Math.min(999, x.eps);
-      if (o) { put('health', { ...o, ...f, up: now }); nUp++; } else { put('health', { t: 'drm', id: 'drm:' + now + ':m' + i, ti, ...f, seen: 0, notes: [], links: [], at: now - i, up: now - i }); nNew++; } });
+      if (K.t === 'anm') { const ca = (Array.isArray(x.ca) ? x.ca : String(x.ca || '').split(/[、,\n]/)).map(l => String(l).trim()).filter(Boolean).slice(0, 20), d = String(x.st || '').match(/^(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})/); if (ca.length) { f.cast = ca.join('\n').slice(0, 1500); f.castN = ca.length; } if (d) f.st = anYmd(d[1], d[2], d[3]); }
+      if (o) { put('health', { ...o, ...f, up: now }); nUp++; } else { put('health', { t: K.t, id: K.t + ':' + now + ':m' + i, ti, ...f, seen: 0, notes: [], links: [], at: now - i, up: now - i }); nNew++; } });
     closeSheet(); toast(`Museから${nNew ? `${nNew}作品を追加` : ''}${nNew && nUp ? '・' : ''}${nUp ? `${nUp}作品を更新` : ''}しました`); softRender(); },
 });
 
 aictlInit();   // AI管制室（aictl.js）
 aiwfInit();   // AI連携室（aiwf.js）
 musInit();   // music（music.js）
+animeInit();   // アニメの一覧と放送時間（anime.js）
 afxInit();   // アプリのアイコンの色と光（appfx.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
