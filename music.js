@@ -26,11 +26,13 @@ function muUrl(txt) {
   return { ng: 1 };
 }
 const muSpOk = u => /^https:\/\/(open\.spotify\.com\/(track|album|playlist|artist|episode|show)\/[A-Za-z0-9]{16,40}|spotify\.link\/[\w-]{4,40})$/.test(u || '') ? u : '';
-/* 探すときの言葉：動画の題名から「公式」などの飾りを取り、歌手名が入っていなければ足す */
+/* 探すときの言葉：動画の題名から「公式」などの飾りを取る。題名に歌手名が入っていないときだけ歌手を足す */
 function muQ(x) {
-  let t = String(x.ti || '').replace(/[【\[(（][^】\])）]*(official|mv|music\s*video|lyric|audio|公式|ミュージック|teaser|ライブ映像)[^】\])）]*[】\])）]/ig, ' ').replace(/\b(official\s*)?(music\s*video|lyrics?\s*video|audio|mv|m\/v)\b/ig, ' ').replace(/\bofficial\b/ig, ' ').replace(/[「」『』｜|]/g, ' ').replace(/\s+/g, ' ').trim();
-  const a = String(x.ar || '').replace(/\s*(-\s*Topic|Official.*|公式.*|チャンネル|Channel|VEVO)$/i, '').trim();
-  if (a && !norm(t).includes(norm(a))) t += ' ' + a; return t.slice(0, 120);
+  let t = String(x.ti || '').replace(/^\s*[【\[][^】\]]*[】\]]/, ' '); const m = t.match(/^([^「『]*)[「『]([^」』]+)[」』]/), sep = muVid(x.yt) && (m && m[1].trim() || /\s[-–—\/／:：]\s|\s[\/／]|[\/／]\s/.test(t));
+  if (m) t = `${m[1]} ${m[2]}`;
+  t = t.replace(/[\[(（][^\])）]*(official|\bmv\b|music\s*video|lyric|audio|video|movie|公式|ミュージック|teaser)[^\])）]*[\])）]/ig, ' ').replace(/\b(official\s*)?(music\s*video|lyrics?\s*video|audio|mv|m\/v)\b/ig, ' ').replace(/\bofficial\b/ig, ' ').replace(/[\[(（]\s*(full\s*|feat[^\])）]*)[\])）]/ig, ' ').replace(/[「」『』｜|]|(^|\s)[-–—_:：\/／]+(?=\s|$)|-(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  const a = String(x.ar || '').replace(/\s*(-\s*Topic|Official.*|公式.*|チャンネル|Channel|VEVO)$/i, '').split(muVid(x.yt) ? /$^/ : /\s*[,、&＆]\s+/)[0].trim();
+  if (a && !sep && !norm(t).includes(norm(a))) t += ' ' + a; return t.slice(0, 120);
 }
 const muYtU = x => muVid(x.yt) ? 'https://www.youtube.com/watch?v=' + x.yt : muLid(x.yl) ? 'https://www.youtube.com/playlist?list=' + x.yl : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(muQ(x));
 const muSpU = x => muSpOk(x.sp) || 'https://open.spotify.com/search/' + encodeURIComponent(muQ(x));
