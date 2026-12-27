@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>確認用</title>
+<body><h1>確認用のページ（あとで消します）</h1><ol id="o"></ol><div id="p"></div><pre id="l"></pre><button id="b">再生</button>
+<script>
+const T = { apple: 'https://rss.marketingtools.apple.com/api/v2/jp/music/most-played/10/songs.json', apple_old: 'https://rss.applemarketingtools.com/api/v2/jp/music/most-played/10/songs.json', itunes: 'https://itunes.apple.com/jp/rss/topsongs/limit=10/json', oembed: 'https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DM7lc1UVf-VE', syoboi_db: 'https://cal.syoboi.jp/db.php?Command=TitleLookup&TID=1&Fields=TID,Title', syoboi_rss2: 'https://cal.syoboi.jp/rss2.php?alt=json&days=1', syoboi_json: 'https://cal.syoboi.jp/json.php?Req=TitleShort&TID=1' };
+(async () => { for (const k in T) { const li = document.createElement('li'); o.append(li); try { const r = await fetch(T[k]); const t = await r.text(); li.textContent = `${k}: OK ${r.status} ${r.headers.get('content-type')} ${t.length} ${t.slice(0, 160)}`; } catch (e) { li.textContent = `${k}: NG ${e.message}`; } await new Promise(s => setTimeout(s, 1200)); } })();
+</script></body></html>
