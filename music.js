@@ -31,8 +31,9 @@ function muQ(x) {
   let t = String(x.ti || '').replace(/^\s*[【\[][^】\]]*[】\]]/, ' '); const m = t.match(/^([^「『]*)[「『]([^」』]+)[」』]/), sep = muVid(x.yt) && (m && m[1].trim() || /\s[-–—\/／:：]\s|\s[\/／]|[\/／]\s/.test(t));
   if (m) t = `${m[1]} ${m[2]}`;
   t = t.replace(/[\[(（][^\])）]*(official|\bmv\b|music\s*video|lyric|audio|video|movie|公式|ミュージック|teaser)[^\])）]*[\])）]/ig, ' ').replace(/\b(official\s*)?(music\s*video|lyrics?\s*video|audio|mv|m\/v)\b/ig, ' ').replace(/\bofficial\b/ig, ' ').replace(/[\[(（]\s*(full\s*|feat[^\])）]*)[\])）]/ig, ' ').replace(/[「」『』｜|]|(^|\s)[-–—_:：\/／]+(?=\s|$)|-(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
-  const a = String(x.ar || '').replace(/\s*(-\s*Topic|Official.*|公式.*|チャンネル|Channel|VEVO)$/i, '').split(muVid(x.yt) ? /$^/ : /\s*[,、&＆]\s+/)[0].trim();
-  if (a && !sep && !norm(t).includes(norm(a))) t += ' ' + a; return t.slice(0, 120);
+  const a = String(x.ar || '').replace(/\s*(-\s*Topic|Official.*|公式.*|チャンネル|Channel|VEVO)$/i, '').trim();
+  const b = muVid(x.yt) ? a : (a.split(/\s*[,、&＆]\s+/)[0] || a);
+  if (b && !sep && !norm(t).includes(norm(b))) t += ' ' + b; return t.slice(0, 120);
 }
 const muYtU = x => muVid(x.yt) ? 'https://www.youtube.com/watch?v=' + x.yt : muLid(x.yl) ? 'https://www.youtube.com/playlist?list=' + x.yl : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(muQ(x));
 const muSpU = x => muSpOk(x.sp) || 'https://open.spotify.com/search/' + encodeURIComponent(muQ(x));
