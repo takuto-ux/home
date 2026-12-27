@@ -57,9 +57,15 @@ function blmGL() {
 }
 function blmTex(img) { const gl = BLM.gl, x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return x; }
 const blmImg = u => new Promise((ok, ng) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => { }) : Promise.resolve()).then(() => ok(i)); i.onerror = () => ng(new Error(u)); i.src = u; });
+// 絵が読めなかったら、2・5・15・30秒…と間をあけて自分で読み直す。描けないあいだは、下に敷いた絵（bloom.css）が見える 20261227h
+let blmRt = 0;
+function blmRetry() { if (blmRt) return; const s = [2, 5, 15, 30][Math.min(3, BLM.ng = BLM.ng || 0)]; BLM.ng++; blmRt = setTimeout(() => { blmRt = 0; if (!document.hidden && blmOnHome() && lookOn()) blmMount(); }, s * 1000); }
+// 動く絵が使えない端末用：止まった1枚（CSSの背景）は自動では読み直されないので、読めなかったときだけ取り直してはめる
+async function blmPic(o) { const n = blmWide() ? 'wide' : BLM.locked ? 'lock' : 'home', u = `${BLM_BASE}${n}.jpg`; if (o.blmP === n) return; o.style.backgroundImage = '';
+  try { await blmImg(BLM.ng ? u + '?r=' + BLM.ng : u); o.blmP = n; if (BLM.ng) o.style.backgroundImage = `url(${u}?r=${BLM.ng})`; BLM.ng = 0; } catch (e) { blmRetry(); } }
 async function blmLoad(n) {   // 1組（10枚）を読む。GLへ渡すのは1コマに1枚ずつ（引っかからないように）
   if (BLM.sets[n]) return BLM.sets[n].pr; const o = BLM.sets[n] = { x: null };
-  o.pr = (async () => { const gl = BLM.gl, xs = []; try { const im = await Promise.all(BLM_TX.map(f => blmImg(`${BLM_BASE}${n}/${f}.jpg`))); for (const i of im) { if (BLM.gl !== gl) return; gl.activeTexture(gl.TEXTURE0); xs.push(blmTex(i)); await new Promise(r => setTimeout(r, 0)); } o.x = xs; } catch (e) { delete BLM.sets[n]; } })();
+  o.pr = (async () => { const gl = BLM.gl, xs = []; try { const im = await Promise.all(BLM_TX.map(f => blmImg(`${BLM_BASE}${n}/${f}.jpg`))); for (const i of im) { if (BLM.gl !== gl) return; gl.activeTexture(gl.TEXTURE0); xs.push(blmTex(i)); await new Promise(r => setTimeout(r, 0)); } o.x = xs; BLM.ng = 0; } catch (e) { if (BLM.gl === gl) { xs.forEach(x => gl.deleteTexture(x)); delete BLM.sets[n]; blmRetry(); } } })();
   return o.pr;
 }
 const blmDrop = n => { const s = BLM.sets[n]; if (s && s.x && BLM.gl) { s.x.forEach(x => BLM.gl.deleteTexture(x)); delete BLM.sets[n]; } };
@@ -96,7 +102,7 @@ function blmFrame(x) {
     blmPlace(); if (BLM.p === BLM.to) blmSettle();
   }
   // ふだんは1秒に約30コマ。1分さわらなければ約12コマに落とす（電池のため）
-  if (moving || x - BLM.last > (Date.now() - BLM.touch > 60e3 ? 80 : 30)) { BLM.last = x; try { if (blmDraw(x)) BLM.cv.classList.add('on'); } catch (e) { } }
+  if (moving || x - BLM.last > (Date.now() - BLM.touch > 60e3 ? 80 : 30)) { BLM.last = x; try { BLM.cv.classList.toggle('on', blmDraw(x)); } catch (e) { BLM.cv.classList.remove('on'); } }
   if (!blmStill() || moving) BLM.raf = requestAnimationFrame(blmFrame);
 }
 const blmOnHome = () => (location.hash.slice(1).split('?')[0] || 'home') === 'home';
@@ -105,7 +111,7 @@ const blmKick = () => { if (!BLM.raf && BLM.cv) { BLM.t0 = 0; BLM.last = -99; BL
 function blmMount() {
   const o = document.querySelector('#home .blm-stage'); if (!o) return;
   if (BLM.ok === null) { try { BLM.ok = !!blmGL(); } catch (e) { BLM.ok = false; } }
-  o.classList.toggle('nogl', !BLM.ok); if (!BLM.ok) return;
+  o.classList.toggle('nogl', !BLM.ok); if (!BLM.ok) { blmPic(o); return; }
   if (BLM.cv.parentNode !== o) {
     o.append(BLM.cv); BLM.seen = true;
     if (typeof IntersectionObserver !== 'undefined') { if (BLM.io) BLM.io.disconnect(); BLM.io = new IntersectionObserver(es => { BLM.seen = es[es.length - 1].isIntersecting; if (BLM.seen) blmKick(); }); BLM.io.observe(o); }   // 画面の外へ流れたら描かない
@@ -132,7 +138,7 @@ function blmLockTx() {
 function blmLock() {
   if (!blmOnHome() || !document.querySelector('#home .blm-stage')) return; let l = document.querySelector('#blm-lock');
   if (!l) {
-    l = document.createElement('div'); l.id = 'blm-lock'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-label', 'ロック画面');
+    l = document.createElement('div'); l.id = 'blm-lock'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-label', 'ロック画面'); l.tabIndex = -1;
     l.innerHTML = '<div class="blm-ltop"><div class="blm-ld"></div><div class="blm-lt num"></div></div><div class="blm-lbot"><div class="blm-ln"><b></b><span></span></div><button class="blm-lo"><svg viewBox="0 0 26 16" aria-hidden="true"><path d="M4 12l9-8 9 8"/></svg><span>上にスワイプ、またはタップで開く</span></button></div>';
     document.body.append(l);
     let mv = false; const H = () => Math.max(320, window.innerHeight * .55);
@@ -140,9 +146,10 @@ function blmLock() {
     l.addEventListener('pointermove', e => { const g = BLM.drag; if (!g) return; const d = g.y - e.clientY; if (!mv && Math.abs(d) > 6) { mv = true; try { l.setPointerCapture(e.pointerId); } catch (x) { } } if (!mv) return; g.v = .6 * g.v + .4 * ((g.ly - e.clientY) / H()) / Math.max(.004, (e.timeStamp - g.lt) / 1000); g.ly = e.clientY; g.lt = e.timeStamp; const p = g.p + d / H(); BLM.p = Math.max(-.02, Math.min(1, p < 0 ? p * .2 : p)); blmPlace(); blmKick(); });
     const up = () => { const g = BLM.drag; if (!g) return; BLM.drag = null; if (mv) { BLM.v = Math.max(-3, Math.min(5, g.v)); blmGo(BLM.p + g.v * .2 > .3 ? 1 : 0); } }; l.addEventListener('pointerup', up); l.addEventListener('pointercancel', up);
     l.addEventListener('click', () => { if (!mv) blmGo(1); });
+    l.addEventListener('keydown', e => { if (e.target === l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); blmGo(1); } });
   }
   l.hidden = false; BLM.locked = true; BLM.p = BLM.to = 0; BLM.v = 0; document.documentElement.classList.add('blm-lk'); window.scrollTo(0, 0); const a = document.querySelector('#app'); if (a) a.inert = true;
-  blmLockTx(); blmPlace(); blmMount(); try { l.querySelector('.blm-lo').focus({ preventScroll: true }); } catch (e) { }
+  blmLockTx(); blmPlace(); blmMount(); try { l.focus({ preventScroll: true }); } catch (e) { }   // ボタンではなく画面そのものへ（開いただけでは青い枠を出さない。Tabでボタンへ移ると枠が出る）
 }
 /* ロック画面を出すのは、開いたとき（既定）・朝の最初だけ・出さない から選べる */
 const mlMode = () => { try { return localStorage.getItem('hm_lock') || 'open'; } catch (e) { return 'open'; } };
@@ -155,5 +162,6 @@ function blmStart() {
 setInterval(() => { if (BLM.locked) blmLockTx(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lookOn()) blmMount(); });
 window.addEventListener('resize', () => { if (lookOn()) blmMount(); });
+window.addEventListener('online', () => { if (lookOn() && BLM.ng) blmMount(); });
 ['pointerdown', 'scroll', 'keydown'].forEach(k => window.addEventListener(k, () => { BLM.touch = Date.now(); }, { passive: true }));
 try { blmMQ.addEventListener('change', () => blmMount()); } catch (e) { }
