@@ -1,0 +1,25 @@
+/* music（#music）と、画面の下に出るYouTubeの公式プレーヤー */
+.mus2{padding-top:10px}
+.mubar{margin:0 16px 10px;gap:8px;flex-wrap:wrap}.mubar .btn svg{width:16px;height:16px}
+.mur{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 10px;border-top:1px solid var(--line)}.mur:first-child{border-top:0}
+.mur.on{background:var(--soft)}
+.mun{flex:none;width:26px;text-align:center;font-weight:700;color:var(--sub);font-size:14px}.mun svg{width:18px;height:18px;color:var(--acc)}
+.mut{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.muti{font-weight:600;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mut small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mut small em{font-style:normal;color:var(--warn);margin-left:6px}
+.mulks{display:flex;flex-wrap:wrap;gap:4px 14px}.mulk{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--acc);font-weight:600;padding:5px 0}.mulk svg{width:12px;height:12px}
+.mub{display:flex;flex:none}.mub .icb{color:var(--acc)}.mub .icb:disabled{opacity:.25}.mub .icb svg{width:20px;height:20px}.mupl svg{fill:currentColor}
+.mumore{display:block;width:100%;padding:12px;border-top:1px solid var(--line);text-align:center}
+.munt{margin:8px 18px 0;font-size:12px;line-height:1.6}
+.muPick{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mude{margin-top:18px}.mude>summary{padding:14px 16px;cursor:pointer;font-size:14px;font-weight:600}.mude .pad{padding-top:0;font-size:13px;line-height:1.75;display:grid;gap:8px}
+#musDock{position:fixed;z-index:50;right:0;left:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,20,12,.18);padding-bottom:env(safe-area-inset-bottom)}
+.mudh{display:flex;align-items:center;gap:2px;padding:2px 6px 2px 14px;height:46px}.mudh .icb{color:var(--acc)}
+.mudt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.mudt b,.mudt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mudt b{font-size:13px}.mudt small{font-size:11px;color:var(--sub)}
+/* YouTubeの決まりで、プレーヤーは縦横200px以上で見えるようにしておく */
+.mudv{height:max(200px,min(56.25vw,240px));background:#000}.mudv iframe{display:block;width:100%;height:100%;border:0}
+body.musOn{padding-bottom:calc(296px + env(safe-area-inset-bottom))}
+body.musOn #toast{bottom:calc(300px + env(safe-area-inset-bottom))}
+@media (max-width:979px){body.musOn:has(.htabs) #musDock{bottom:calc(62px + env(safe-area-inset-bottom));padding-bottom:0}body.musOn:has(.htabs) #toast{bottom:calc(362px + env(safe-area-inset-bottom))}}
+@media (min-width:700px){#musDock{left:auto;right:18px;bottom:18px;width:400px;border:1px solid var(--line);border-radius:16px;overflow:hidden;padding-bottom:0}.mudv{height:225px}body.musOn #toast{bottom:28px}}
+.mush{display:flex;gap:16px;white-space:nowrap}.sec:has(.mush) h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

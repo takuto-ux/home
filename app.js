@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261223g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261227a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -713,7 +713,7 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室', music: 'music' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.map(k => k === 'aitalk' ? 'bbs' : k).filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
@@ -761,6 +761,7 @@ VIEWS.home = () => {
       const e = dkEval(real ? dkInd(jq.d.xs.map(x => ({ d: x.d, c: +x.c, v: +x.v || 0 }))) : dkSim(c ? (c.code || c.nm) : 'demo'));
       return tile({ r: 'desk', i: IC.pulse, e: 'TRADING DESK', n: 'トレーディングデスク', b: `${esc(c ? c.nm : 'サンプル銘柄')} 学習用スコア <b class="num">${e.sc}</b><small class="muted">（${mdS(e.last.d)}${real ? '終値' : ''}時点）</small>`, f: real ? `本物の日足（${mdS(e.last.d)}の終値${jpOpen() === '休場' ? '・東証は休み' : ''}）・memecoinは実データ` : '日本株は架空値の練習・memecoinは実データ', tc: 'rgba(217,162,27,.22)' }); })(),
     aicTile(),   // AI管制室（aictl.js）
+    musTile(),   // music（music.js）
   ];
   // 自分で決めた並び順にして、前半を左の列・後半を右の列に置く
   const byId = {}; T0.forEach(h => { const m = /data-r="([a-z]+)"/.exec(h); if (m) byId[m[1]] = h; });
@@ -3191,7 +3192,7 @@ async function loadSrch() {
   try { await Promise.all(tasks); } finally { SRCH.busy--; updSrch(); }
 }
 const snip = (txt, q) => { const s = String(txt || '').replace(/\s+/g, ' '), i = s.toLowerCase().indexOf(String(q).toLowerCase().trim()); return i < 0 ? s.slice(0, 50) : (i > 18 ? '…' : '') + s.slice(Math.max(0, i - 18), i + 40); };
-const SR_T = [['shop', '買い物', 'bag'], ['travel', '旅行', 'plane'], ['eat', '飲食', 'food'], ['recipe', '料理レシピ', 'chef'], ['diary', 'ふりかえり', 'book'], ['ev', '予定', 'cal'], ['todo', 'やること', 'check']];
+const SR_T = [['shop', '買い物', 'bag'], ['travel', '旅行', 'plane'], ['eat', '飲食', 'food'], ['recipe', '料理レシピ', 'chef'], ['music', '音楽', 'music'], ['diary', 'ふりかえり', 'book'], ['ev', '予定', 'cal'], ['todo', 'やること', 'check']];
 function srchAll(q) {
   const k = norm(q); if (!k) return null;
   const txt = (...xs) => xs.flat(3).filter(x => x != null && x !== '').join(' ');
@@ -3202,6 +3203,7 @@ function srchAll(q) {
   Object.entries(MEAL_RECIPES).forEach(([key, r]) => { if (hit(r.name, r.kw, r.ing.map(x => x[0]))) R.recipe.push({ t: r.name, s: `献立のレシピ · 約${r.min}分`, act: 'srMeal', id: key }); });
   museRecipes().forEach(r => { if (hit(r.name, r.ing, r.src, r.memo)) R.recipe.push({ t: r.name, s: 'museで受け取ったレシピ' + (r.src ? ' · ' + r.src : ''), act: 'srMuse', id: r.id }); });
   RECIPES.forEach(r => { if (hit(r.name, r.cat, r.tags, r.ing)) R.recipe.push({ t: r.name, s: `今日のおすすめ · ${r.cat || ''} · 約${r.min}分`, act: 'srRcp', id: r.id }); });
+  R.music.push(...musSearch(hit));
   Object.entries(SRCH.dia || {}).sort((a, b) => b[0].localeCompare(a[0])).forEach(([d, v]) => {
     const c = v.claude || {}, all = txt(c.summary, c.did, c.withClaude, c.next, v.mine && v.mine.text);
     if (norm(all).includes(k)) R.diary.push({ t: md(d), s: snip(all, q), act: 'srDia', id: d, th: v.mine && v.mine.th });
@@ -3217,7 +3219,7 @@ function srchHtml() {
   const q = S.gq || '', R = srchAll(q);
   const st = [SRCH.busy ? 'ふりかえり・予定を読み込み中…' : '', SRCH.diaErr ? 'ふりかえり：' + SRCH.diaErr : '', SRCH.schErr ? '予定・やること：' + SRCH.schErr : ''].filter(Boolean);
   const stHtml = st.length ? `<div class="muted srst">${st.map(esc).join('<br>')}</div>` : '';
-  if (!R) return stHtml + `<div class="empty">買い物ランキング・旅行・飲食・料理レシピ・ふりかえり・スケジュールの予定とやることを、まとめて探せます。</div>`;
+  if (!R) return stHtml + `<div class="empty">買い物ランキング・旅行・飲食・料理レシピ・自分のプレイリスト・ふりかえり・スケジュールの予定とやることを、まとめて探せます。</div>`;
   const n = SR_T.reduce((a, [x]) => a + R[x].length, 0);
   if (!n) return stHtml + `<div class="empty">「${esc(q)}」は見つかりませんでした。</div>`;
   return stHtml + SR_T.filter(([x]) => R[x].length).map(([x, l, ic]) => {
@@ -8970,6 +8972,7 @@ Object.assign(ACT, {
 
 aictlInit();   // AI管制室（aictl.js）
 aiwfInit();   // AI連携室（aiwf.js）
+musInit();   // music（music.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
