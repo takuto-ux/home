@@ -1,0 +1,14 @@
+/* アプリのアイコンの色と光（appfx.js）。data-afx="1" のときだけ効く */
+[data-afx="1"]{--ac:#1fa06c}
+[data-afx="1"] .tile .ti,[data-afx="1"][data-theme=dark] .tile .ti,[data-afx="1"] #home .qab svg{color:#fff;background:radial-gradient(95% 75% at 50% 112%,color-mix(in srgb,var(--ac) 92%,#fff) 0%,transparent 72%),linear-gradient(165deg,color-mix(in srgb,var(--ac) 46%,#1b2a23),color-mix(in srgb,var(--ac) 30%,#0b1511) 70%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.3),0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent),0 7px 16px -3px color-mix(in srgb,var(--ac) 42%,transparent)}
+[data-afx="1"] .tile .ti,[data-afx="1"] #home .qab svg{transition:transform .2s cubic-bezier(.2,1.3,.4,1),box-shadow .2s ease-out,filter .2s}
+[data-afx="1"] .tile .ti svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+[data-afx="1"] .tile.afl .ti,[data-afx="1"] #home .qab.afl svg{transform:translateY(-6px) scale(1.17);filter:brightness(1.14);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),0 0 0 1px color-mix(in srgb,var(--ac) 70%,transparent),0 16px 24px -6px color-mix(in srgb,var(--ac) 78%,transparent),0 0 30px color-mix(in srgb,var(--ac) 55%,transparent)}
+[data-afx="1"] .tile.afn .ti,[data-afx="1"] #home .qab.afn svg{transform:translateY(-2px) scale(1.05)}
+[data-afx="1"] .tile.afl{border-color:color-mix(in srgb,var(--ac) 50%,var(--line))}
+[data-afx="1"] #home .qab:active svg{transform:translateY(-6px) scale(1.17)}
+[data-afx="1"] .tile[data-r=sched]{--ac:#3f83f4}[data-afx="1"] .tile[data-r=shop]{--ac:#f0a013}[data-afx="1"] .tile[data-r=food]{--ac:#ee6a24}[data-afx="1"] .tile[data-r=kakei]{--ac:#17b57c}[data-afx="1"] .tile[data-r=health]{--ac:#ec4d7e}[data-afx="1"] .tile[data-r=room]{--ac:#f07f5c}
+[data-afx="1"] .tile[data-r=speaker]{--ac:#8a63ec}[data-afx="1"] .tile[data-r=bbs]{--ac:#14a9a0}[data-afx="1"] .tile[data-r=news]{--ac:#5b74f0}[data-afx="1"] .tile[data-r=travel]{--ac:#39ad52}[data-afx="1"] .tile[data-r=words]{--ac:#a3b800}[data-afx="1"] .tile[data-r=code]{--ac:#1f9fe0}
+[data-afx="1"] .tile[data-r=kyoyo]{--ac:#b98544}[data-afx="1"] .tile[data-r=media]{--ac:#a45be6}[data-afx="1"] .tile[data-r=co]{--ac:#5d8fb8}[data-afx="1"] .tile[data-r=desk]{--ac:#d9a21b}[data-afx="1"] .tile[data-r=ai]{--ac:#19b8c9}[data-afx="1"] .tile[data-r=music]{--ac:#e8489d}
+[data-afx="1"] #home .qab:nth-child(6n+1){--ac:#17b57c}[data-afx="1"] #home .qab:nth-child(6n+2){--ac:#3f83f4}[data-afx="1"] #home .qab:nth-child(6n+3){--ac:#8a63ec}[data-afx="1"] #home .qab:nth-child(6n+4){--ac:#ec4d7e}[data-afx="1"] #home .qab:nth-child(6n+5){--ac:#f0a013}[data-afx="1"] #home .qab:nth-child(6n){--ac:#19b8c9}
+@media (prefers-reduced-motion:reduce){[data-afx="1"] .tile .ti,[data-afx="1"] #home .qab svg{transition:none}[data-afx="1"] .tile.afl .ti,[data-afx="1"] .tile.afn .ti,[data-afx="1"] #home .qab.afl svg,[data-afx="1"] #home .qab.afn svg,[data-afx="1"] #home .qab:active svg{transform:none}}

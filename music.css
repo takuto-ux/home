@@ -1,25 +1,65 @@
 /* music（#music）と、画面の下に出るYouTubeの公式プレーヤー */
-.mus2{padding-top:10px}
-.mubar{margin:0 16px 10px;gap:8px;flex-wrap:wrap}.mubar .btn svg{width:16px;height:16px}
-.mur{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 10px;border-top:1px solid var(--line)}.mur:first-child{border-top:0}
-.mur.on{background:var(--soft)}
-.mun{flex:none;width:26px;text-align:center;font-weight:700;color:var(--sub);font-size:14px}.mun svg{width:18px;height:18px;color:var(--acc)}
-.mut{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.muti{font-weight:600;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mus2{padding-top:12px}
+.mubar{margin:0 16px 12px;gap:8px;flex-wrap:wrap}.mubar .btn svg{width:16px;height:16px}
+/* ランキング／プレイリストの切り替え */
+.museg{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:12px 16px 0;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.museg i{position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:999px;background:radial-gradient(120% 160% at 30% 0,#2f9d6c,#0b5a3d 60%,#003a28);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 18px rgba(0,90,58,.35);transition:transform .26s cubic-bezier(.23,1,.32,1)}
+.museg[data-t=pl] i{transform:translateX(100%)}
+.museg button{position:relative;min-height:42px;font-size:14px;font-weight:600;color:var(--sub);border-radius:999px;transition:color .2s}
+.museg[data-t=rk] button[data-v=rk],.museg[data-t=pl] button[data-v=pl]{color:#fff}
+/* 見出しの点の飾り。鳴っている間だけ動く */
+.mup .hero2{overflow:hidden}.mup .hero2 h2,.mup .hero2 .hx3s{max-width:calc(100% - 96px)}
+.hx3>.mudots{position:absolute;right:16px;top:0;bottom:0;display:flex;align-items:center;gap:3px;opacity:.75}
+.mudots i{width:3px;height:66px;background:repeating-linear-gradient(#dcea4a 0 3px,transparent 3px 6px);clip-path:inset(36% 0);animation:mudot 1.5s ease-in-out infinite alternate paused}
+.mudots i:nth-child(3n+1){clip-path:inset(27% 0);animation-duration:1.15s}.mudots i:nth-child(3n+2){clip-path:inset(18% 0);animation-duration:1.8s}.mudots i:nth-child(4n){clip-path:inset(41% 0);animation-delay:-.7s}.mudots i:nth-child(5n+2){animation-delay:-1.1s}
+.muPlay .mudots i{animation-play-state:running}
+@keyframes mudot{0%{clip-path:inset(41% 0)}40%{clip-path:inset(18% 0)}70%{clip-path:inset(32% 0)}100%{clip-path:inset(4% 0)}}
+/* 曲のカード */
+.mucs{display:grid;gap:8px;margin:0 16px}
+.mur{display:flex;align-items:center;gap:11px;padding:9px 6px 9px 9px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,40,25,.05)}
+.mur.on{border-color:color-mix(in srgb,var(--g2) 55%,var(--line));box-shadow:0 8px 24px rgba(0,112,79,.16)}
+[data-theme=dark] .mur.on{border-color:rgba(170,236,198,.38);box-shadow:0 8px 26px rgba(40,190,130,.14)}
+.mua{position:relative;flex:none;width:56px;height:56px;border-radius:14px;overflow:hidden;background:var(--ic3);padding:0;display:block}
+.mua img{display:block;width:100%;height:100%;object-fit:cover}
+.mun{position:absolute;left:0;top:0;min-width:22px;padding:1px 6px 2px;border-radius:0 0 10px 0;background:rgba(3,18,12,.78);color:#fff;font-size:12px;font-weight:700;line-height:1.4;text-align:center}
+.mua .mueq{position:absolute;right:5px;bottom:5px;color:#fff;filter:drop-shadow(0 0 3px rgba(0,0,0,.9))}
+.mut{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.muti{font-weight:600;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .mut small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mut small em{font-style:normal;color:var(--warn);margin-left:6px}
-.mulks{display:flex;flex-wrap:wrap;gap:4px 14px}.mulk{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--acc);font-weight:600;padding:5px 0}.mulk svg{width:12px;height:12px}
-.mub{display:flex;flex:none}.mub .icb{color:var(--acc)}.mub .icb:disabled{opacity:.25}.mub .icb svg{width:20px;height:20px}.mupl svg{fill:currentColor}
-.mumore{display:block;width:100%;padding:12px;border-top:1px solid var(--line);text-align:center}
-.munt{margin:8px 18px 0;font-size:12px;line-height:1.6}
+.mulks{display:flex;flex-wrap:wrap;gap:0 10px}.mulk{display:inline-flex;align-items:center;gap:2px;font-size:12px;letter-spacing:-.01em;color:var(--acc);font-weight:600;padding:5px 0}.mulk svg{width:11px;height:11px}
+.mub{display:flex;flex:none}.mub .icb{width:38px;height:44px;color:var(--acc)}.mub .icb:disabled{opacity:.25}.mub .icb svg{width:20px;height:20px}.mupl svg,.mupg svg,.mupp svg{fill:currentColor}
+/* 再生中の印。音の大きさではなく、鳴っていることを示す飾り */
+.mueq{display:inline-flex;align-items:center;gap:2px;height:18px}.mueq i{width:3px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.4);animation:mueq .9s ease-in-out infinite alternate paused}
+.mueq i:nth-child(2){transform:scaleY(.9);animation-duration:.7s}.mueq i:nth-child(3){transform:scaleY(.6);animation-duration:1.1s}.mueq i:nth-child(4){animation-duration:.8s}
+.muPlay .mueq i{animation-play-state:running}
+@keyframes mueq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+.mumore{display:block;width:100%;padding:12px;text-align:center}
+.munt{margin:10px 18px 0;font-size:12px;line-height:1.6}
 .muPick{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .mude{margin-top:18px}.mude>summary{padding:14px 16px;cursor:pointer;font-size:14px;font-weight:600}.mude .pad{padding-top:0;font-size:13px;line-height:1.75;display:grid;gap:8px}
-#musDock{position:fixed;z-index:50;right:0;left:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,20,12,.18);padding-bottom:env(safe-area-inset-bottom)}
-.mudh{display:flex;align-items:center;gap:2px;padding:2px 6px 2px 14px;height:46px}.mudh .icb{color:var(--acc)}
-.mudt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.mudt b,.mudt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mudt b{font-size:13px}.mudt small{font-size:11px;color:var(--sub)}
-/* YouTubeの決まりで、プレーヤーは縦横200px以上で見えるようにしておく */
-.mudv{height:max(200px,min(56.25vw,240px));background:#000}.mudv iframe{display:block;width:100%;height:100%;border:0}
-body.musOn{padding-bottom:calc(296px + env(safe-area-inset-bottom))}
-body.musOn #toast{bottom:calc(300px + env(safe-area-inset-bottom))}
-@media (max-width:979px){body.musOn:has(.htabs) #musDock{bottom:calc(62px + env(safe-area-inset-bottom));padding-bottom:0}body.musOn:has(.htabs) #toast{bottom:calc(362px + env(safe-area-inset-bottom))}}
-@media (min-width:700px){#musDock{left:auto;right:18px;bottom:18px;width:400px;border:1px solid var(--line);border-radius:16px;overflow:hidden;padding-bottom:0}.mudv{height:225px}body.musOn #toast{bottom:28px}}
+/* プレイリストの横並び：選んだ1枚が広がる */
+.mupls{display:flex;gap:8px;margin:14px 0 0;padding:0 16px 4px;overflow-x:auto;scrollbar-width:none}.mupls::-webkit-scrollbar{display:none}
+.mupc{position:relative;flex:1 1 74px;min-width:74px;height:168px;border-radius:22px;overflow:hidden;background:var(--ic3);color:#fff;transition:flex-grow .28s cubic-bezier(.23,1,.32,1)}
+.mupc.on{flex-grow:4.2;min-width:190px;box-shadow:0 10px 26px rgba(0,58,38,.28)}
+.mupc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mupc:not(.on) img{filter:brightness(.72) saturate(.85)}
+.mupb{position:absolute;inset:0;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:12px;text-align:left;background:linear-gradient(transparent 42%,rgba(2,14,9,.86));color:#fff}
+.mupc.on .mupb{padding-right:62px}.mupb b{max-width:100%;font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.mupc.on .mupb b{font-size:17px}.mupb small{font-size:12px;opacity:.9}
+.mupg{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#f4faf6;color:#003a28;box-shadow:0 4px 14px rgba(0,0,0,.35)}.mupg svg{width:20px;height:20px}.mupc:not(.on) .mupg{display:none}
+.mupn{flex:none;width:52px;height:168px;border-radius:22px;border:1.5px dashed var(--line);color:var(--acc);display:grid;place-items:center}
 .mush{display:flex;gap:16px;white-space:nowrap}.sec:has(.mush) h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* プレーヤー。YouTubeの決まりで、動画は縦横200px以上で見えるようにし、上に物を重ねない */
+#musDock{position:fixed;z-index:50;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;padding:8px;border-radius:26px;color:#eef7f1;background:linear-gradient(150deg,#12513a,#07291c 58%,#041a12);border:1px solid rgba(190,240,210,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 16px 44px rgba(0,20,12,.45)}
+.mudv{width:200px;height:200px;border-radius:19px;overflow:hidden;background:#000}.mudv iframe{display:block;width:100%;height:100%;border:0}
+.mudi{min-width:0;display:flex;flex-direction:column}
+.mudh{display:flex;align-items:center;margin:-2px -2px 0 0}.mudl{flex:1;font-size:11px;font-weight:600;color:#a9ecc6;white-space:nowrap}.mudh .icb{width:36px;height:36px;color:#cfe6da}.mudh .icb svg{width:18px;height:18px}
+.mudt{min-height:58px}.mudt b{font-size:14px;line-height:1.38;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.mudt small{display:block;font-size:12px;color:#a9c4b7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mudw{position:relative;height:34px;margin:auto 4px 2px 0}.mudw>div{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between}.mudw i{width:3px;border-radius:2px;background:rgba(220,240,228,.26)}.muw1 i{background:#dcea4a}
+.mudw input{position:absolute;inset:-5px 0;width:100%;height:44px;margin:0;opacity:0;cursor:pointer}.mudw:has(input:focus-visible){outline:2px solid #dcea4a;outline-offset:4px;border-radius:6px}
+.mudc{display:flex;align-items:center;justify-content:space-between;padding-right:4px}.mudc .icb{width:42px;height:42px;color:#e8f4ed}.mudc .mupp{width:46px;height:46px;background:#f4faf6;color:#003a28;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#musDock.sm{left:auto;margin:0;display:flex;flex-direction:column-reverse;gap:4px;width:218px}#musDock.sm .mudt,#musDock.sm .mudw,#musDock.sm .mudc{display:none}#musDock.sm .mudl{padding-left:8px}
+body.musOn{padding-bottom:calc(236px + env(safe-area-inset-bottom))}
+body.musOn #toast{bottom:calc(240px + env(safe-area-inset-bottom))}
+@media (max-width:349px){#musDock{grid-template-columns:200px;justify-content:center}}
+@media (max-width:979px){body.musOn:has(.htabs) #musDock{bottom:calc(70px + env(safe-area-inset-bottom))}body.musOn:has(.htabs) #toast{bottom:calc(302px + env(safe-area-inset-bottom))}}
+@media (min-width:700px){#musDock{left:auto;right:18px;bottom:18px;width:440px;margin:0}body.musOn #toast{bottom:28px}.mupc{max-width:420px}}
+@media (prefers-reduced-motion:reduce){.mudots i,.mueq i{animation:none}.museg i,.mupc{transition:none}}

@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261227c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261227d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1404,7 +1404,7 @@ function settingsSheet() {
     <div id="bkBox" style="margin:4px 0 10px;line-height:1.7">${bkInner()}</div>
     ${pass ? `<div class="row"><button class="btn" data-act="bkNow">${IC.ref}今すぐバックアップ</button>${BK && safeUrl(BK.folder) ? `<a class="btn" href="${esc(BK.folder)}" target="_blank" rel="noopener">${IC.ext}ドライブのフォルダ</a>` : ''}</div>` : ''}
     <p class="muted" style="margin-top:8px;font-size:12px;line-height:1.6">ドライブの HomeApp/backup に、全部のデータ（買い物・旅行・英単語・健康・料理・筋トレ・ふりかえりの一言）を1つのファイルで保存します。アプリを使ったときに、前回から7日たっていれば取ります。</p></div></div>
-  <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div><div class="muted">ホームの見た目</div><div class="blm-set" role="group" aria-label="ホームの見た目">${[['bloom', '光の花'], ['card', '時計のカード（前の見た目）']].map(([k, l]) => `<button data-act="blmLook" data-v="${k}" class="${(lookOn() ? 'bloom' : 'card') === k ? 'on' : ''}">${l}</button>`).join('')}</div>${lookOn() ? `<div class="muted">ロック画面を出すとき</div><div class="blm-set" role="group" aria-label="ロック画面を出すとき">${[['open', '開くたび'], ['day', '朝の最初だけ'], ['off', '出さない']].map(([k, l]) => `<button data-act="blmMode" data-v="${k}" class="${mlMode() === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}<div class="muted">明るさ</div><div style="height:6px"></div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
+  <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700;margin-bottom:8px">表示</div><div class="muted">ホームの見た目</div><div class="blm-set" role="group" aria-label="ホームの見た目">${[['bloom', '光の花'], ['card', '時計のカード（前の見た目）']].map(([k, l]) => `<button data-act="blmLook" data-v="${k}" class="${(lookOn() ? 'bloom' : 'card') === k ? 'on' : ''}">${l}</button>`).join('')}</div>${lookOn() ? `<div class="muted">ロック画面を出すとき</div><div class="blm-set" role="group" aria-label="ロック画面を出すとき">${[['open', '開くたび'], ['day', '朝の最初だけ'], ['off', '出さない']].map(([k, l]) => `<button data-act="blmMode" data-v="${k}" class="${mlMode() === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}${afxSet()}<div class="muted">明るさ</div><div style="height:6px"></div>${themeSeg().replace('tseg', 'tseg" style="background:var(--soft);display:inline-flex')}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad" id="gasBox">${gasInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad" id="errBox">${errInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
@@ -3319,6 +3319,7 @@ const ACT = {
   },
   settings: settingsSheet,
   blmLock: () => blmLock(), blmTap: () => blmTap(),
+  afxSet: el => { try { localStorage.setItem('hm_appfx', el.dataset.v); } catch (e) { } afxApply(); render(); settingsSheet(); },
   blmLook: el => { try { localStorage.setItem('hm_look', el.dataset.v); } catch (e) { } applyTheme(); render(); settingsSheet(); },
   blmMode: el => { try { localStorage.setItem('hm_lock', el.dataset.v); } catch (e) { } settingsSheet(); },
   syncNow: async () => { toast((await sync()) ? '同期しました' : '同期できませんでした'); closeSheet(); render(); },
@@ -8973,6 +8974,7 @@ Object.assign(ACT, {
 aictlInit();   // AI管制室（aictl.js）
 aiwfInit();   // AI連携室（aiwf.js）
 musInit();   // music（music.js）
+afxInit();   // アプリのアイコンの色と光（appfx.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
