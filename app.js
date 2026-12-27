@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261227f';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261227g';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -787,7 +787,7 @@ VIEWS.home = () => {
   return `<section id="home" data-tab="${S.htab}" class="${nite ? 'nite' : ''}${S.hIn || lookOn() ? '' : ' hin'}"><div class="hbg"></div>${lookOn() ? '<div class="blm-stage" aria-hidden="true"></div>' : ''}
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME${pass ? ' · ' + esc(locN(wxLoc(today()))) : ''}</span></div>
     ${syncBadge()}${pubBtn()}${lookOn() ? `<button class="icb" data-act="blmLock" aria-label="ロック画面にする">${IC.lock || P('<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>')}</button>` : themeSeg()}<button class="icb" data-act="settings" aria-label="設定">${IC.gear}</button></div>
-  ${lookOn() ? '<div class="blm-hero"><div class="blm-clk"><div class="dt num" id="odt"></div><div class="tm num" id="clk"></div><div class="nowx hidden" id="nowWx"></div><div id="blmDay" role="img"><i></i><p><small></small><small></small></p></div></div><button class="blm-hit" data-act="blmTap" aria-label="光を広げる"></button></div>' : ''}
+  ${lookOn() ? '<div class="blm-hero"><div class="blm-clk"><div class="dt num" id="odt"></div><div class="tm num" id="clk"></div><div class="nowx hidden" id="nowWx"></div><div id="blmDay" role="img"><i></i><p><small></small><small></small></p></div></div><button class="blm-hit" data-act="blmTap" aria-label="光を広げる"></button>' + gsHtml() + '</div>' : `<div class="gswrap" data-ht="home">${gsHtml()}</div>`}
   ${pass ? gasBanner() : ''}
   ${(() => {
     const W = {
@@ -826,6 +826,20 @@ VIEWS.home = () => {
   <nav class="htabs" aria-label="ホームの切り替え">${HTABS.map(([k, l, ic]) => `<button data-act="htab" data-v="${k}" class="${S.htab === k ? 'on' : ''}" aria-label="${l}">${IC[ic] || ''}<span>${l}</span></button>`).join('')}</nav>
   </section>`;
 };
+
+/* ===== ホームからGoogle検索（検索結果のページを普通のリンクで開く。入れた言葉は保存しない） =====
+   ホームの中を探すのは #search（ホーム全体を検索）のまま */
+const gsUrl = q => 'https://www.google.com/search?' + new URLSearchParams({ q });
+const gsHtml = () => `<form class="gs" id="gsForm" role="search" action="#">${IC.search}<input id="gsQ" type="search" placeholder="Googleで検索" aria-label="Googleで検索する言葉" enterkeyhint="search" autocomplete="off" maxlength="500"><a class="gsgo" id="gsGo" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">検索</a></form>`;
+document.addEventListener('click', e => {
+  const a = e.target && e.target.closest && e.target.closest('#gsGo'); if (!a) return;
+  const i = $('#gsQ'), q = i.value.trim();
+  if (!q) { e.preventDefault(); i.focus(); return; }
+  if (navigator.onLine === false) { e.preventDefault(); toast('インターネットにつながっていません'); return; }   // 言葉は残す
+  a.href = gsUrl(q); i.blur(); setTimeout(() => { if (i.value.trim() === q) i.value = ''; }, 400);
+});
+// 変換を確定するEnterでは検索しない
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'gsQ' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); });
 
 /* ===== 直近の締切（スケジュールアプリの Apps Script から、やることの期限と「締切・期限・提出」の予定を読む） ===== */
 const SCH_API = 'https://script.google.com/macros/s/AKfycbyGuSNbMsxw1zoEoODkCMI7ML_lWTB3yb60f4FX5W83Kl5wMeU__QJs53daxe7KorNa/exec';
@@ -4769,6 +4783,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('submit', async e => {
   const f = e.target; e.preventDefault();
+  if (f.id === 'gsForm') { $('#gsGo').click(); return; }
   if (f.id === 'propForm') { const id = propSave(f.elements.url.value, f.elements.note.value, f.elements.dest.value, f.elements.who ? f.elements.who.value : ''); if (id) { f.reset(); render(); } return; }
   if (f.id === 'priceForm') {
     const p = parseYen(f.elements.p.value), d = /^\d{4}-\d{2}-\d{2}$/.test(f.elements.d.value) ? f.elements.d.value : today();
