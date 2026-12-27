@@ -89,7 +89,7 @@ const anDay = s => { const m = String(s || '').match(/(\d{4})年(\d{1,2})月(\d{
 function anTables(wt) {
   const w = String(wt || '').replace(/<!--[\s\S]*?-->/g, ''), out = []; let i = 0;
   const add = (hd, rows, web) => { const f = re => hd.findIndex(h => re.test(h)), a = f(/期間|開始日|配信日|放送日/), t = f(/時間|時刻/), c = f(/放送局|配信サイト|配信先|サイト|チャンネル/), g = f(/地域/); if (c < 0) return;
-    let pd0 = '', pt = ''; const xs = rows.map(r => { const v = r.map(anTx); if (v.length < 2) return null; if (a >= 0 && v[a]) { pd0 = v[a]; pt = ''; } if (t >= 0 && v[t]) pt = v[t]; return v[c] ? { d: anDay(pd0), pr: pd0, tm: pt, ch: v[c].slice(0, 200), ar: g >= 0 ? (v[g] || '').slice(0, 40) : '' } : null; }).filter(Boolean); if (xs.length) out.push({ web: web || c >= 0 && /配信|サイト/.test(hd[c]), xs }); };
+    let pd0 = '', pt = ''; const xs = rows.map(r => { const v = r.map(anTx); if (v.length < 2) return null; if (a >= 0 && v[a]) { pd0 = v[a]; pt = ''; } if (t >= 0 && v[t]) pt = v[t]; if (!v[c] && web && /、/.test(v[c + 1] || '')) v[c] = v[c + 1]; return v[c] ? { d: anDay(pd0), pr: pd0, tm: pt, ch: v[c].replace(/（[^）]*(?:協力|参加|幹事)[^）]*）/g, '').slice(0, 200), ar: g >= 0 ? (v[g] || '').slice(0, 40) : '' } : null; }).filter(Boolean); if (xs.length) out.push({ web: web || c >= 0 && /配信|サイト/.test(hd[c]), xs }); };
   while ((i = w.indexOf('{{放送期間', i)) >= 0) {
     let d = 0, j = i; for (; j < w.length; j++) { const c = w.slice(j, j + 2); if (c === '{{') { d++; j++; } else if (c === '}}') { d--; j++; if (!d) { j++; break; } } }
     const rs = anCut(w.slice(i + 6, j - 2), /\n\s*\|/g).slice(1), par = rs.filter(r => /^\s*[\w\-]+\s*=|^\s*[ぁ-んァ-ヶ一-龠ー]+\s*=/.test(r)), rows = rs.filter(r => !par.includes(r)).map(r => anCut(r, /\|/g)); i = j;
