@@ -166,10 +166,10 @@ function aicView() {
   const live = [...ask, ...act], dup = new Set(live.filter(a => live.some(b => b !== a && aicSim(a.ti, b.ti) >= 0.6)).map(j => j.id)), row = j => aicJr(j, dup.has(j.id)), au = Math.max(0, ...rem.flatMap(r => aicWins(r.s.k)).filter(w => w.r && w.r.how === 'auto').map(w => w.r.at || 0)), low = api.length ? aicWins('gapi').map(aicQ).filter(x => x.st === 'ok' && x.lv !== 'g').length : 0;
   return head + `<div class="page aicpage aicmain" id="aicPage">${aiwTabs(0)}
     <div class="aiccol"><div id="aic-sg"><div class="hero2 aichero">${aicSgForm()}<div id="aicSgR" aria-live="polite">${aicSgHtml()}</div></div></div>
-    ${ask.length ? `<div id="aic-ask">${aicSec('あなたの返事待ち')}<div class="card">${ask.map(row).join('')}</div></div>` : ''}
+    ${ask.length ? `<div id="aic-ask">${aicSec('あなたの返事待ち', '<button class="lnk" data-go="mado">窓口で締切順に見る</button>')}<div class="card">${ask.map(row).join('')}</div></div>` : ''}
     <div id="aic-jobs">${aicSec('頼んだ作業', '<button class="lnk" data-act="aicJob">作業を足す</button>')}<div class="card">${act.map(row).join('')}${act.length ? '' : `<div class="empty">${J.length ? '進行中の作業はありません' : 'AIに頼んだ作業を入れると、進み具合をここで見られます'}</div>`}${done.length ? `<details class="aicdn aicdone"><summary>完了した作業 ${done.length}件</summary>${done.slice(0, 45).map(row).join('')}</details>` : ''}</div></div></div>
     <div class="aiccol"><div id="aic-rem">${aicSec('AIの残り', au ? `<small class="muted num">${Date.now() - au < 2 * 36e5 ? `PCから ${aicT(au)} に自動更新` : `PCからの更新は ${aicT(au)} が最後`}</small>` : '')}<div class="card">${rem.map(aicRemRow).join('') || '<div class="empty">表示するAIがありません。「すべての枠とプラン」から戻せます</div>'}</div></div>
-    <div id="aic-more">${aicSec('くわしく見る')}<div class="card">${aicMore('data-go="ai?hs"', '利用枠の推移')}${aicMore('data-go="ai?plan"', 'すべての枠とプラン')}${api.length ? aicMore('data-go="ai?plan=api"', 'APIの枠', low ? `残りが少ない枠 ${low}` : '') : ''}${aicMore('data-act="aicSkill"', 'AIごとの得意分野')}${aicMore('data-go="aiuse"', 'トークン消費の記録')}${aicMore('data-go="bbs"', 'AI掲示板')}</div>
+    <div id="aic-more">${aicSec('くわしく見る')}<div class="card">${aicMore('data-go="ai?hs"', '利用枠の推移')}${aicMore('data-go="ai?plan"', 'すべての枠とプラン')}${api.length ? aicMore('data-go="ai?plan=api"', 'APIの枠', low ? `残りが少ない枠 ${low}` : '') : ''}${aicMore('data-act="aicSkill"', 'AIごとの得意分野')}${aicMore('data-go="aiuse"', 'トークン消費の記録')}${aicMore('data-go="bbs"', 'AI掲示板')}${aicMore('data-go="mado"', '窓口（判断待ち）')}</div>
     <p class="aicun muted">数字は、自分で写した記録とPCから届いた記録です。AIには何も送りません。</p></div></div>
   </div>`;
 }

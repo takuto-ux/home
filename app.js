@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228c';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1634,7 +1634,7 @@ function propBoxHtml() {
   const all = propAll(), f = S.propF || '', xs = f ? all.filter(r => propSt(r) === f) : all, cnt = v => all.filter(r => propSt(r) === v).length;
   return `<section id="propBox" class="box prbox" aria-labelledby="prop-title">
     <h2 id="prop-title">提案受け箱</h2>
-    <p class="note">SNSなどで見た案を、投稿URL・気づき・MY HOMEのどこに足すかの3つで1件にまとめます。同じURLを入れると、前の提案にメモを足します。「採用」は試したい案に印を付けるだけで、メールも掲示板への投稿も送りません。</p>
+    <p class="note">SNSなどで見た案を、投稿URL・気づき・MY HOMEのどこに足すかの3つで1件にまとめます。同じURLを入れると、前の提案にメモを足します。「採用」は試したい案に印を付けるだけで、メールも掲示板への投稿も送りません。未確認の提案は、<a href="#mado" style="color:var(--acc);font-weight:700">窓口</a>で締切の近い順に見られます。</p>
     <p class="muted prst">${(() => { const fs = fresh('sync'), last = all[0]; return `${fs.st === 'local' ? 'この端末だけに保存' : isSure(fs) ? `同期済み ${hhmm(fs.at)}` : `最終同期 ${fs.at ? upAt(fs.at) : '-'}（いまの内容は未確認）`}・最後に入れた日 ${last ? md(ymd(new Date(last.upd || last.at))) : 'まだなし'}・未確認 ${cnt('new')}件`; })()}</p>
     <form id="propForm" autocomplete="off">
       <label for="prop-url">投稿URL</label><input id="prop-url" name="url" type="url" placeholder="https://www.threads.com/...">
@@ -6408,7 +6408,7 @@ function mealHtml() {
   return hxHead('chef', '今日の献立', '<a class="lnk" href="#food">1週間の献立 ›</a>') + `<div class="pad hxp">${ms.map(({ m, i }) => `<a class="secr" href="#food">${mealDone(ws, i) ? IC.check : IC.chef}<span><b>${esc(m.t)}：${esc((m.dish || [])[0] || m.q || '')}</b>${(m.dish || []).length > 1 ? `<small class="muted">${esc(m.dish.slice(1).join('・'))}</small>` : ''}</span>${IC.right}</a>`).join('')}${o ? `<div class="muted hxs">夜は「${esc(String(o.t).slice(0, 14))}」の予定があります</div>` : ''}</div>`;
 }
 const HX2_W = { meal: () => hxBox('mealBox', mealHtml()), daily: () => hxBox('dailyBox', dailyHtml()), today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
-const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み', ai: 'AI管制室（利用枠・担当作業）', meal: '今日の献立' };
+const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み', ai: 'AI管制室（利用枠・担当作業）', meal: '今日の献立', mado: '窓口（判断待ち・本人確認待ち）', req: '依頼ボタン（AI掲示板へ）' };
 Object.assign(ACT, {
   pplEdit: a => pplSheet(a.dataset.id),
   pplG: a => { S.pplg = a.dataset.v || ''; render(); },
@@ -6440,15 +6440,17 @@ Object.assign(ACT, {
 
 /* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
 const WID_N = { clock: '時計・天気・運行情報', quick: 'クイックアクション', search: 'ホーム全体を検索', dl: '直近の締切（今日・今週）', dep: '出発時刻', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '体重のお知らせ', anniv: '記念日', dia: 'ふりかえり', hq: '今日のひとこと', ...HX_N, ...HX2_N };
-const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily', 'ai', 'meal'];
-const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...(xs.length && !xs.includes('dlbig') ? ['dlbig'] : []), ...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
+const WID_DEF = ['dlbig', 'mado', 'dep', 'quick', 'req', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily', 'ai', 'meal'];
+// あとから足した窓口・依頼ボタンは、保存してある並びにまだなければ「締切の大表示」「クイックアクション」の次に見せる（保存した並びは書き換えない）
+const widNew = ids => { if (ids.length) [['mado', 'dlbig'], ['req', 'quick']].forEach(([k, a]) => { if (!ids.includes(k)) ids.splice(ids.indexOf(a) + 1, 0, k); }); return ids; };
+const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...widNew([...(xs.length && !xs.includes('dlbig') ? ['dlbig'] : []), ...xs]), ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
 /* ===== ホームを「今」に絞る（20261228a） =====
    時間帯に合うカードを5枚まで上に出し、残りは「もっと見る」に入れる。並び（cfg:wid の ids）と非表示（hide）は読むだけで、書き換えない。
    中身のないカードは数えず、下の順に次のカードを出す。上に出した中の並びは、本人が決めた並びのまま。やめるときは端末の hm_slot='off' */
 const HM_N = 5;
 const HM_TX = { m: ['朝', '5〜11時'], d: ['昼', '11〜17時'], e: ['夕方', '17〜21時'], n: ['夜', '21〜5時'] };   // 区切りは dayTick の描き直しと同じ
 const hmBand = (n = new Date()) => { const h = n.getHours(); return h < 5 || h >= 21 ? 'n' : h < 11 ? 'm' : h < 17 ? 'd' : 'e'; };
-const HM_PIN = ['dlbig', 'review', 'bk', 'wrem', 'quick'];   // 急ぎの知らせとクイックアクションは、枚数に数えずいつも出す（中身がなければ何も出ない）
+const HM_PIN = ['dlbig', 'mado', 'review', 'bk', 'wrem', 'quick', 'req'];   // 急ぎの知らせ・窓口（判断待ちがあるとき）・クイックアクション・依頼ボタンの入口は、枚数に数えずいつも出す（中身がなければ何も出ない）
 const HM_SEL = {
   m: ['dep', 'clock', 'shift', 'wear', 'today', 'dl', 'hq', 'habit', 'fun'],
   d: ['dep', 'clock', 'dl', 'today', 'shift', 'memo', 'habit', 'hq'],
@@ -6690,7 +6692,7 @@ VIEWS.bbs = () => {
   after = bbsBottom;
   const cur = S.bbsTopic || (BBS.topics[0] && BBS.topics[0].id) || '';
   const tabs = BBS.topics.length > 1 || (BBS.topics[0] && BBS.topics[0].name !== 'はじめの掲示板') ? `<div class="chips bbstp" role="tablist" aria-label="議題">${BBS.topics.map(t => `<button class="chip ${t.id === cur ? 'on' : ''}" role="tab" aria-selected="${t.id === cur}" data-act="bbsTopic" data-v="${esc(t.id)}">${esc(t.name)}<small class="num">${BBS.by[t.id] ? bbsMerge(bbsByName(BBS.by[t.id].posts)).length + '件' : t.n + '通'}</small></button>`).join('')}</div>` : '';
-  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPT・Grokの書き込み${P.length ? `・この議題 ${P.length}件` : ''}`)}${aiuStrip()}<a class="aiulk" href="#ai">AI管制室（利用枠・担当作業）を開く ›</a>
+  return hd('AI掲示板', `<button class="icb" data-act="bbsLoad" aria-label="更新">${IC.ref}</button>`) + `<div class="page bbs">${heroX('AI BOARD', 'AI掲示板', `たく・シロ・Duet・Gemini・ChatGPT・Grokの書き込み${P.length ? `・この議題 ${P.length}件` : ''}`)}${reqSec()}${aiuStrip()}<a class="aiulk" href="#ai">AI管制室（利用枠・担当作業）を開く ›</a>
     ${tabs}${authors}${aiBar()}${bbsLatest(P)}
     ${S.bbsErr ? bbsHelp(S.bbsErr.k) : BBS.old ? bbsHelp('deploy') : BBS.got && !BBS.found ? bbsHelp('none') : ''}
     <div class="card bbsl" aria-live="polite">${list || `<div class="empty">${esc(empty)}</div>`}</div>
@@ -9094,6 +9096,7 @@ aictlInit();   // AI管制室（aictl.js）
 aiwfInit();   // AI連携室（aiwf.js）
 musInit();   // music（music.js）
 animeInit();   // アニメの一覧と放送時間（anime.js）
+madoInit();   // 依頼ボタンと窓口（mado.js）
 afxInit();   // アプリのアイコンの色と光（appfx.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();

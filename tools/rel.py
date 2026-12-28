@@ -7,7 +7,7 @@
 公開する前に必ず動かす。ファイルを直したあとに動かさないと、端末が新しい版を受け取れない。"""
 import hashlib, os, re, sys
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FILES = ['index.html', 'app.js', 'aictl.js', 'aictl.css', 'aiwf.js', 'aiwf.css', 'music.js', 'music.css', 'anime.js', 'anime.css', 'bloom.js', 'bloom-meta.js', 'bloom.css',
+FILES = ['index.html', 'app.js', 'aictl.js', 'aictl.css', 'aiwf.js', 'aiwf.css', 'music.js', 'music.css', 'anime.js', 'anime.css', 'mado.js', 'mado.css', 'bloom.js', 'bloom-meta.js', 'bloom.css',
          'appfx.js', 'appfx.css', 'data.js', 'words.js', 'code.js', 'toeic.js', 'kanken.js', 'pref.json', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest',
          'img/wx/sun.webp', 'img/wx/partly.webp', 'img/wx/cloud.webp', 'img/wx/rain.webp', 'img/wx/moon.webp']
 rd = lambda p: open(p, encoding='utf8', newline='').read()

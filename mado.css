@@ -1,0 +1,45 @@
+/* 依頼ボタン（#bbs の上）と 窓口（#mado） */
+.reqc{padding:4px 0 0}
+.reqr{display:flex;align-items:center;gap:8px;width:100%;min-height:62px;padding:8px 14px;border-bottom:1px solid var(--line);color:var(--tx);text-align:left;text-decoration:none}
+.reqm{gap:12px}span.reqm{display:flex;align-items:center;flex:1;min-width:0}
+.reqm>span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.4}.reqm b{font-size:15px;font-weight:700;overflow-wrap:anywhere}.reqm small{font-size:12px;color:var(--sub)}
+.reqm>svg{flex:none;width:19px;height:19px;color:var(--acc)}.reqr .icb{width:38px;height:44px}.reqr .icb:disabled{opacity:.3}.reqr .btn.sm{min-height:40px}
+a.reqr:active,button.reqr:active,.reqop:active{background:var(--soft)}
+.reqf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}.reqf .btn{min-height:40px}
+.reqo{padding:10px 14px 12px}.reqo>span{display:block;font-size:12px;color:var(--sub);margin-bottom:7px}
+.reqo>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.reqop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 2px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:600;color:var(--tx);text-decoration:none}
+.reqop .aiclg{flex:none;width:28px;height:28px}
+.reqn{margin:8px 18px 0;line-height:1.7}
+.reqta{width:100%;font-size:16px;line-height:1.6}
+.reqc a:focus-visible,.reqc button:focus-visible{outline-offset:-3px}
+@media (min-width:700px){.reqo{display:flex;align-items:center;gap:14px}.reqo>span{margin:0}.reqo>div{flex:1;max-width:560px}.reqop{flex-direction:row;min-height:46px}}
+
+/* 本人確認待ちの印：色だけでなく、鍵の絵と文字でも分かるように。推測の分は点線 */
+.madg{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;padding:5px 11px;border-radius:10px;background:#ffd873;border:1.5px solid #ffd873;color:#3d2a00;font-size:12.5px;line-height:1.4}
+.madg svg{flex:none;width:15px;height:15px}.madg b{font-weight:800}.madg.guess{background:#fff3d1;border:1.5px dashed #b98100}
+[data-theme=dark] .madg.guess{background:#3a2c08;border-color:#d9a92c;color:#ffdf8a}
+.madg.pl{background:var(--soft);border-color:transparent;color:var(--sub)}.madg.pl b{font-weight:700}
+.madd{font-style:normal;font-size:13.5px;font-weight:800;color:var(--acc);white-space:nowrap}.madd.nr,.madd.sn{color:#9a5b00}[data-theme=dark] .madd.nr,[data-theme=dark] .madd.sn{color:#f5bd55}.madd.ov{color:var(--red)}[data-theme=dark] .madd.ov{color:#ff9b93}.madd.no{color:var(--sub);font-weight:600}
+
+.madnt{display:flex;gap:10px;align-items:flex-start;margin:12px 18px 0;font-size:13px;line-height:1.7;color:var(--sub)}.madnt svg{flex:none;width:17px;height:17px;margin-top:3px;color:#b98100}
+.chips.madf{padding:12px 16px 0}.madf .chip{min-height:38px}
+.madl{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 16px}.madl .card{margin:0}
+.madc.gate{border:1.5px solid #e2ac2b}[data-theme=dark] .madc.gate{border-color:#8d6a17}
+.madc .madg{margin-bottom:10px}.madh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.madh small{text-align:right}
+.madc h4{margin:4px 0 0;font-size:16px;line-height:1.5;font-weight:700;overflow-wrap:anywhere}.madc p{margin:3px 0 0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.madc .madre{color:#9a5b00;font-size:12.5px}[data-theme=dark] .madc .madre{color:#f5bd55}
+.madb .btn.pri,.reqf .btn.pri{padding:10px 18px;border-top:0}.reqf .btn.pri{padding:6px 14px;font-size:12.5px}
+.madb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.madb .btn{min-height:44px}.madb .lnk{margin-left:auto;min-height:44px;padding:0 4px;color:var(--acc);font-size:13px;font-weight:600}
+.madds{margin:22px 0 0}.madds summary{margin:0 18px 10px;font-size:13px;color:var(--sub);font-weight:600;cursor:pointer;min-height:32px;line-height:32px}
+.maddr{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line)}.maddr:last-child{border-bottom:0}.maddr>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.maddr b{font-size:14px;font-weight:600;overflow-wrap:anywhere}.maddr .btn{min-height:40px}
+.madft{margin:16px 18px 0;line-height:1.75}.madft a,.madft .lnk{color:var(--acc);font-weight:600;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
+.chips.madq{flex-wrap:wrap;padding:0;margin:0 0 14px;overflow:visible}.madq .chip{min-height:38px}#madDt{font-size:16px;min-width:0}
+
+/* ホームの1行 */
+#home .dlbox.madx{padding:0}
+.madhl{display:flex;align-items:center;gap:9px;min-height:46px;padding:8px 14px;color:var(--tx);text-decoration:none;font-size:13px}.madhl b{flex:none;font-size:14px}.madhl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
+.madhl svg{flex:none;width:18px;height:18px;color:var(--acc)}.madhl>svg:last-child{width:16px;height:16px;color:var(--sub)}
+.madhr{display:flex;align-items:center;gap:9px;min-height:42px;padding:6px 14px;border-top:1px solid var(--line);color:var(--tx);text-decoration:none;font-size:13.5px}.madhr>span:not(.madg){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.madhr .madg{flex:none;padding:3px 8px;font-size:11.5px;gap:4px}.madhr .madg svg{width:13px;height:13px}.madhr .madd{font-size:12.5px}
+@media (max-width:359px){.madb{gap:6px}.madb .btn{padding-left:11px;padding-right:11px}}
+@media (min-width:900px){.page.madp{max-width:1000px}.madl{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
