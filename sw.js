@@ -4,10 +4,10 @@
      1つでも取れない・中身が違うときは入れ替えず、前の版のまま。取れた分は次のときに使う。
    ・開くとき：保存した分を返す。?v= が付いていれば必ずその版の保存から返すので、新旧が混ざらない。
    新しい版が出たかは app.js の checkVersion() が version.txt で見る。 */
-const V = '20261228p';
+const V = '20261228q';
 const H = {
-  'index.html': '0b1fc4103fd208bc6eb62a201932b92ce4bed800a7c276e309e1009893285c2e',
-  'app.js': 'a645dd492277bc1b527039d335dbdd0e8d7141d5253349e179dfb44636ec37b9',
+  'index.html': '13b5c2a96bfa7a3e0c628199aa5ce99e87f5ef8a65a6b981b4228651fa605211',
+  'app.js': 'b9ae1cbd51e0547303cc3ffe88b02ea61175e2af21c379a7777eaa64cb24e5ee',
   'aictl.js': '5b62909d9f6351bcb692f1b23c6ec2a3d8b53fa3531366b62d2fc55d0acfccc6',
   'aictl.css': 'f57b7181254213dba55cc3c8a5cfaa1dec50736a075f0db0475bd145213209d1',
   'aiwf.js': '3080f0e82f4c1de01f100a9e98dfb7ad59771dd102013f9130922aa790c5a92b',
@@ -21,7 +21,7 @@ const H = {
   'navi.js': '040e78e0d7de6333944a38da8c0640bd4cebf49a7aeb13ec0d17a4ac49cf4f50',
   'navi.css': '2b79bda3965b00f346d01ca101fef1214cfed9c0e192302c95b9de3e64f13c59',
   'deal.js': '41f8ad26cc9ba1334097a68fa0cf336d7bc13a20dc5c90c06afdfa9bc37e3722',
-  'deal.css': 'b1f8ea7b15ba1b8c5db2dc401628a9dd381c6e27870127be90c8d3b2c4dcf71b',
+  'deal.css': '3f045c7baadef177c764691c6a44cc5c80f315cc75ae610eb1083317e23f4d25',
   'bloom.js': '0ff73d88be403d841ff28749d05c23128cd39931c4d2277c8153bc1f700fabd6',
   'bloom-meta.js': '7505c747caaa5645ecb783050e001a81ce1305879667b0fb1c8199eaa093ee55',
   'bloom.css': '004cb6abd6ec2d980bd0e0db0e093a01952a8e65e7fbf5f2f579b6c0f7b0b005',
