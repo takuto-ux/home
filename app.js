@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228d';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228e';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -715,7 +715,7 @@ function tile(o) {
     <div class="tf"><span>${o.f || ''}</span>${o.href ? IC.ext : IC.right}</div></a>`;
 }
 /* ホームのカードの並び順（健康の 'cfg:order' に保存して同期する。新しいカードは最後に足す） */
-const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマとアニメ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室', music: 'music' };
+const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: '料理', kakei: '家計簿', health: '健康', room: '箱庭', speaker: '話者メモ', bbs: 'AI掲示板', news: 'ニュース', travel: '旅行', words: '英単語', code: 'コード学習', kyoyo: '教養', media: '本と映画とドラマとアニメ', co: '会社図鑑', desk: 'トレーディングデスク', ai: 'AI管制室', music: 'music', navi: '地図' };
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.map(k => k === 'aitalk' ? 'bbs' : k).filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
@@ -781,6 +781,7 @@ VIEWS.home = () => {
       return tile({ r: 'desk', i: IC.pulse, e: 'TRADING DESK', n: 'トレーディングデスク', b: `${esc(c ? c.nm : 'サンプル銘柄')} 学習用スコア <b class="num">${e.sc}</b><small class="muted">（${mdS(e.last.d)}${real ? '終値' : ''}時点）</small>`, f: real ? `本物の日足（${mdS(e.last.d)}の終値${jpOpen() === '休場' ? '・東証は休み' : ''}）・memecoinは実データ` : '日本株は架空値の練習・memecoinは実データ', tc: 'rgba(217,162,27,.22)' }); })(),
     aicTile(),   // AI管制室（aictl.js）
     musTile(),   // music（music.js）
+    naviTile(),   // 地図（navi.js）
   ];
   // 自分で決めた並び順にして、前半を左の列・後半を右の列に置く
   const byId = {}; T0.forEach(h => { const m = /data-r="([a-z]+)"/.exec(h); if (m) byId[m[1]] = h; });
@@ -1933,11 +1934,11 @@ function savePlace(o) {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let nomiAt = 0;
-async function nominatim(q) {
+async function nominatim(q, ex = '', n = 5) {
   const w = 1100 - (Date.now() - nomiAt); if (w > 0) await wait(w);
   nomiAt = Date.now();
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=5&accept-language=ja&q=' + encodeURIComponent(q));
-  return (await r.json()).map(x => ({ lat: +x.lat, lng: +x.lon, dn: x.display_name || '' }));
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=' + n + '&accept-language=ja&q=' + encodeURIComponent(q) + ex);
+  return (await r.json()).map(x => ({ lat: +x.lat, lng: +x.lon, dn: x.display_name || '', nm: x.name || '', ty: x.type || '' }));
 }
 /* 位置を探す（間違った場所に打たないことを優先）
    - 住所に市区町村まであれば、国土地理院で住所の位置を出して基準にする（番地付きは3km、市区町村まで15km以内の候補だけ使う）
@@ -2655,7 +2656,7 @@ VIEWS.travel = () => {
     <div class="pn">${esc(p.name)}</div>${p.addr ? `<div class="pm">${IC.pin.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${esc(p.addr)}</div>` : ''}
     ${memoText(p) ? `<div class="pm">${esc(memoText(p))}</div>` : ''}
     ${(p.tags || []).length ? `<div class="row" style="gap:4px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a>${p.went ? `<button class="btn sm" data-act="tvUnwent" data-id="${esc(p.id)}">行ったを取り消す</button>` : `<button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button>`}${postBtn(p)}${siteBtn(p)}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
+    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a><a class="btn sm" href="#navi?to=${encodeURIComponent(p.id)}">${IC.nav}行き方</a>${p.went ? `<button class="btn sm" data-act="tvUnwent" data-id="${esc(p.id)}">行ったを取り消す</button>` : `<button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button>`}${postBtn(p)}${siteBtn(p)}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
   const line = p => { const c = tcat(p.cat), g = plabel(p); return `<div class="pl" style="--cc:${c.c}"><div class="cd">${IC[g.i] || IC[c.i]}</div><div class="m" data-act="editPlace" data-id="${esc(p.id)}" style="cursor:pointer"><div class="pn">${esc(p.name)}</div>
     <div class="row" style="gap:6px;margin-top:2px">${lstBadge(p)}<span class="muted">${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}</span>${dist(p)}</div></div>
     ${postOf(p) ? `<a class="icb" style="color:#d6336c" href="${esc(postOf(p))}" target="_blank" rel="noopener" aria-label="投稿を見る">${IC.ig}</a>` : ''}
@@ -2689,19 +2690,22 @@ VIEWS.travel = () => {
 let LMAP = null, LMK = {};
 /* 行きたい場所のピン番号（今の並び順で、位置が登録された物に 1,2,3…） */
 function wantNums(ps) { const N = {}; let n = 0; ps.forEach(p => { if (p.list === 'want' && p.lat != null) N[p.id] = ++n; }); return N; }
+let LFP = null;   // 読み込みの途中でもう一度呼ばれても、1回だけ読む（2つ入ると、地図の印を描くところで止まる）
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
-  return new Promise((ok, ng) => {
+  return LFP || (LFP = new Promise((ok, ng) => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
-    const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = ok; s.onerror = ng; document.head.appendChild(s);
-  });
+    const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = ok; s.onerror = e => { LFP = null; l.remove(); s.remove(); ng(e); }; document.head.appendChild(s);
+  }));
 }
+/* 地図の絵（旅行と地図で同じもの）。出典はリンクつきで出す決まり */
+const osmTiles = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
 async function drawMap() {
   try { await loadLeaflet(); } catch (e) { $('#map').innerHTML = '<div class="empty">地図を読み込めませんでした</div>'; return; }
   const el = $('#map'); if (!el) return;
   const ps = travelList().filter(p => p.lat != null);
   LMAP = L.map(el, { zoomControl: true }).setView([LOC.lat, LOC.lon], 9);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(LMAP);
+  osmTiles().addTo(LMAP);
   const pts = [], N = wantNums(ps); LMK = {};
   ps.forEach(p => {
     const c = tcat(p.cat), n = N[p.id];
@@ -8069,7 +8073,7 @@ const swVer = () => new Promise(ok => { const c = swCtl(); if (!c || typeof Mess
 const upWait = ms => new Promise(r => setTimeout(r, ms));
 let upBusy = 0, upTouch = 0;
 ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(k => window.addEventListener(k, () => { upTouch = Date.now(); }, { passive: true, capture: true }));
-const upIdle = () => document.visibilityState === 'visible' && Date.now() - upTouch > 4000 && !inBusy() && !inDirty().length && !(typeof MU !== 'undefined' && (MU.st === 1 || MU.st === 3));   // 書いている途中・音楽の途中では切り替えない
+const upIdle = () => document.visibilityState === 'visible' && Date.now() - upTouch > 4000 && !inBusy() && !inDirty().length && !mpKeep() && !(typeof MU !== 'undefined' && (MU.st === 1 || MU.st === 3));   // 書いている途中・音楽の途中では切り替えない
 async function upSwap(v) {
   while (!upIdle()) await upWait(700);
   // 同じ版への読み直しは1分に1回まで（読み直しが止まらなくなるのを防ぐ）
@@ -9097,6 +9101,7 @@ aiwfInit();   // AI連携室（aiwf.js）
 musInit();   // music（music.js）
 animeInit();   // アニメの一覧と放送時間（anime.js）
 madoInit();   // 依頼ボタンと窓口（mado.js）
+naviInit();   // 地図（navi.js）
 afxInit();   // アプリのアイコンの色と光（appfx.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
