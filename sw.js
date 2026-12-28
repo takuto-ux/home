@@ -4,17 +4,17 @@
      1つでも取れない・中身が違うときは入れ替えず、前の版のまま。取れた分は次のときに使う。
    ・開くとき：保存した分を返す。?v= が付いていれば必ずその版の保存から返すので、新旧が混ざらない。
    新しい版が出たかは app.js の checkVersion() が version.txt で見る。 */
-const V = '20261228r';
+const V = '20261228s';
 const H = {
-  'index.html': 'ec832f1b04b7d7064147bc48da107a8e716320e34fc1b88318c55e881f090fc7',
-  'app.js': '03b2f510c90ea8965eae0e5e6fb5973f86da2535f6bf83f209642d5b5ab62515',
+  'index.html': '206d7cea97215c0974bb92c7bb8016f94e01aeab9a543f3a3970185bfbc9900f',
+  'app.js': 'f4ccd8f08d224abbd2f046ecafcbd7da3a036234209201686327e14cbd075d91',
   'aictl.js': '5b62909d9f6351bcb692f1b23c6ec2a3d8b53fa3531366b62d2fc55d0acfccc6',
   'aictl.css': 'f57b7181254213dba55cc3c8a5cfaa1dec50736a075f0db0475bd145213209d1',
   'aiwf.js': '3080f0e82f4c1de01f100a9e98dfb7ad59771dd102013f9130922aa790c5a92b',
   'aiwf.css': '2c6aa8e9e9341ac8a665460658927852c8bd0ad3979df3ae11075e56ad3b029b',
   'music.js': '52810cd25bfa97dad4c7924b728b5c7c5e9db649cfcbe4e9aab6c6ad0a15d65e',
   'music.css': '4a5fda223315c40b8c512f9f1706db0c0e28fe19443de7894a7db95968022d56',
-  'anime.js': '9e3697930167f47625594e822bb3989769e892ffb86260111543006721259464',
+  'anime.js': '5d374defb4aaf763e8b9acb1976b2706b716a743deeb91c14dbe85255ca19317',
   'anime.css': '15e8d0e53e86c4235ea8c4b9ae9dbab7348a25c72359231a61508def58c77073',
   'mado.js': 'fe838414cb6a67ba13ca52735212277a35f4d4908763954c0fdbc6438392a77a',
   'mado.css': 'd3c3d8041c6bd9f5a1a3b21b6017e128b3cc5ba7e21b7cf710c57fa239b51231',

@@ -169,7 +169,8 @@ async function mvViews(ts) {
       const r = await fetchT(api + encodeURIComponent(b.join('|')) + c, {}, 15000); if (!r.ok) throw new Error('Wikipediaが返事をしませんでした（' + r.status + '）');
       const j = await r.json(), q = j && j.query; if (!q) throw new Error('閲覧数を読み取れませんでした');
       (q.normalized || []).forEach(x => { to[x.from] = x.to; }); (q.redirects || []).forEach(x => { to[x.from] = x.to; if (x.tofragment) br[x.from] = 1; });
-      (q.pages || []).forEach(p => { if (p.pageviews) P[p.title] = { ...P[p.title], ...p.pageviews }; });
+      (q.pages || []).forEach(p => {   // 記事のない題名にも、空の回数が付いてくる
+         if (p.pageviews && !p.missing) P[p.title] = { ...P[p.title], ...p.pageviews }; });
       if (!j.continue) break; c = Object.entries(j.continue).map(([k, v]) => '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('');
     }
     b.forEach(t => { let k = t, f = 0; for (let n = 0; n < 4 && to[k]; n++) { f = f || br[k]; k = to[k]; } if (P[k]) V[t] = { v: P[k], k, br: f ? 1 : 0 }; });
@@ -188,13 +189,13 @@ async function mvLoad(force) {
     const lo = addD(t, -MV_DAYS), seen = new Set(), L = (await pages(mvRelP)).flatMap(([w, Y]) => mvRel(w, Y)).filter(x => x.d <= t && x.d > lo && !seen.has(x.wk) && seen.add(x.wk));
     if (L.length < 5) throw new Error('公開作品の一覧を読み取れませんでした');
     const V = await mvViews(L.map(x => x.wk)), days = [...new Set(Object.values(V).flatMap(x => Object.keys(x.v).filter(d => x.v[d] != null)))].sort();
-    // まだ集計の途中の日（ほとんどの記事が空）は使わない
-    const n = Object.keys(V).length, full = days.filter(d => Object.values(V).filter(x => x.v[d] != null).length >= n / 2), to = full[full.length - 1], from = to && addD(to, -6); if (!to) throw new Error('閲覧数を読み取れませんでした');
+    // 集計の途中の日は使わない：よく読まれる10本のうち9割に数が入っている、いちばん新しい日まで
+    const sum = x => Object.values(x.v).reduce((a, v) => a + (+v || 0), 0), top = Object.values(V).sort((a, b) => sum(b) - sum(a)).slice(0, 10), full = days.filter(d => top.filter(x => x.v[d] != null).length >= top.length * .9), to = full[full.length - 1], from = to && addD(to, -6); if (!to) throw new Error('閲覧数を読み取れませんでした');
     const one = new Set(), xs = L.map(x => ({ ...x, n: V[x.wk] ? Object.entries(V[x.wk].v).reduce((a, [d, v]) => a + (d >= from && d <= to ? +v || 0 : 0), 0) : 0, k: V[x.wk] ? V[x.wk].k : '', br: x.br || (V[x.wk] ? V[x.wk].br : 0) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).filter(x => !one.has(x.k) && one.add(x.k)).slice(0, 10).map(({ d, ti, wk, br, n }) => ({ d, ti, wk, br, n }));
     if (xs.length < 5) throw new Error('閲覧数を読み取れませんでした'); Object.assign(N, { xs, from, to });
   } catch (e) { e2 = toMsg(e); }
   if (!e1 || !e2) { if (!e1 && !e2) N.at = Date.now(); N.seen = Date.now(); MV.d = N; anLs('hm_mvnow', N); }
-  MV.err = e1 || e2; MV.busy = 0; mvPaint();
+  MV.err = e1 || e2; MV.wh = e1 && e2 ? '最新' : e1 ? '新しい「週末の1位」' : '新しい「話題の上映作」'; MV.busy = 0; mvPaint();
 }
 const mvPaint = () => { const b = $('#mvBox'); if (b && S.mdk === 'movie' && route() === 'media') b.innerHTML = mvBody(); };
 const mvSpan = (a, b) => { const f = s => `${+s.slice(5, 7)}/${+s.slice(8)}`; return a.slice(5, 7) === b.slice(5, 7) ? `${f(a)}〜${+b.slice(8)}` : `${f(a)}〜${f(b)}`; };
@@ -202,7 +203,7 @@ const mvRow = (o, hd, sub) => `<div class="mdr"><div class="memt"><b>${hd}${esc(
 const mvSrc = (t, l) => `<a href="${esc(anWiki(t))}" target="_blank" rel="noopener">${esc(l || t)}</a>`;
 function mvBody() {
   const D = mvUse(), a = D.wk[0], y = s => s.slice(0, 4), wkN = d => Math.floor(Math.round((pd(today()) - pd(d)) / 864e5) / 7) + 1;
-  const st = MV.busy ? '<p class="muted mvst">新しい分を読んでいます…</p>' : MV.err ? `<p class="mvst mver">最新を読めませんでした（${esc(MV.err)}）。${a || D.xs.length ? '前に読んだ分を出しています。' : ''} <button class="lnk" data-act="mvRe">もう一度読む</button></p>` : '';
+  const st = MV.busy ? '<p class="muted mvst">新しい分を読んでいます…</p>' : MV.err ? `<p class="mvst mver">${MV.wh}を読めませんでした（${esc(MV.err)}）。${(/1位/.test(MV.wh) ? a : /話題/.test(MV.wh) ? D.xs.length : a || D.xs.length) ? '前に読んだ分を出しています。' : ''} <button class="lnk" data-act="mvRe">もう一度読む</button></p>` : '';
   if (!a && !D.xs.length) return `${st ? `<div class="mvs0">${st}</div>` : ''}${mdRecCard(MD_REC.now, 'movie')}`;   // 一度も読めていない：手で入れた分（古ければその印つき）
   const same = a ? D.wk.filter((x, i) => D.wk.slice(0, i + 1).every(z => z.ti === a.ti)).length : 0, pv = D.wk.slice(same, same + 1)[0];
   return `<div class="card">${a ? `<div class="pad mvh"><b>週末の1位</b><span class="muted">${mvSpan(a.f, addD(a.f, 2))}の観客動員</span></div>${mvRow(a, '', [a.pe && '動員 ' + a.pe, a.yn && '興行収入 ' + a.yn, same > 1 ? `${same}週連続` : ''].filter(Boolean).map(esc).join(' · '))}${pv ? `<div class="mvp muted">その前の1位：${esc(pv.ti)}（${mvSpan(pv.f, addD(pv.f, 2))}）</div>` : ''}<div class="pad mvo">${mdOld({ dt: addD(a.f, 2) })}</div>` : ''}</div>
