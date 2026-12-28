@@ -32,7 +32,7 @@ const mpAU = (p, m) => 'https://maps.apple.com/directions?' + (MP.from ? 'source
 const mpSrch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 
 /* ===== 旅行・いまどこ に登録した場所 ===== */
-/* 位置が「住所のだいたいの場所」や未登録のときは、ナビには座標ではなく名前と住所を渡す（ちがう所へ案内しないため） */
+/* 位置が「住所のだいたいの場所」や未登録のとき（住所でさがした結果も）は、ナビには座標ではなく名前と住所を渡す（ちがう所へ案内しないため） */
 const mpTv = r => { const t = [r.name, r.addr].filter(Boolean).join(' '), ll = r.lat != null && r.lng != null, rough = !ll || r.geoQ === 'addr';
   return { n: r.name, a: r.addr || '', lat: ll ? +r.lat : NaN, lng: ll ? +r.lng : NaN, tid: r.id, k: r.list === 'reg' ? '行きつけ' : '行きたい', ...(rough ? { tx: t, rough: 1 } : {}) }; };
 const mpFav = () => { const xs = []; ['home', 'school'].forEach(k => { const p = geoPt(k); if (p) xs.push({ n: GEO_PL[k][0], a: '', lat: p[0], lng: p[1], ic: k === 'home' ? 'house' : 'pillar', key: k }); });
@@ -58,7 +58,7 @@ async function mpFind(q) {
     else {
       try { const vb = b ? `&viewbox=${(b[1] - .5).toFixed(1)},${(b[0] + .5).toFixed(1)},${(b[1] + .5).toFixed(1)},${(b[0] - .5).toFixed(1)}` : ''; (await nominatim(q, vb, 8)).forEach(x => { if (mpLL(x)) (/^(subway_entrance|entrance|elevator|steps|platform|information|vending_machine)$/.test(x.ty) || /[;；]/.test(x.nm) ? sub : web).push({ n: x.nm || String(x.dn).split(',')[0], a: mpAddr(x.dn, x.nm || String(x.dn).split(',')[0]), k: MP_TY[x.ty] || '', lat: x.lat, lng: x.lng }); }); okN++; } catch (e) { er = '場所さがしのサービスにつながりませんでした'; }
       if (n !== MP.seq) return;
-      if (mpIsAd(q)) try { const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q)); if (!r.ok) throw 0; (await r.json()).slice(0, 4).forEach(x => { const c = x && x.geometry && x.geometry.coordinates; if (c) web.push({ n: x.properties.title, a: '', k: '住所', lat: +c[1], lng: +c[0] }); }); okN++; } catch (e) { }
+      if (mpIsAd(q)) try { const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q)); if (!r.ok) throw 0; (await r.json()).slice(0, 4).forEach(x => { const c = x && x.geometry && x.geometry.coordinates; const t = String(x && x.properties && x.properties.title || '').normalize('NFKC'); if (c && t) web.push({ n: t, a: '', k: '住所', lat: +c[1], lng: +c[0], tx: t, rough: 1 }); }); okN++; } catch (e) { }
       if (!web.length) web.push(...sub);
       if (okN && (web.length || !er)) { MP.cache.set(key, web); er = ''; }
     }
@@ -202,7 +202,7 @@ function mpSaveS() {
 async function mpSaveDo(f) {
   const t = MP.to, nm = f.elements.name.value.trim(); if (!t || !nm) return toast('名前を入れてください');
   const ex = recs('travel').find(r => norm(r.name) === norm(nm) && (!mpLL(t) || r.lat == null || km(t, r) < 1)); if (ex) { MP.to = { ...t, tid: ex.id }; closeSheet(); mpPaint(); toast('同じ場所が、もう旅行にあります'); return; }
-  const rec = { id: uid('p'), name: nm, list: f.elements.list.value, cat: f.elements.cat.value, genre: '', addr: t.a || '', gmap: '', memo: '', url: '', tags: [], lat: mpLL(t) ? t.lat : null, lng: mpLL(t) ? t.lng : null, at: Date.now() };
+  const rec = { id: uid('p'), name: nm, list: f.elements.list.value, cat: f.elements.cat.value, genre: '', addr: t.a || (t.k === '住所' ? t.n : ''), ...(t.rough && mpLL(t) ? { geoQ: 'addr' } : {}), gmap: '', memo: '', url: '', tags: [], lat: mpLL(t) ? t.lat : null, lng: mpLL(t) ? t.lng : null, at: Date.now() };
   try { rec.pref = await prefOf(rec.lat, rec.lng, rec.addr) || 0; } catch (e) { rec.pref = 0; }
   put('travel', rec); if (MP.to === t) MP.to = { ...t, n: nm, tid: rec.id }; closeSheet(); mpPaint(); toast(`旅行の「${rec.list === 'reg' ? '行きつけ' : '行きたい'}」に保存しました`);
 }
