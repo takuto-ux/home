@@ -1,7 +1,7 @@
 
 /* ===== アニメ（#media の「アニメ」）=====
    作品のメモは、ドラマメモと同じ画面（app.js の dr*）を使い、記録は健康データ（health）の t:'anm'。ここには中身を書かない。
-   このファイルは「新作アニメの一覧」と「放送時間を選ぶ」だけを受け持つ。
+   このファイルは「新作アニメの一覧」と「放送時間を選ぶ」、いちばん下で「映画」の「いま上映中」を受け持つ。
    - 元は Wikipedia 日本語版の公開 API（鍵なし・CC BY-SA 4.0）。一覧は「日本のテレビアニメ作品一覧」、放送時間と声優は作品の記事
    - 読むのは画面を開いたときだけ。一覧は12時間この端末にためて、読めないときは前の一覧を出す。画像とあらすじは取りこまない
    - 書き方がちがう記事は読めないことがある。合わない時期の放送は出さず、「見つからない」と出す（推測で埋めない）
@@ -132,3 +132,82 @@ function animeInit() {
   });
   document.addEventListener('input', e => { const t = e.target; if (t && t.id === 'anQ') { AN.q = t.value; const b = $('#anRows'); if (b) b.innerHTML = anRows(); } });
 }
+
+/* ===== いま上映中（#media の「映画」）=====
+   本人が何もしなくても新しくなる。画面を開いたとき、前に読んでから1日たっていれば読み直す（控えは端末の hm_mvnow。同期しない）。
+   - 週末の1位：Wikipedia 日本語版「○○年日本週末興行成績1位の映画の一覧」（観客動員の1位。毎週月曜ごろに書き足される）
+   - 話題の順：「○○年の日本公開映画」にある公開8週以内の作品を、その記事が7日間に読まれた回数（Wikipediaの閲覧数、CC0）で並べる。興行収入の順位ではないので、画面にもそう書く
+   - 映画.com・興行通信社などの順位表は、無断の複製が禁止なので読みに行かない（リンクだけ）
+   - 読めなかったときは前の控え、控えもなければ app.js の MD_REC.now（手で入れた分）を、いつの分かと「古くなっています」を付けて出す */
+const MV = { d: null, err: '', busy: 0 }, MV_DAYS = 56, MV_EIGA = 'https://eiga.com/ranking/jp/';
+const mvBoxP = y => `${y}年日本週末興行成績1位の映画の一覧`, mvRelP = y => `${y}年の日本公開映画`;
+const mvLink = s => { const m = String(s).match(/\[\[\s*([^\[\]|]+?)\s*(?:\|([^\[\]]*))?\]\]/); return m ? { wk: m[1].split('#')[0].trim(), ti: anTi(anTx(m[2] || m[1].replace(/#.*$/, ''))), br: m[1].includes('#') ? 1 : 0 } : null; };
+const mvNum = s => anTx(s).replace(/[,，\s]/g, '').replace(/([億万])0+(?=[円人])/, '$1').replace(/億0+万/, '億').replace(/億0+(?=\d)/, '億');
+/* 一覧の表 → [{ f:'2026-12-18'（金）, ti, wk, pe:'91万9900人', yn:'15億6700万円' }]。同じ作品が続く週は rowspan で題名が省かれる */
+function mvBox(wt) {
+  const out = []; let cur = null;
+  String(wt || '').split(/^\|-.*$/m).forEach(r => {
+    const c = anCut('\n' + r.replace(/^\|\}[\s\S]*$/m, '').trim(), /\n\|/g).slice(1), i = c.findIndex(x => /\{\{\s*sort\s*\|\s*\d{8}\s*\|/i.test(x)); if (i < 0) return;
+    const f = c[i].match(/\|\s*(\d{4})(\d{2})(\d{2})\s*\|/), v = c.slice(i + 1); if (!v.length) return;
+    if (!/^[約\d億万]+人$/.test(mvNum(v[0]))) { const t = v.shift(), k = mvLink(t), x = anTi(anTx(t.replace(/^[^|{\[]*\|(?!\|)/, '').replace(/\{\{\s*sort\s*\|[^|{}]*\|([\s\S]*)\}\}/i, '$1'))); cur = k ? { ti: k.ti, wk: k.wk } : x ? { ti: x, wk: '' } : null; }
+    const pe = mvNum(v[0] || ''), yn = mvNum(v[1] || ''); if (cur && f) out.push({ f: anYmd(f[1], f[2], f[3]), ...cur, pe: /人$/.test(pe) ? pe.slice(0, 20) : '', yn: /円$/.test(yn) ? yn.slice(0, 20) : '' });
+  });
+  return out.sort((a, b) => b.f.localeCompare(a.f));
+}
+/* 公開作品の一覧 → [{ d, ti, wk, br }]（記事のある作品だけ。同時上映の *** は入れない） */
+function mvRel(wt, y) {
+  const out = [], ps = String(wt || '').split(/^===\s*(\d{1,2})月\s*===\s*$/m);
+  for (let i = 1; i + 1 < ps.length; i += 2) { let d = 0; ps[i + 1].split(/^==[^=]/m)[0].split('\n').forEach(l => { const m = l.match(/^\*\s*(\d{1,2})日/); if (m) { d = +m[1]; return; } if (/^\*(?!\*)/.test(l)) { d = 0; return; } if (!d || !/^\*\*(?!\*)/.test(l)) return; const k = mvLink(l.replace(/<ref[\s\S]*$/, '')); if (k && k.ti) out.push({ d: anYmd(y, ps[i], d), ...k }); }); }
+  return out;
+}
+/* 記事ごとの閲覧数。25件ずつ、1つずつ順番に聞く → { 題名: { 日付: 回数 } } */
+async function mvViews(ts) {
+  const V = {}, api = 'https://ja.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&redirects=1&action=query&prop=pageviews&pvipdays=10&titles=';
+  for (let i = 0; i < ts.length; i += 25) {
+    const b = ts.slice(i, i + 25), to = {}, br = {}, P = {}; let c = '';
+    for (let n = 0; n < 12; n++) {
+      const r = await fetchT(api + encodeURIComponent(b.join('|')) + c, {}, 15000); if (!r.ok) throw new Error('Wikipediaが返事をしませんでした（' + r.status + '）');
+      const j = await r.json(), q = j && j.query; if (!q) throw new Error('閲覧数を読み取れませんでした');
+      (q.normalized || []).forEach(x => { to[x.from] = x.to; }); (q.redirects || []).forEach(x => { to[x.from] = x.to; if (x.tofragment) br[x.from] = 1; });
+      (q.pages || []).forEach(p => { if (p.pageviews) P[p.title] = { ...P[p.title], ...p.pageviews }; });
+      if (!j.continue) break; c = Object.entries(j.continue).map(([k, v]) => '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('');
+    }
+    b.forEach(t => { let k = t, f = 0; for (let n = 0; n < 4 && to[k]; n++) { f = f || br[k]; k = to[k]; } if (P[k]) V[t] = { v: P[k], k, br: f ? 1 : 0 }; });
+  }
+  return V;
+}
+const mvUse = () => { if (!MV.d) { const d = anLs('hm_mvnow'); MV.d = d && Array.isArray(d.wk) && Array.isArray(d.xs) ? d : { wk: [], xs: [] }; } return MV.d; };
+async function mvLoad(force) {
+  const D = mvUse(), t = today(), y = +t.slice(0, 4), jan = +t.slice(5, 7) <= 2, fresh = D.at && Date.now() - D.at < 864e5 && Date.now() >= D.at;
+  if (MV.busy || (!force && (fresh || MV.err))) return; MV.busy = 1; MV.err = ''; mvPaint();
+  // 年のはじめは前の年の記事も見る。片方だけまだ無いのはふつうのこと
+  const pages = async f => { const L = []; let er; for (const Y of jan ? [y, y - 1] : [y]) { try { L.push([(await anGet(f(Y))).w, Y]); } catch (e) { er = e; if (!/記事がまだ/.test(e.message)) throw e; } } if (!L.length) throw er; return L; };
+  const N = { ...D }; let e1 = '', e2 = '';
+  try { const wk = (await pages(mvBoxP)).flatMap(([w]) => mvBox(w)).filter(x => x.f <= t).sort((a, b) => b.f.localeCompare(a.f)).slice(0, 12); if (!wk.length) throw new Error('週末の1位を読み取れませんでした'); N.wk = wk; } catch (e) { e1 = toMsg(e); }
+  try {
+    const lo = addD(t, -MV_DAYS), seen = new Set(), L = (await pages(mvRelP)).flatMap(([w, Y]) => mvRel(w, Y)).filter(x => x.d <= t && x.d > lo && !seen.has(x.wk) && seen.add(x.wk));
+    if (L.length < 5) throw new Error('公開作品の一覧を読み取れませんでした');
+    const V = await mvViews(L.map(x => x.wk)), days = [...new Set(Object.values(V).flatMap(x => Object.keys(x.v).filter(d => x.v[d] != null)))].sort();
+    // まだ集計の途中の日（ほとんどの記事が空）は使わない
+    const n = Object.keys(V).length, full = days.filter(d => Object.values(V).filter(x => x.v[d] != null).length >= n / 2), to = full[full.length - 1], from = to && addD(to, -6); if (!to) throw new Error('閲覧数を読み取れませんでした');
+    const one = new Set(), xs = L.map(x => ({ ...x, n: V[x.wk] ? Object.entries(V[x.wk].v).reduce((a, [d, v]) => a + (d >= from && d <= to ? +v || 0 : 0), 0) : 0, k: V[x.wk] ? V[x.wk].k : '', br: x.br || (V[x.wk] ? V[x.wk].br : 0) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).filter(x => !one.has(x.k) && one.add(x.k)).slice(0, 10).map(({ d, ti, wk, br, n }) => ({ d, ti, wk, br, n }));
+    if (xs.length < 5) throw new Error('閲覧数を読み取れませんでした'); Object.assign(N, { xs, from, to });
+  } catch (e) { e2 = toMsg(e); }
+  if (!e1 || !e2) { if (!e1 && !e2) N.at = Date.now(); N.seen = Date.now(); MV.d = N; anLs('hm_mvnow', N); }
+  MV.err = e1 || e2; MV.busy = 0; mvPaint();
+}
+const mvPaint = () => { const b = $('#mvBox'); if (b && S.mdk === 'movie' && route() === 'media') b.innerHTML = mvBody(); };
+const mvSpan = (a, b) => { const f = s => `${+s.slice(5, 7)}/${+s.slice(8)}`; return a.slice(5, 7) === b.slice(5, 7) ? `${f(a)}〜${+b.slice(8)}` : `${f(a)}〜${f(b)}`; };
+const mvRow = (o, hd, sub) => `<div class="mdr"><div class="memt"><b>${hd}${esc(o.ti)}</b>${sub ? `<span class="muted">${sub}</span>` : ''}${mdLinks({ ti: o.ti, w: o.wk }, 'movie')}</div><div class="mdb">${mdHas('movie', o.ti) ? '<span class="muted">リストにあり</span>' : `<button class="btn sm" data-act="mdRec" data-t="${esc(o.ti)}" data-b="">${IC.plus}${MD_L.movie[1]}</button>`}</div></div>`;
+const mvSrc = (t, l) => `<a href="${esc(anWiki(t))}" target="_blank" rel="noopener">${esc(l || t)}</a>`;
+function mvBody() {
+  const D = mvUse(), a = D.wk[0], y = s => s.slice(0, 4), wkN = d => Math.floor(Math.round((pd(today()) - pd(d)) / 864e5) / 7) + 1;
+  const st = MV.busy ? '<p class="muted mvst">新しい分を読んでいます…</p>' : MV.err ? `<p class="mvst mver">最新を読めませんでした（${esc(MV.err)}）。${a || D.xs.length ? '前に読んだ分を出しています。' : ''} <button class="lnk" data-act="mvRe">もう一度読む</button></p>` : '';
+  if (!a && !D.xs.length) return `${st ? `<div class="mvs0">${st}</div>` : ''}${mdRecCard(MD_REC.now, 'movie')}`;   // 一度も読めていない：手で入れた分（古ければその印つき）
+  const same = a ? D.wk.filter((x, i) => D.wk.slice(0, i + 1).every(z => z.ti === a.ti)).length : 0, pv = D.wk.slice(same, same + 1)[0];
+  return `<div class="card">${a ? `<div class="pad mvh"><b>週末の1位</b><span class="muted">${mvSpan(a.f, addD(a.f, 2))}の観客動員</span></div>${mvRow(a, '', [a.pe && '動員 ' + a.pe, a.yn && '興行収入 ' + a.yn, same > 1 ? `${same}週連続` : ''].filter(Boolean).map(esc).join(' · '))}${pv ? `<div class="mvp muted">その前の1位：${esc(pv.ti)}（${mvSpan(pv.f, addD(pv.f, 2))}）</div>` : ''}<div class="pad mvo">${mdOld({ dt: addD(a.f, 2) })}</div>` : ''}</div>
+  ${D.xs.length ? `<div class="card" style="margin-top:12px"><div class="pad mvh"><b>いま話題の上映作</b><span class="muted">${mvSpan(D.from, D.to)}にWikipediaで読まれた順</span></div>
+    ${D.xs.map((x, i) => mvRow(x, `<span class="num muted">${i + 1}位</span> `, [`公開${wkN(x.d)}週目`, `${x.n.toLocaleString()}回`, x.br ? '原作などと同じ記事' : ''].filter(Boolean).join(' · '))).join('')}<div class="pad mvo">${mdOld({ dt: D.to })}</div></div>` : ''}
+  <div class="mvf muted">${st}開いたときに自動で新しくします。「話題の上映作」は公開8週以内の作品で、興行収入の順位ではありません。興行の上位10本は <a href="${MV_EIGA}" target="_blank" rel="noopener">映画.com</a> で見られます。<br>出典：Wikipedia「${mvSrc(mvBoxP(a ? y(a.f) : y(today())))}」「${mvSrc(mvRelP(y(D.to || today())))}」（CC BY-SA 4.0）と閲覧数（CC0）</div>`;
+}
+const mvHtml = () => { setTimeout(() => mvLoad(), 0); return `<div class="sec"><h3>いま上映中</h3><span class="muted">自動で更新</span></div><div id="mvBox">${mvBody()}</div>`; };

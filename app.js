@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228q';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228r';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -6292,7 +6292,7 @@ function mdLinks(o, k) {
   const ig = safeUrl(o.ig) || (tg ? 'https://www.instagram.com/explore/tags/' + encodeURIComponent(tg) + '/' : '');
   const hp = safeUrl(o.hp) || 'https://www.google.com/search?q=' + encodeURIComponent(o.ti + (k === 'book' ? ' 本 公式' : ' 映画 公式サイト'));
   const a = (u, c, ic, t) => `<a class="btn sm${c}" href="${esc(u)}" target="_blank" rel="noopener">${ic}${t}</a>`;
-  return `<div class="mdl"><button class="btn sm mdsb2" data-act="mdSum" data-t="${esc(o.ti)}" data-k="${k}">${IC.list}要約</button>${a(amz, ' amz', IC.cart, safeUrl(o.amz) ? 'Amazon' : 'Amazonで探す')}${ig ? a(ig, '', IC.ig, safeUrl(o.ig) ? '投稿' : 'インスタ') : ''}${a(hp, '', IC.globe, safeUrl(o.hp) ? 'ホームページ' : 'ホームページを探す')}</div>`;
+  return `<div class="mdl"><button class="btn sm mdsb2" data-act="mdSum" data-t="${esc(o.ti)}" data-w="${esc(o.w || '')}" data-k="${k}">${IC.list}要約</button>${a(amz, ' amz', IC.cart, safeUrl(o.amz) ? 'Amazon' : 'Amazonで探す')}${ig ? a(ig, '', IC.ig, safeUrl(o.ig) ? '投稿' : 'インスタ') : ''}${a(hp, '', IC.globe, safeUrl(o.hp) ? 'ホームページ' : 'ホームページを探す')}</div>`;
 }
 // 要約シート：おすすめは MD_SUM、それ以外は Wikipedia の冒頭を読みにいく（出典つき）。どちらもないときは検索へ
 const mdSumGet = ti => MD_SUM[ti] || (Object.entries(MD_SUM).find(([t]) => norm(t) === norm(ti)) || [])[1];
@@ -6303,7 +6303,7 @@ async function mdWiki(ti, k) {
   if (!p) p = pick(await (await fetch(base + '&generator=search&gsrlimit=1&gsrsearch=' + encodeURIComponent(ti + (k === 'book' ? ' 小説' : ' 映画')))).json());
   return p ? { t: p.title, x: String(p.extract).replace(/\s*\n+\s*/g, ' ').trim() } : null;
 }
-function mdSumSheet(ti, k) {
+function mdSumSheet(ti, k, w) {   // w：分かっているときの Wikipedia の記事名
   const s = mdSumGet(ti), q = encodeURIComponent(ti + (k === 'book' ? ' あらすじ 内容' : ' 映画 あらすじ'));
   const srch = `<div class="row mdsumr"><a class="btn sm" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">${IC.search}あらすじを検索</a></div>`;
   const head = `<h2>${esc(ti)}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>`;
@@ -6311,11 +6311,17 @@ function mdSumSheet(ti, k) {
   if (s) return openSheet(box(`<p class="mdsumt">${esc(s[0])}</p><p class="muted mdsums">${esc(s[2])}をもとに、Claudeが短くまとめました（${MD_SUM_DT}）。結末にはふれていません。 <a href="${esc(s[1])}" target="_blank" rel="noopener">出典を開く</a></p>${srch}`));
   openSheet(box(`<div id="mdSumBody" data-t="${esc(ti)}"><p class="muted mdsumt">Wikipediaで探しています…</p></div>${srch}`));
   const fill = h => { const b = $('#mdSumBody'); if (b && b.dataset.t === ti) b.innerHTML = h; };
-  mdWiki(ti, k).then(w => fill(w ? `<p class="mdsumt">${esc(w.x)}</p><p class="muted mdsums">Wikipedia（CC BY-SA）の記事「${esc(w.t)}」の冒頭です。題名が同じ別の作品の記事のこともあるので、題名を確かめてください。 <a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(w.t)}" target="_blank" rel="noopener">記事を開く</a></p>` : `<p class="muted mdsumt">この題名の要約は見つかりませんでした。下のボタンで、あらすじを検索できます。</p>`))
+  mdWiki(w || ti, k).then(w => fill(w ? `<p class="mdsumt">${esc(w.x)}</p><p class="muted mdsums">Wikipedia（CC BY-SA）の記事「${esc(w.t)}」の冒頭です。題名が同じ別の作品の記事のこともあるので、題名を確かめてください。 <a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(w.t)}" target="_blank" rel="noopener">記事を開く</a></p>` : `<p class="muted mdsumt">この題名の要約は見つかりませんでした。下のボタンで、あらすじを検索できます。</p>`))
     .catch(() => fill(`<p class="muted mdsumt">いまは要約を読みこめませんでした（オフラインかもしれません）。下のボタンで、あらすじを検索できます。</p>`));
 }
 const mdHd = () => hd('本と映画とドラマとアニメ').replace('<h1>', '<h1 class="mdh1">').replace('とドラマ', 'と<wbr>ドラマ');
 const mdChips = k => `<div class="chips mdchips">${[['book', '本', IC.book], ['movie', '映画', IC.film], ['drama', 'ドラマ', IC.tvset], ['anime', 'アニメ', IC.anime]].map(([v, t, i]) => `<button class="chip${k === v ? ' on' : ''}" data-act="mdK" data-v="${v}" aria-pressed="${k === v}">${i}${t}</button>`).join('')}</div>`;
+/* 出典つきの一覧1枚（おすすめ・映画のランキング） */
+function mdRecCard(R, k) {
+  const L = MD_L[k];
+  return `<div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc);white-space:nowrap">${esc(R.more || '出典を開く')}</a></div>${mdOld(R)}</div>
+    ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div>`;
+}
 VIEWS.media = () => {
   const k = S.mdk === 'movie' ? 'movie' : 'book', L = MD_L[k], xs = mdAll(k), want = xs.filter(r => r.st !== 'done').sort((a, b) => (b.at || 0) - (a.at || 0)), done = xs.filter(r => r.st === 'done').sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))), R = MD_REC[k];
   const row = r => `<div class="mdr"><div class="memt"><b>${esc(r.ti)}</b><span class="muted">${[r.by, r.st === 'done' && r.dt ? md(r.dt) : ''].filter(Boolean).map(esc).join(' · ')}</span>${r.memo ? `<span class="muted">${esc(String(r.memo).slice(0, 80))}</span>` : ''}${r.st === 'done' ? stars(r.rt, r.id) : ''}${mdLinks(r, k)}</div>
@@ -6325,8 +6331,8 @@ VIEWS.media = () => {
   <div class="card"><div class="pad"><label class="f"><span>${L[1]}${L[0]}を追加</span><input id="mdT" maxlength="80" placeholder="タイトル"></label><label class="f"><span>${k === 'book' ? '著者' : '監督・メモ'}（なくても可）</span><input id="mdB" maxlength="60"></label><div class="row" style="margin-top:8px"><button class="btn pri" data-act="mdAdd">${IC.plus}${L[1]}に入れる</button></div></div></div>
   <div class="sec"><h3>${L[1]}</h3><span class="muted">${want.length}${k === 'book' ? '冊' : '本'}</span></div><div class="card">${want.length ? want.map(row).join('') : `<div class="empty">まだありません。下のおすすめからも入れられます。</div>`}</div>
   <div class="sec"><h3>${L[2]}</h3><span class="muted">${done.length}${k === 'book' ? '冊' : '本'}・★で評価</span></div><div class="card">${done.length ? done.map(row).join('') : `<div class="empty">${L[2]}${L[0]}はここに並びます。</div>`}</div>
-  ${(k === 'movie' ? [[MD_REC.now, 'いま上映中', '週末の興行ランキング'], [R, '映画.comランキング', '2026年上半期']] : [[R, 'おすすめ', '出典つき']]).map(([R, h, sub]) => `<div class="sec"><h3>${h}</h3><span class="muted">${sub}</span></div><div class="card"><div class="pad"><div class="muted" style="font-size:12px;line-height:1.6">${esc(R.src)}より。${esc(R.note)} <a href="${R.url}" target="_blank" rel="noopener" style="color:var(--acc);white-space:nowrap">${esc(R.more || '出典を開く')}</a></div>${mdOld(R)}</div>
-    ${R.xs.map(([n, ti, s]) => `<div class="mdr"><div class="memt"><b><span class="num muted">${n}位</span> ${esc(ti)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}${mdLinks({ ti, by: k === 'book' ? s : '' }, k)}</div><div class="mdb">${mdHas(k, ti) ? `<span class="muted">リストにあり</span>` : `<button class="btn sm" data-act="mdRec" data-t="${esc(ti)}" data-b="${k === 'book' ? esc(s) : ''}">${IC.plus}${L[1]}</button>`}</div></div>`).join('')}</div></div>`).join('')}`;
+  ${k === 'movie' ? mvHtml() : ''}
+  <div class="sec"><h3>${k === 'movie' ? '映画.comランキング' : 'おすすめ'}</h3><span class="muted">${k === 'movie' ? '2026年上半期' : '出典つき'}</span></div>${mdRecCard(R, k)}</div>`;
 };
 /* ランキングが古くなったら知らせる（週ごとのものは14日をこえたら・年間のものは年が変わったら） */
 function mdOld(R) {
@@ -6591,7 +6597,7 @@ Object.assign(ACT, {
   mdDone: a => { const r = get('health', a.dataset.id); if (!r) return; put('health', { ...r, st: 'done', dt: today() }); toast('★で評価できます'); render(); },
   mdRate: a => { const r = get('health', a.dataset.id); if (!r) return; put('health', { ...r, rt: +a.dataset.v === r.rt ? 0 : +a.dataset.v }); render(); },
   mdEdit: a => mdSheet(a.dataset.id),
-  mdSum: a => mdSumSheet(a.dataset.t, a.dataset.k === 'movie' ? 'movie' : 'book'),
+  mdSum: a => mdSumSheet(a.dataset.t, a.dataset.k === 'movie' ? 'movie' : 'book', a.dataset.w), mvRe: () => mvLoad(1),
   mdSave: a => { const r = get('health', a.dataset.id); if (!r) return; const ti = ($('#meT').value || '').trim().slice(0, 80) || r.ti, st = $('#meS').value === 'done' ? 'done' : 'want'; put('health', { ...r, ti, by: ($('#meB').value || '').trim().slice(0, 60), st, dt: /^\d{4}-\d{2}-\d{2}$/.test($('#meD').value) ? $('#meD').value : (st === 'done' ? (r.dt || today()) : ''), memo: ($('#meM').value || '').trim().slice(0, 400), amz: safeUrl(($('#meA').value || '').trim()).slice(0, 500), ig: safeUrl(($('#meI').value || '').trim()).slice(0, 500), hp: safeUrl(($('#meH').value || '').trim()).slice(0, 500) }); closeSheet(); render(); },
   mdDel: a => { const r = get('health', a.dataset.id); if (!r || !confirm(`「${r.ti}」を消しますか？`)) return; del('health', r.id); render(); },
   tvWent: a => { const p = get('travel', a.dataset.id); if (!p) return; put('travel', { ...p, went: today() }); toast(`${p.name}：行った、にしました（旅行で戻せます）`); const b = $('#placesBox'); if (b) hxFill(b, placesHtml()); else if (route() !== 'home') render(); },
