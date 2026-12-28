@@ -40,7 +40,7 @@ const mpFav = () => { const xs = []; ['home', 'school'].forEach(k => { const p =
 
 /* ===== 場所をさがす（「さがす」を押したときだけ。入力のたびにはさがさない） ===== */
 const MP_TY = { station: '駅', halt: '駅', bus_stop: 'バス停', aerodrome: '空港', restaurant: '飲食店', cafe: 'カフェ', fast_food: '飲食店', convenience: 'コンビニ', supermarket: 'スーパー', mall: '商業施設', hospital: '病院', clinic: '病院', pharmacy: '薬局', parking: '駐車場', fuel: 'ガソリンスタンド', university: '大学', school: '学校', library: '図書館', museum: '博物館', hotel: 'ホテル', park: '公園', attraction: '観光', viewpoint: '展望', place_of_worship: '寺社', townhall: '役所', post_office: '郵便局', bank: '銀行', theme_park: '遊園地', zoo: '動物園', stadium: 'スタジアム', administrative: '地域', services: 'サービスエリア', rest_area: 'パーキングエリア' };
-const mpAddr = (dn, nm) => { const x = String(dn || '').split(/,\s*/).filter(s => s && s !== '日本' && s !== nm && !/^\d{3}-?\d{4}$/.test(s)).reverse(); return x.filter((s, i) => i < 5 && !x.slice(0, i).includes(s)).join(''); };
+const mpAddr = (dn, nm) => { const x = String(dn || '').split(/,\s*/).filter(s => s && s !== '日本' && s !== nm && !/^\d{3}-?\d{4}$/.test(s)).reverse(); if (x[0] === '東京') x[0] = '東京都'; return x.filter((s, i) => i < 6 && !x.slice(0, i).includes(s) && !(x[i + 1] && x[i + 1].startsWith(s))).slice(0, 5).join(''); };   // 「押上」「押上一丁目」のような重なりは1つに
 const mpIsAd = q => /[都道府県市区町村郡]/.test(q) && (/\d|[０-９]|丁目|番地|[一二三四五六七八九十]丁/.test(q) || /[市区町村]./.test(q));
 const mpDst = p => { const o = MP.me; return o && mpLL(p) ? km(o, p) : null; };
 function mpLocal(q) {   // 端末の中だけで分かるもの：旅行に保存した場所・主な駅
@@ -53,12 +53,13 @@ async function mpFind(q) {
   const n = ++MP.seq, loc = mpLocal(q), b = MP.me ? [Math.round(MP.me.lat * 10) / 10, Math.round(MP.me.lng * 10) / 10] : null, key = 'q:' + q + (b || ''); let web = MP.cache.get(key), er = '';
   MP.res = loc; MP.busy = 1; mpPaint();
   if (!web) {
-    web = []; let okN = 0;
+    web = []; let okN = 0; const sub = [];   // sub：出入口・階など細かいもの。ほかに候補があれば出さない
     if (navigator.onLine === false) er = 'インターネットにつながっていません';
     else {
-      try { const vb = b ? `&viewbox=${(b[1] - .5).toFixed(1)},${(b[0] + .5).toFixed(1)},${(b[1] + .5).toFixed(1)},${(b[0] - .5).toFixed(1)}` : ''; (await nominatim(q, vb, 8)).forEach(x => { if (mpLL(x)) web.push({ n: x.nm || String(x.dn).split(',')[0], a: mpAddr(x.dn, x.nm || String(x.dn).split(',')[0]), k: MP_TY[x.ty] || '', lat: x.lat, lng: x.lng }); }); okN++; } catch (e) { er = '場所さがしのサービスにつながりませんでした'; }
+      try { const vb = b ? `&viewbox=${(b[1] - .5).toFixed(1)},${(b[0] + .5).toFixed(1)},${(b[1] + .5).toFixed(1)},${(b[0] - .5).toFixed(1)}` : ''; (await nominatim(q, vb, 8)).forEach(x => { if (mpLL(x)) (/^(subway_entrance|entrance|elevator|steps|platform|information|vending_machine)$/.test(x.ty) || /[;；]/.test(x.nm) ? sub : web).push({ n: x.nm || String(x.dn).split(',')[0], a: mpAddr(x.dn, x.nm || String(x.dn).split(',')[0]), k: MP_TY[x.ty] || '', lat: x.lat, lng: x.lng }); }); okN++; } catch (e) { er = '場所さがしのサービスにつながりませんでした'; }
       if (n !== MP.seq) return;
       if (mpIsAd(q)) try { const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q)); if (!r.ok) throw 0; (await r.json()).slice(0, 4).forEach(x => { const c = x && x.geometry && x.geometry.coordinates; if (c) web.push({ n: x.properties.title, a: '', k: '住所', lat: +c[1], lng: +c[0] }); }); okN++; } catch (e) { }
+      if (!web.length) web.push(...sub);
       if (okN && (web.length || !er)) { MP.cache.set(key, web); er = ''; }
     }
   }
@@ -128,14 +129,14 @@ function mpResH() {
 const mpGeoTx = () => MP.geo === 'wait' ? '確かめています…' : MP.geo === 'deny' ? '使えません（iPhoneの設定で許可できます）' : MP.geo === 'fail' ? 'まだ分かりません（空が見える所で）' : '';
 function mpPan() {
   const t = MP.to; if (!t) return ''; const M = MP_M[MP.mode], o = mpO(), R = MP.rt, S1 = MP.rs, sd = o && mpLL(o) && mpLL(t) ? km(o, t) : null;
-  const sum = S1 === 'ok' ? `<b class="num">${mpMin(R.s)}</b><span class="num">${mpKm(R.km)}</span><small>${MP.mode === 'car' ? '渋滞は入っていない目安です' : '目安です'}</small>`
+  const sum = S1 === 'ok' ? `<b class="num">${mpMin(R.s)}</b><span class="num">${mpKm(R.km)}</span><small>${MP.mode === 'car' ? '目安です。信号や渋滞で、実際はもっとかかります' : '目安です'}</small>`
     : S1 === 'wait' ? '<span>道をさがしています…</span>'
     : `${sd != null ? `<span class="num">直線で${mpKm(sd)}</span>` : ''}<small>${{ nopos: '地図での位置が分からないので、線は出せません。下のボタンはそのまま使えます', noorg: '「現在地を使う」を押すと、地図に線と時間が出ます', train: '電車の時刻と乗り換えは、下のボタンで見られます', far: `${M.n}には遠いので、線は出していません`, off: 'インターネットにつながっていないので、線は出せません', none: `${M.n}で行ける道が見つかりませんでした`, err: '道のサービスにつながりませんでした' }[S1] || ''}</small>${S1 === 'err' || S1 === 'off' ? '<button class="lnk" data-act="mpAgain">もう一度</button>' : ''}`;
   return `<div class="card mpc"><div class="mpod"><div class="mpo"><i class="mpdot a"></i><span class="mpt"><small>出発</small><b>${MP.from ? esc(MP.from.n) : '現在地'}</b>${!MP.from && !MP.me && mpGeoTx() ? `<small>${mpGeoTx()}</small>` : ''}</span>${!MP.from && !MP.me && MP.geo !== 'wait' ? `<button class="btn sm pri" data-act="mpGeo">${IC.nav}現在地を使う</button>` : ''}<button class="btn sm" data-act="mpTg" data-v="from" aria-label="出発地を変える">変える</button></div>
       <div class="mpo"><i class="mpdot b"></i><span class="mpt"><small>行き先</small><b>${esc(t.n)}</b>${t.a ? `<small class="mpad">${esc(t.a)}</small>` : ''}${t.rough && mpLL(t) ? '<small>地図の印は、住所のだいたいの位置です</small>' : ''}</span><button class="btn sm" data-act="mpTg" data-v="to" aria-label="行き先を変える">変える</button></div></div>
     <div class="seg mpm" role="group" aria-label="行き方">${Object.entries(MP_M).map(([k, m]) => `<button data-act="mpMode" data-v="${k}" class="${MP.mode === k ? 'on' : ''}" aria-pressed="${MP.mode === k}">${m.n}</button>`).join('')}</div>
     <div class="mps" role="status">${sum}</div>
-    <div class="row mpx">${MP.mode === 'train' ? `<a class="btn sm" href="${NORIKAE_URL}" target="_blank" rel="noopener">${IC.train}乗り換え（小山〜御茶ノ水）</a>` : mpA(mpGU(t, MP.mode, 0), `${IC.map}Googleマップで経路を見る`, 'btn sm')}${t.tid ? `<span class="mpsv">${IC.check}旅行に保存ずみ</span>` : t.key ? '' : `<button class="btn sm" data-act="mpSave">${IC.star}旅行に保存</button>`}</div></div>`;
+    <div class="row mpx">${MP.mode === 'train' ? `<a class="btn sm" href="${NORIKAE_URL}" target="_blank" rel="noopener">${IC.train}乗り換え（小山〜御茶ノ水）</a>` : MP.from ? '' : mpA(mpGU(t, MP.mode, 0), `${IC.map}Googleマップで経路を見る`, 'btn sm')}${t.tid ? `<span class="mpsv">${IC.check}旅行に保存ずみ</span>` : t.key ? '' : `<button class="btn sm" data-act="mpSave">${IC.star}旅行に保存</button>`}</div></div>`;
 }
 function mpBar() {
   const t = MP.to; if (!t || (!MP.drv && MP.tg)) return ''; const tr = MP.mode === 'train', nv = !MP.from && !tr;
