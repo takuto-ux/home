@@ -4,10 +4,10 @@
      1つでも取れない・中身が違うときは入れ替えず、前の版のまま。取れた分は次のときに使う。
    ・開くとき：保存した分を返す。?v= が付いていれば必ずその版の保存から返すので、新旧が混ざらない。
    新しい版が出たかは app.js の checkVersion() が version.txt で見る。 */
-const V = '20261228j';
+const V = '20261228k';
 const H = {
-  'index.html': '6b15c8be9ed0f44c4e87f8fb2027f1d00be94a585609325bdc6f381d92186d9d',
-  'app.js': '903e977b0e0b2ac92dbe527840e4fe1dc18ae39cf938410478974561b8ca9577',
+  'index.html': 'eed99e87262e9aeb339e09710fd8356b3df55ab825a1ed966cd1bc3a21f53f45',
+  'app.js': '72969febde372148d9baf909f549f6b918ae8f37a116b5377b7a47af597f85ba',
   'aictl.js': '5b62909d9f6351bcb692f1b23c6ec2a3d8b53fa3531366b62d2fc55d0acfccc6',
   'aictl.css': 'f57b7181254213dba55cc3c8a5cfaa1dec50736a075f0db0475bd145213209d1',
   'aiwf.js': '3080f0e82f4c1de01f100a9e98dfb7ad59771dd102013f9130922aa790c5a92b',
@@ -18,7 +18,7 @@ const H = {
   'anime.css': '8c564420c8fa29ecf7c978d183e6639acf7da24fc93251a9531b82164456f557',
   'mado.js': 'fe838414cb6a67ba13ca52735212277a35f4d4908763954c0fdbc6438392a77a',
   'mado.css': 'd3c3d8041c6bd9f5a1a3b21b6017e128b3cc5ba7e21b7cf710c57fa239b51231',
-  'navi.js': '41e8150821eb4ccb8f1dcb9ed0c8da3eb7147e421e4edd77eb78479063edc2f3',
+  'navi.js': '3342a5bd2b74db8cf34ea4098aaa2dbdcfc411478329d3989b00e1741a74ddd6',
   'navi.css': '2b79bda3965b00f346d01ca101fef1214cfed9c0e192302c95b9de3e64f13c59',
   'deal.js': '2f01a4b0a719022da952df8a6fe2cc42f1d8df9044292a896378ecd04fd43f72',
   'deal.css': '8028b6bfdde3e1d3a3762c3b00af3874432d0d48eb6d91bd4ef37897e9191d06',

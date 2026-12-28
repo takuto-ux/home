@@ -113,6 +113,20 @@ async function mpRoute(force) {
 
 /* ===== 画面 ===== */
 const mpA = (u, l, c, x = '') => `<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener" data-mpgo ${x}>${l}</a>`;
+/* iPhone・iPad では、はじめからアプリ用のアドレスで開く（Webのアドレスだとブラウザで開いてしまうため）。同じ画面から開くので target は付けない。ほかの端末はWebのアドレス */
+const mpIos = () => typeof reqIos === 'function' && reqIos();
+const mpG = (p, m, nav, l, c, x = '') => mpIos() ? `<a class="${c}" href="${esc(mpGApp(p, m))}" data-mpapp ${x}>${l}</a>` : mpA(mpGU(p, m, nav), l, c, x);
+/* アプリに移らなかったとき（3秒たっても画面が隠れない）だけ、ほかの開き方を出す。あとから移れたら閉じる */
+function mpNoS(auto) {
+  const t = MP.to, m = MP.mode; if (!t) return;
+  openSheet(`<h2>Googleマップが開かないとき<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><p class="muted" id="mpNoT" style="margin:0 0 12px;line-height:1.7">${auto ? '「開きますか？」と出ていたら「開く」を押してください。' : ''}Googleマップのアプリが入っていないときは、下から選べます。</p>
+    <div class="mpno">${mpA(mpAU(t, m), `${IC.map}iPhoneのマップで開く`, 'btn pri')}${mpA(mpGU(t, m, 1), `${IC.ext}ブラウザで開く`, 'btn')}</div>`);
+}
+function mpAppChk() {
+  let left = 0; const end = () => { document.removeEventListener('visibilitychange', h); window.removeEventListener('pagehide', h2); }, h2 = () => { left = 1; end(); }, h = () => { if (document.visibilityState !== 'hidden') return; if ($('#mpNoT')) closeSheet(); h2(); };
+  document.addEventListener('visibilitychange', h); window.addEventListener('pagehide', h2); clearTimeout(MP.tm);
+  MP.tm = setTimeout(() => { if (left || document.visibilityState === 'hidden' || route() !== 'navi' || !$('#sheet').classList.contains('hidden')) { end(); return; } mpNoS(1); }, 3000);
+}
 function mpIn() {
   const fr = MP.tg === 'from', none = !MP.to && !fr;
   return `<form class="mpf" id="mpForm" role="search"><label class="mpq">${IC.search}<input id="mpQ" type="search" value="${esc(MP.q)}" placeholder="${fr ? '出発地（駅・店・住所）' : '行き先（駅・店・住所）'}" aria-label="${fr ? '出発地をさがす' : '行き先をさがす'}" enterkeyhint="search" autocomplete="off" maxlength="100"></label><button class="btn pri" type="submit">さがす</button></form>
@@ -139,11 +153,11 @@ function mpPan() {
       <div class="mpo"><i class="mpdot b"></i><span class="mpt"><small>行き先</small><b>${esc(t.n)}</b>${t.a ? `<small class="mpad">${esc(t.a)}</small>` : ''}${t.rough && mpLL(t) ? '<small>地図の印は、住所のだいたいの位置です</small>' : ''}</span><button class="btn sm" data-act="mpTg" data-v="to" aria-label="行き先を変える">変える</button></div></div>
     <div class="seg mpm" role="group" aria-label="行き方">${Object.entries(MP_M).map(([k, m]) => `<button data-act="mpMode" data-v="${k}" class="${MP.mode === k ? 'on' : ''}" aria-pressed="${MP.mode === k}">${m.n}</button>`).join('')}</div>
     <div class="mps" role="status">${sum}</div>
-    <div class="row mpx">${MP.mode === 'train' ? `<a class="btn sm" href="${NORIKAE_URL}" target="_blank" rel="noopener">${IC.train}乗り換え（小山〜御茶ノ水）</a>` : MP.from ? '' : mpA(mpGU(t, MP.mode, 0), `${IC.map}Googleマップで経路を見る`, 'btn sm')}${t.tid ? `<span class="mpsv">${IC.check}旅行に保存ずみ</span>` : t.key ? '' : `<button class="btn sm" data-act="mpSave">${IC.star}旅行に保存</button>`}</div></div>`;
+    <div class="row mpx">${MP.mode === 'train' ? `<a class="btn sm" href="${NORIKAE_URL}" target="_blank" rel="noopener">${IC.train}乗り換え（小山〜御茶ノ水）</a>` : MP.from ? '' : mpG(t, MP.mode, 0, `${IC.map}Googleマップで経路を見る`, 'btn sm')}${t.tid ? `<span class="mpsv">${IC.check}旅行に保存ずみ</span>` : t.key ? '' : `<button class="btn sm" data-act="mpSave">${IC.star}旅行に保存</button>`}</div></div>`;
 }
 function mpBar() {
   const t = MP.to; if (!t || (!MP.drv && MP.tg)) return ''; const tr = MP.mode === 'train', nv = !MP.from && !tr;
-  return `<div class="mpbi">${mpA(mpGU(t, MP.mode, 1), `${IC[tr ? 'train' : 'nav']}<span><b>${tr ? '電車の行き方を見る' : nv ? 'ナビ開始' : 'Googleマップで開く'}</b><small>${esc(t.n)}${nv ? `・${MP_M[MP.mode].n}` : ''}</small></span>`, 'mpgo', 'id="mpGo"')}${typeof reqIos === 'function' && reqIos() && !MP.drv ? `<button class="lnk" data-act="mpNo">開かないとき</button>` : ''}</div>`;
+  return `<div class="mpbi">${mpG(t, MP.mode, 1, `${IC[tr ? 'train' : 'nav']}<span><b>${tr ? '電車の行き方を見る' : nv ? 'ナビ開始' : 'Googleマップで開く'}</b><small>${esc(t.n)}${nv ? `・${MP_M[MP.mode].n}` : ''}</small></span>`, 'mpgo', 'id="mpGo"')}${mpIos() && !MP.drv ? `<button class="lnk" data-act="mpNo">開かないとき</button>` : ''}</div>`;
 }
 const mpDrvH = () => `<div class="mpdv"><b>停車してから操作してください</b><p>${MP.to ? `行き先は「${esc(MP.to.n)}」です。` : '動いている間は、行き先の入力を出しません。'}</p><button class="btn" data-act="mpPs">運転していません（同乗・電車）</button></div>`;
 const naviView = () => {
@@ -153,7 +167,7 @@ const naviView = () => {
   return hd('地図') + `<div class="page mpp${MP.drv ? ' drv' : ''}" id="naviPage"><div class="mppub card"><b>人前モード中です</b><p>場所の名前と地図、現在地を隠しています。</p><button class="btn pri" data-act="mpPub">人前モードを解除する</button></div>
     <div class="mpbody"><div class="mpl"><div id="mpDrv">${MP.drv ? mpDrvH() : ''}</div><div id="mpIn">${MP.tg ? mpIn() : ''}</div><div id="mpPan">${MP.tg ? '' : mpPan()}</div><div id="mpBar">${mpBar()}</div></div>
     <div class="mpr"><div class="mpmb"><div id="mpMap"><div class="empty">地図を読み込み中…</div></div><button class="mpme" data-act="mpGeo" aria-label="現在地を地図に出す">${IC.nav}<span>現在地</span></button></div>
-    <div class="mpn"><p><b>運転するとき：</b>出発する前に「ナビ開始」を1回押してください。音声の案内と渋滞は、Googleマップが出します。走行中は画面を触らないでください。</p>
+    <div class="mpn"><p><b>運転するとき：</b>${mpIos() ? '出発する前に「ナビ開始」を押すと、Googleマップのアプリに経路が出ます。そこで「開始」を押すと、音声の案内が始まります。' : '出発する前に「ナビ開始」を1回押してください。音声の案内と渋滞は、Googleマップが出します。'}走行中は画面を触らないでください。</p>
       <p>地図を長押し（PCは右クリック）すると、そこを行き先にできます。</p>
       <details><summary>どこに何が送られるか</summary><ul><li>さがす言葉：OpenStreetMapの場所さがし（住所のときは国土地理院も）。「線を出す」を選んでいて現在地を使っているときは、近くを先に出すため、約10km単位のおよその位置も送ります。</li><li>道の線：出発地と行き先が、ドイツの団体FOSSGISの道のサービスに送られ、相手のサーバーに記録が残ります。現在地・自宅・学校は、「線を出す」を選んだときだけ、約100mに丸めて送ります。${mpLn() === '1' ? '<button class="lnk" data-act="mpLnS" data-v="0">今後は送らない</button>' : ''}</li><li>地図の絵：見ている範囲がOpenStreetMapに伝わります。</li><li>ナビや経路を開いたとき：行き先（出発地を選んだときは出発地も）がGoogleかAppleに伝わります。</li></ul><p>現在地は、押したときだけ取り、この画面を離れると止まります。現在地と、さがした言葉・行き先の履歴は、MY HOMEには残しません。</p></details></div></div></div></div>`;
 };
@@ -225,11 +239,11 @@ function naviInit() {
     mpBack: () => { Object.assign(MP, { tg: '', q: '', res: null, err: '', busy: 0 }); MP.seq++; mpPaint(); }, mpClr: () => { Object.assign(MP, { q: '', rq: '', res: null, err: '', busy: 0 }); MP.seq++; const i = $('#mpQ'); if (i) { i.value = ''; i.focus(); } mpPaint(); },
     mpMode: a => { if (!MP_M[a.dataset.v]) return; MP.mode = a.dataset.v; mpRoute(); }, mpAgain: () => mpRoute(1), mpLnS: a => { const v = a.dataset.v === '1' ? '1' : '0'; try { localStorage.setItem('hm_navi_ln', v); } catch (e) { } if (v === '0') toast('あなたの位置を、道のサービスへ送らない設定にしました'); MP.fit = ''; const det = document.querySelector('.mpn details'), op = det && det.open; render(); if (op) { const d2 = document.querySelector('.mpn details'); if (d2) d2.open = true; } mpRoute(); }, mpSave: mpSaveS,
     mpPs: () => { MP.ps = 1; MP.drv = 0; mpPaint(); if (MP.map) setTimeout(() => MP.map.invalidateSize(), 0); }, mpPub: () => { ACT.pubTog(); if (MP.map) setTimeout(() => MP.map.invalidateSize(), 0); },
-    mpNo: () => { const t = MP.to; if (!t) return; openSheet(`<h2>ナビが開かないとき<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><p class="muted" style="margin:0 0 12px;line-height:1.7">上から順にためしてください。</p><div class="mpno"><a class="btn pri" href="${esc(mpGApp(t, MP.mode))}">${IC.nav}Googleマップのアプリで経路を開く</a><small class="muted">開いたら「開始」を押すとナビが始まります。</small>${mpA(mpAU(t, MP.mode), `${IC.map}iPhoneの「マップ」で開く`, 'btn')}<small class="muted">Googleマップのアプリがなくても使えます。</small></div>`); },
+    mpNo: () => mpNoS(0),
   });
   document.addEventListener('submit', e => { const f = e.target; if (f.id === 'mpForm') { e.preventDefault(); const i = $('#mpQ'); if (i) { MP.q = i.value; i.blur(); } mpFind(MP.q); } else if (f.id === 'mpSaveF') { e.preventDefault(); mpSaveDo(f); } });
   document.addEventListener('input', e => { if (e.target.id === 'mpQ') MP.q = e.target.value; else if (e.target.id === 'mpTvQ') { MP.tvq = e.target.value; const l = $('#mpTvL'); if (l) l.innerHTML = mpTvL(); } });
-  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('[data-mpgo]'); if (a && navigator.onLine === false) { e.preventDefault(); toast('インターネットにつながっていません'); } });
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('[data-mpgo],[data-mpapp]'); if (a && a.hasAttribute('data-mpapp')) { mpAppChk(); return; } if (a && navigator.onLine === false) { e.preventDefault(); toast('インターネットにつながっていません'); } });
   // 画面を離れたら位置を止める。別のアプリから戻ったときは、使っていたときだけ続ける
   const off = () => { if (route() !== 'navi' && MP.wid != null) { mpGeoStop(); MP.drv = 0; MP.ps = 0; } }; window.addEventListener('hashchange', off);
   let was = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { was = MP.wid != null ? 1 : 0; if (was) mpGeoStop(); } else if (was && route() === 'navi' && !pubOn()) { was = 0; mpGeoStart(1); } });
