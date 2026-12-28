@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228b';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1414,6 +1414,7 @@ function errInner() {
     <p class="muted" style="margin:8px 0 0;font-size:12px">うまく動かないときは、この内容を教えてもらえると原因を探せます（最新10件・この端末だけに保存）。</p>` : '<div class="muted" style="margin-top:4px">最近のエラーはありません。</div>'}`;
 }
 function settingsSheet() {
+  setTimeout(async () => { const v = await swVer(), b = $('#swSt'); if (b) b.textContent = v ? `端末に保存した版 ${v} から` : 'ネットから（保存の用意ができると、次から速く開きます）'; }, 0);
   const n = pendingCount();
   loadBk(Date.now() - bkAt > 60e3);
   openSheet(`<h2>設定<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
@@ -1430,7 +1431,7 @@ function settingsSheet() {
   <div class="card" style="margin:12px 0 0"><div class="pad" id="gasBox">${gasInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad" id="errBox">${errInner()}</div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div style="font-weight:700">アプリの版</div>
-    <div class="muted" style="margin:4px 0 12px">この画面の版：<b class="num">${APP_VER}</b>　新しい機能が出てこないときは、下のボタンで最新の版を読み込み直せます（データは消えません）。</div>
+    <div class="muted" style="margin:4px 0 12px">この画面の版：<b class="num">${APP_VER}</b><br>開き方：<span id="swSt">確認中…</span><br>新しい機能が出てこないときは、下のボタンで最新の版を読み込み直せます（データは消えません）。</div>
     <button class="btn" data-act="forceUpdate">${IC.ref}最新の版に更新</button></div></div>
   <p class="muted" style="margin-top:14px;line-height:1.7">${pass ? '天気は日曜・月曜が小山市、火曜〜土曜が御茶ノ水の予報（Open-Meteo）。' : '天気は Open-Meteo の予報です（地名はログインすると表示します）。'}ニュースは NHK ONE と ITmedia の RSS を Apps Script 経由で読み込みます。</p>`);
 }

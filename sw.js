@@ -4,10 +4,10 @@
      1つでも取れない・中身が違うときは入れ替えず、前の版のまま。取れた分は次のときに使う。
    ・開くとき：保存した分を返す。?v= が付いていれば必ずその版の保存から返すので、新旧が混ざらない。
    新しい版が出たかは app.js の checkVersion() が version.txt で見る。 */
-const V = '20261228a';
+const V = '20261228b';
 const H = {
-  'index.html': 'cefd7dc00c1812974636b900e1ad8c7cbc8de8c03025964da7dc2910b8afb05a',
-  'app.js': 'f9fe7775f6b5edeac3f9dc1b97a419dd2171adee5e02a9af3872f4ca4eea071a',
+  'index.html': '3a4e0693385178ed8d8663825f89f25d54c15d4736d41b221bf4faad10c9be6b',
+  'app.js': 'a6a449e31055fb09d54c221e9b250b395c94107a0bf1d1a77f92e2a013d7b60e',
   'aictl.js': 'e944a75ea0b2bb342560c32cd0ab99c10d2d718389a1ebfd7c1ea6ba380e65c6',
   'aictl.css': 'f57b7181254213dba55cc3c8a5cfaa1dec50736a075f0db0475bd145213209d1',
   'aiwf.js': '3080f0e82f4c1de01f100a9e98dfb7ad59771dd102013f9130922aa790c5a92b',
