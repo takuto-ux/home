@@ -1,0 +1,380 @@
+/* ===== 今週の特売（料理タブ）=====
+   app.js より先に読み、app.js の起動前に tkInit() で登録する。
+   - 特売は本人が入れる（1品ずつ／まとめて貼る）。トクバイや Shufoo! のページを、このアプリから読みに行くことはしない（開くリンクだけ）
+     まとめて貼る形は1行1品：店｜品名｜値段｜単位｜いつまで （足りない項目があっても入る。読めない行は欄に残す）
+   - 記録は料理データ（food）：t:'tk'（特売）、t:'tks'（いつもの店）、'sw:週:番号'（献立の入れ替え。消すと元の献立に戻る）
+   - 献立の入れ替えは tkPlan() が planOf() の中で重ねる。data.js の献立は書き換えない。買い物リストの量も入れ替えに合わせて数え直す
+   - 値段は、単位と税の書き方がそろうものだけ比べる。そろわないときは「比べられない」と出す
+   - 近くのスーパーは、押したときだけ現在地を取り、100mほどに丸めて OpenStreetMap の検索サーバーに聞く。現在地は保存も同期もしない
+   - このファイルは公開されるので、本人の店・住所・値段は書かない */
+
+/* ----- 食材の名前をそろえる ----- */
+const tkN = s => String(s ?? '').normalize('NFKC').replace(/⁄/g, '/').replace(/[〜～]/g, '~').replace(/[‐‑–—−]/g, '-').trim();
+const TK_NG = /弁当|惣菜|唐揚|からあげ|から揚げ|フライ|カツ|コロッケ|味付|味つけ|漬け|焼き?鳥|つくね|サラダ|スープ|の素|のたれ|のタレ|丼|寿司|刺し?身|フレーク|スナック|チップ|ジュース|飲料|ギョーザ$|餃子$|焼売|シュウマイ|ハンバーグ|千切り|せん切り|ごま豆腐|たまご豆腐|玉子豆腐|高野豆腐|杏仁|揚げ豆腐|厚揚げ|切干|切り干し|パン$|ソース|ケーキ|プリン|ゼリー|焼き$|だし巻|玉子焼|卵焼|煮$|塩さば|塩サバ|しめ鯖|しめさば|(さば|サバ|鯖)(水煮|味噌煮|みそ煮)?缶/;
+const TK_PAT = [
+  [/^(?!.*(豚|牛|桃)).*もも(肉|$)|鶏もも|鳥もも|とりもも|若どりもも/, '鶏もも'], [/^(?!.*(豚|牛)).*(むね|胸)(肉|$)|鶏むね|鶏胸/, '鶏むね'], [/ささみ|ササミ/, 'ささみ'], [/手羽元/, '手羽元'],
+  [/(合い?|あい)(びき|挽き?|ミンチ)|牛豚.*(ひき|挽|ミンチ)/, '合いびき肉'], [/豚.*(ひき|挽|ミンチ)/, '豚ひき肉'], [/鶏.*(ひき|挽|ミンチ)/, '鶏ひき肉'], [/^(ひき肉|挽き?肉)$/, '合いびき肉'],
+  [/豚.*(こま|小間|コマ|細切れ|切り?落)/, '豚こま'], [/豚.*(バラ|ばら).*(ブロック|かたまり|塊)|(ブロック|かたまり|塊).*豚.*(バラ|ばら)/, '豚バラブロック'], [/豚.*(バラ|ばら)/, '豚バラ薄切り'], [/牛.*(こま|小間|コマ|細切れ|切り?落)/, '牛こま'],
+  [/塩.*(鮭|さけ|サケ)|(鮭|さけ|サケ).*塩/, '塩鮭'], [/鮭|^(生|銀|秋)?(さけ|サケ)|サーモン/, '鮭'], [/ぶり|ブリ|鰤/, 'ぶりの切り身'], [/^(生|真)?.*(さば|サバ|鯖)/, '生サバの切り身'],
+  [/キムチ/, '白菜キムチ'], [/焼き?そば.*麺?|やきそば/, '焼きそば麺'], [/餃子の皮|ぎょうざの皮|ギョーザの皮/, '餃子の皮'], [/カレー.*(ルー|ルウ)/, 'カレールー'], [/シチュー.*(ルー|ルウ)/, 'クリームシチューのルー'],
+  [/トマト.*缶|トマト水煮/, 'トマト缶'], [/(ミニ|プチ)トマト/, 'ミニトマト'], [/木綿/, '木綿豆腐'], [/豆腐/, '絹豆腐'], [/スパゲッ?ティ|パスタ/, 'パスタ'], [/ソーセージ|ウイ?ンナー/, 'ウインナー'],
+  [/^(鶏)?(たまご|卵|玉子)/, '卵'], [/(たまご|卵|玉子)$/, '卵'], [/(小|万能|青|細)(ねぎ|ネギ|葱)/, '小ねぎ'], [/玉ねぎ|玉葱|たまねぎ|タマネギ|玉ネギ/, '玉ねぎ'], [/(ねぎ|ネギ|葱)$/, '長ねぎ'],
+  [/(ぶな)?しめじ/, 'しめじ'], [/えのき/, 'えのき'], [/人参|にんじん|ニンジン/, 'にんじん'], [/じゃがいも|ジャガイモ|じゃが芋|馬鈴薯|メークイン|男爵/, 'じゃがいも'], [/^にら$|ニラ/, 'ニラ'], [/ほうれん(草|そう)/, 'ほうれん草'], [/^きゃべつ|キャベツ$/, 'キャベツ'],
+];
+const TK_HEAD = /^(([一-龠ァ-ヶー]{1,8}(県|府|都|道)?産|国産|地元産|輸入|新鮮|お徳用|徳用|大容量|特売|本日の?|朝どれ|採れたて|大玉|若|生(?!姜)|新))+/;
+const TK_TAIL = /[\s]*(約)?\d+([.\/]\d+)?\s*(g|kg|グラム|個|本|枚|束|パック|玉|丁|切れ|袋|缶|片|株|尾|房|食|合)?(入り?|あたり|当たり|組)?$/;
+/* 特売の品名・レシピの材料名・買い物リストの名前を、同じ呼び方にそろえる。加工品（唐揚げ・塩さばなど）はそのままの名前で返す */
+function tkIng(s) {
+  let n = tkN(s).replace(/[(【\[][^)】\]]*[)】\]]/g, '').replace(/\s+/g, ' ').trim(), p = '';
+  while (p !== n) { p = n; n = n.replace(TK_TAIL, '').trim(); }
+  n = n.replace(/\s/g, '').replace(/(S|M|L|LL|MS)?サイズ$/, '').replace(/(MS|LL|S|M|L)$/, '');
+  if (!n || TK_NG.test(n)) return n;
+  const h = TK_PAT.find(([re]) => re.test(n)); if (h) return h[1];
+  const c = ingName(n.replace(TK_HEAD, '') || n); return c || n;
+}
+const tkKey = s => kHira(tkIng(s));
+
+/* ----- レシピの量を、買う単位（玉・本・袋など）に直す表。c は1単位あたりの割合のめやす、z は売っている大きさ ----- */
+const TK_U = {
+  'キャベツ': { u: '玉', c: { 枚: 1 / 24, g: 1 / 1200 }, z: [.25, .5, 1] }, '白菜': { u: '玉', c: { 枚: 1 / 32, g: 1 / 2000 }, z: [.125, .25, .5, 1] }, '大根': { u: '本', c: { cm: 1 / 33, g: 1 / 1000 }, z: [.25, .5, 1] },
+  '長ねぎ': { u: '本', c: { cm: 1 / 50 } }, 'にんじん': { u: '本', c: { cm: 1 / 16, g: 1 / 150 } }, '玉ねぎ': { u: '個', c: { g: 1 / 200 } }, 'じゃがいも': { u: '個', c: { g: 1 / 150 } }, 'ピーマン': { u: '個' },
+  '卵': { u: '個', z: [6, 10] }, '絹豆腐': { u: '丁', c: { g: 1 / 300 } }, '鶏もも': { u: '枚', c: { g: 1 / 300 } }, '鶏むね': { u: '枚', c: { g: 1 / 300 } },
+  'ベーコン': { u: 'パック', c: { 枚: 1 / 4 } }, 'ハム': { u: 'パック', c: { 枚: 1 / 4 } }, 'ウインナー': { u: '袋', c: { 本: 1 / 6 } }, 'ミニトマト': { u: 'パック', c: { 個: 1 / 12 } },
+  'もやし': { u: '袋', c: { g: 1 / 200 } }, 'しめじ': { u: 'パック', c: { g: 1 / 100, 株: 1, 袋: 1 } }, 'えのき': { u: '袋', c: { g: 1 / 200, 株: 1, パック: 1 } }, 'ニラ': { u: '束' }, 'ほうれん草': { u: '束', c: { g: 1 / 200 } },
+  '白菜キムチ': { u: 'パック', c: { g: 1 / 200 } }, '餃子の皮': { u: '袋', c: { 枚: 1 / 24 } }, '焼きそば麺': { u: '袋', c: { 玉: 1 } }, 'トマト缶': { u: '', c: { 缶: 1 } }, '冷凍うどん': { u: '玉' },
+  '豚こま': { u: 'g', gz: 50 }, '合いびき肉': { u: 'g', gz: 50 }, '豚ひき肉': { u: 'g', gz: 50 }, '牛こま': { u: 'g', gz: 50 }, '豚バラ薄切り': { u: 'g', gz: 50 }, '鶏ひき肉': { u: 'g', gz: 50 },
+};
+const tkFr = s => { const m = /^(\d+)と(\d+\/\d+)$/.exec(s); return m ? +m[1] + numOf(m[2]) : numOf(s); };
+/* 「葉2枚（約100g）」「1/2丁（約150g）」「3cm（約100g）」→ { n, u, g }。大さじ・少々などは null */
+function tkQty(s) {
+  const t = tkN(s), m0 = t.split('(')[0]; if (/大さじ|小さじ|少々|少し|適量|ひとつまみ|好み|数滴|くらい$/.test(m0) || /皿分|目盛り/.test(t)) return null;
+  const m = /(\d+と\d+\/\d+|\d+(?:\.\d+)?(?:\/\d+)?)(?:~(\d+(?:\.\d+)?))?\s*(g|cm|枚|個|本|束|パック|玉|丁|切れ|袋|缶|片|株|尾|合|食)/.exec(m0), g = /(\d+)\s*g/.exec(t);
+  if (!m) return null; return { n: m[2] ? +m[2] : tkFr(m[1]), u: m[3], g: g ? +g[1] : null };
+}
+const tkConv = (nm, q) => { const U = TK_U[nm]; if (!q || nm === '米') return null; if (!U) return { n: q.n, u: q.u }; if (q.u === U.u) return { n: q.n, u: U.u }; if (U.u === 'g' && q.g) return { n: q.g, u: 'g' }; if (U.c && U.c[q.u]) return { n: q.n * U.c[q.u], u: U.u }; if (U.c && U.c.g && q.g) return { n: q.g * U.c.g, u: U.u }; return null; };
+function tkUp(nm, n, u) {
+  const U = TK_U[nm] || {}, e = 1e-6; if (u === 'g') { const z = U.gz || 50; return Math.ceil(n / z - e) * z; }
+  if (U.z) { const f = U.z.find(x => x >= n - e); if (f) return f; const l = U.z[U.z.length - 1]; return Math.ceil(n / l - e) * l; }
+  return u === 'cm' ? n : Math.max(1, Math.ceil(n - e));
+}
+const tkFrac = n => { const w = Math.floor(n + 1e-9), f = n - w; if (f < 1e-6) return String(w); for (const d of [2, 3, 4, 8]) { const k = Math.round(f * d); if (Math.abs(f - k / d) < .005) return w ? `${w}と${k}/${d}` : `${k}/${d}`; } return String(Math.round(n * 100) / 100); };
+
+/* ----- 料理ごとの「買う材料」。その週の買い物リストに載っているものだけを買うものとし、調味料などは別に返す ----- */
+const TK_SKIP = /ホイル|耐熱皿|^残りの|^水$|^お湯$/;
+const tkShopIdx = pl => { if (pl._tk) return pl._tk; const M = {}; pl.shop.forEach(([g, xs]) => xs.forEach(x => { const p = ingParse(x); M[tkKey(p.name)] = M[tkKey(p.name)] || { g, nm: p.name, x, q: p.n, u: p.u }; })); Object.defineProperty(pl, '_tk', { value: M }); return M; };
+const tkCat = nm => /切り身|手羽|ぶり/.test(nm) ? '肉・魚' : ingCat(nm);
+function tkNeeds(m, src) {
+  const buy = [], seas = [], pan = [], add = (nm, q, e) => { const k = kHira(nm); buy.push({ k, nm, lab: e ? e.nm : nm, g: e ? e.g : tkCat(nm), x: e ? e.x : '', q: tkConv(nm, q) }); };
+  const line = nm0 => tkN(nm0).replace(/\([^)]*\)/g, '').trim();
+  if (m.rs) {
+    const idx = tkShopIdx(src);
+    m.rs.forEach(rk => (MEAL_RECIPES[rk] || { ing: [] }).ing.forEach(([a, b]) => {
+      const raw = tkN(a); if (/\(チューブ/.test(raw)) return;
+      line(a).split('・').forEach(p => { if (!p || TK_SKIP.test(p)) return; const nm = tkIng(p), e = idx[kHira(nm)];
+        if (e && !/調味料/.test(e.g)) add(nm, tkQty(b), e); else if (e) seas.push(e.nm); else if (!SEAS_RE.test(ingName(p)) && !RB_PANTRY.test(p) && !/鶏ガラ|めんつゆ/.test(p)) pan.push(p); });
+    }));
+  } else {
+    const L = m.rid ? ingLines(get('food', m.rid) || {}) : m.r ? String((RECIPES.find(r => r.id === m.r) || {}).ing || '').split('、') : [];
+    L.forEach(x => { const p = ingParse(x), nm0 = p.name.replace(/\s*(各|適量).*$/, '').trim(); if (p.seas && !p.name.includes('・') || !nm0 || TK_SKIP.test(nm0)) return;
+      nm0.split('・').forEach(y => { y = y.trim(); if (!y || SEAS_RE.test(ingName(y)) || SEAS_RE.test(tkIng(y)) || RB_PANTRY.test(y) || /鶏がら|鶏ガラ|めんつゆ|だし汁|ごはん|ご飯|唐辛子|生姜|各$/.test(y)) return; add(tkIng(y), p.seas ? null : tkQty(tkN(x).slice(tkN(p.name).length) || ''), null); }); });
+  }
+  return { buy, seas: [...new Set(seas)], pan: [...new Set(pan)] };
+}
+
+/* ----- 献立の入れ替え（本人が押したときだけ）。planOf() から呼ばれ、元の献立に重ねて返す ----- */
+const TK_LEFT = { udon: 'curry', doria: 'meatsauce' };   // 前の日の残りで作る料理 → そのもとの料理
+const tkLeft = m => (m.rs || []).map(k => TK_LEFT[k]).find(Boolean) || '';
+function tkMeal(r, at) {
+  let m = null;
+  if (r.src === 'plan') { const p = WEEK_PLANS[r.k], x = p && p.meals[r.j]; if (x) m = { dish: x.dish, rs: x.rs, q: x.q, from: p }; }
+  else if (r.src === 'stock') { const x = get('food', r.rid); if (x) m = { dish: [x.name], rid: x.id, q: x.name }; }
+  else if (r.src === 'rcp') { const x = RECIPES.find(v => v.id === r.rid); if (x) m = { dish: [x.name], r: x.id, q: x.name }; }
+  if (!m) return null; const meat = tkNeeds(m, m.from || null).buy.some(b => b.g === '肉・魚' && !/ハム|ベーコン|ウインナー|缶/.test(b.nm));
+  return { ...m, d: at.d, t: at.t, note: at.d >= 3 && meat ? '肉・魚は日曜に買ったら小分けして冷凍し、使う前の晩に冷蔵庫へ' : '', sw: 1 };
+}
+function tkPlan(ws, base) {
+  const sw = []; base.meals.forEach((m, i) => { const r = get('food', `sw:${ws}:${i}`), x = r && tkMeal(r, m); if (x) sw.push([i, x]); });
+  if (!sw.length) return base;
+  const meals = base.meals.slice(); sw.forEach(([i, x]) => { meals[i] = x; });
+  return { ...base, meals, shop: tkShop(base, meals, sw), tip: (base.tip || '') + '（入れ替えた料理があります。冷凍する量は、買い物リストの量に合わせてください）', sw: sw.map(x => x[0]) };
+}
+/* 買い物リスト：入れ替えで関わる材料だけを、いまの献立から数え直す。番号（チェックの記録に使う）は元のまま変えない */
+function tkShop(base, meals, sw) {
+  const need = m => tkNeeds(m, m.sw ? m.from : base), out = new Set(), inn = new Set(), tot = {}, seas = [];
+  sw.forEach(([i, x]) => { need(base.meals[i]).buy.forEach(b => out.add(b.k)); const n = need(x); n.buy.forEach(b => inn.add(b.k)); seas.push(...n.seas); });
+  meals.forEach(m => need(m).buy.forEach(b => { const t = tot[b.k] = tot[b.k] || { ...b, n: 0, u: null, no: 0 }; if (b.q && (t.u == null || t.u === b.q.u)) { t.n += b.q.n; t.u = b.q.u; } else t.no++; if (b.x && !t.x) t.x = b.x; }));
+  const seen = new Set(), shop = base.shop.map(([g, xs]) => { const a = []; xs.forEach((x, i) => {
+    const p = ingParse(x), nm = tkIng(p.name), k = kHira(nm); seen.add(k);
+    if (/調味料/.test(g) || (!out.has(k) && !inn.has(k))) { a[i] = x; return; }
+    const t = tot[k]; if (!t) return;   // もう使う料理がない → 穴をあける（番号はずらさない）
+    if (p.n == null || !t.n || t.u !== p.u) { a[i] = x; return; }
+    let n = tkUp(nm, t.n, t.u); if (!out.has(k)) n = Math.max(n, p.n); if (!inn.has(k)) n = Math.min(n, p.n);
+    a[i] = Math.abs(n - p.n) < 1e-6 ? x : { x: `${p.name} ${tkFrac(n)}${t.u}`, n: `献立の入れ替えに合わせた量（元は${x.replace(p.name, '').trim()}）` };
+  }); return [g, a]; });
+  const push = (g, o) => { let e = shop.find(s => s[0] === g); if (!e) shop.push(e = [g, []]); e[1].push(o); };
+  Object.values(tot).forEach(t => { if (seen.has(t.k)) return; const q = t.n ? `${tkFrac(tkUp(t.nm, t.n, t.u))}${t.u}` : '';
+    push(/^(肉・魚|野菜)$/.test(t.g) ? t.g : 'その他', { x: q ? `${t.lab} ${q}` : t.x || t.lab, k: t.k, n: '入れ替えた料理の分' }); });
+  [...new Set(seas)].forEach(s => { const k = tkKey(s); if (seen.has(k)) return; seen.add(k); push('調味料（家になければ）', { x: s, k, n: '入れ替えた料理の分' }); });
+  return shop.filter(([, xs]) => xs.some(Boolean) || xs.length);
+}
+
+/* ----- 特売の1行を読む ----- */
+const TK_Y = /^(本体|税込|税抜|税別)?\s*[¥\\]?\s*\d[\d,]*(\.\d+)?\s*(円|$)|\d[\d,]*(\.\d+)?\s*円|¥\s*\d|半額|\d+\s*(%|割)\s*(引|OFF)/i;
+function tkPrice(s) {
+  const t = tkN(s).replace(/,/g, ''), inn = /税込(?:み|価格)?\s*[^\d]{0,3}(\d+(?:\.\d+)?)/.exec(t), num = /(\d+(?:\.\d+)?)\s*円/.exec(t) || /[¥\\]\s*(\d+(?:\.\d+)?)/.exec(t) || /^\s*(\d+(?:\.\d+)?)\s*(?:\(.*\))?\s*$/.exec(t);
+  const ex = /税抜|税別|本体|\+\s*税/.test(t), ic = /税込/.test(t); if (inn && ex) return { pr: +inn[1], tax: 'in' };
+  return { pr: num ? +num[1] : null, tax: ex ? 'ex' : ic ? 'in' : '' };
+}
+/* 「12/31」「12月31日まで」「12/28〜12/31」「本日限り」→ { from, until }。年は今日にいちばん近い年 */
+function tkDate(s) {
+  const t = tkN(s), T = today(); if (!t) return { from: '', until: '' };
+  const near = (m, d) => { const y = +T.slice(0, 4), p = v => String(v).padStart(2, '0'), ok = v => { const x = pd(v); return x.getMonth() + 1 === m && x.getDate() === d; }; return [y - 1, y, y + 1].map(v => `${v}-${p(m)}-${p(d)}`).filter(ok).sort((a, b) => Math.abs(pd(a) - pd(T)) - Math.abs(pd(b) - pd(T)))[0] || ''; };
+  const L = [], re = /(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?|(\d{1,2})[\/月](\d{1,2})日?/g; let m;
+  while ((m = re.exec(t))) L.push(m[1] ? (+m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '') : near(+m[4], +m[5]));
+  const D = L.filter(Boolean); if (D.length) { const r = /[\d日)]\s*~\s*\d/.test(t) && D.length === 1 ? /~\s*(\d{1,2})日?/.exec(t) : null; if (r) { const e = near(+D[0].slice(5, 7), +r[1]); if (e >= D[0]) return { from: D[0], until: e }; } return { from: D.length > 1 && D[0] <= D[D.length - 1] ? D[0] : '', until: D[D.length - 1] }; }
+  if (/本日|今日|当日/.test(t)) return { from: '', until: T }; if (/明日/.test(t)) return { from: '', until: addD(T, 1) };
+  const w = /([日月火水木金土])曜/.exec(t); if (w) return { from: '', until: addD(T, (WD.indexOf(w[1]) - pd(T).getDay() + 7) % 7) };
+  const o = /^~?\s*(\d{1,2})日/.exec(t); if (o) { for (let i = 0; i < 31; i++) if (+addD(T, i).slice(8) === +o[1]) return { from: '', until: addD(T, i) }; }
+  return { from: '', until: '' };
+}
+/* 比べるための単位：g・ml・個数にそろうものだけ。中身の量が書いていない「1パック」「1袋」は比べない */
+function tkUnit(s) {
+  const t = tkN(s).replace(/,/g, ''), g = /(\d+(?:\.\d+)?)\s*(kg|キロ|g|グラム)/i.exec(t); if (g) return { n: +g[1] * (/^k|キロ/i.test(g[2]) ? 1000 : 1), d: 'g' };
+  const l = /(\d+(?:\.\d+)?)\s*(ml|cc|L|リットル)/i.exec(t); if (l) return { n: +l[1] * (/^(L|リ)/i.test(l[2]) ? 1000 : 1), d: 'ml' };
+  const c = /(\d+(?:\.\d+)?(?:\/\d+)?|半)\s*(個|本|枚|切れ|切|尾|丁|玉|束|株|缶|食)/.exec(t); if (c) return { n: numOf(c[1]) || null, d: c[2] === '切' ? '切れ' : c[2] };
+  return null;
+}
+const tkCell = s => String(s ?? '').trim().slice(0, 60);
+/* まとめて貼った文を読む → { ok:[記録], ng:[読めなかった行] } */
+function tkParse(text) {
+  const ok = [], ng = []; let shop0 = '';
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const l = tkN(raw).replace(/^```.*$/, ''); if (!l || /^[|\-:\s=]+$/.test(l)) return;
+    const hd = /^【([^】]+)】$/.exec(l); if (hd) { shop0 = tkCell(hd[1]); return; }
+    let c = l.replace(/^[・●•*]\s*|^-\s+/, '').split(/\||\t/).map(x => x.trim());
+    if (c.length > 5 && !c[0] && !c[c.length - 1]) c = c.slice(1, -1);
+    if (c.some(x => x === '品名')) return;   // 見出しの行
+    if (c.length === 1) { const m = /^(.+?)\s+((?:本体|税込|税抜)?\s*¥?\s*\d[\d,]*(?:\.\d+)?\s*円?(?:\([^)]*\))?)(?:\s+(.*))?$/.exec(c[0]); if (!m || !/円|¥/.test(m[2])) { ng.push(raw.trim()); return; } c = ['', m[1], m[2], ...(m[3] || '').split(/\s+(?=[~\d]+[\/月])/)]; }
+    else if (TK_Y.test(c[1]) && !(c[2] && TK_Y.test(c[2]) && /円|¥/.test(c[2]) && !/円|¥/.test(c[1]))) c.unshift('');   // 店が抜けて「品名｜値段…」になっている
+    const [shop, nm, px = '', un = '', dt = '', ...me] = c;
+    if (!nm || /^[\d\s円¥,.]+$/.test(nm)) { ng.push(raw.trim()); return; }
+    ok.push(tkRec({ shop: shop || shop0, nm, px, un, dt, me: me.filter(Boolean).join(' ') }));
+  });
+  return { ok, ng };
+}
+function tkRec(o) {
+  const p = tkPrice(o.px || ''), d = tkDate(o.dt || ''); let un = tkCell(o.un), m;
+  if (!un && (m = /(\d+\s*(?:個|本|枚|袋|パック|玉|束|丁|切れ|缶))で/.exec(tkN(o.px)))) un = m[1];
+  return { t: 'tk', shop: tkCell(o.shop), nm: tkCell(o.nm), px: tkCell(o.px), pr: p.pr, tax: p.tax, un, dt: tkCell(o.dt), from: d.from, until: d.until, me: tkCell(o.me) };
+}
+/* 同じ店・品名・単位・期限のものは、重ねずに書き直す */
+function tkSave(xs) {
+  const old = recs('food').filter(r => r.t === 'tk'), key = r => [norm(r.shop), norm(r.nm), norm(r.un), r.until].join('|'), M = new Map(old.map(r => [key(r), r])); let n = 0, u = 0;
+  xs.forEach(r => { const e = M.get(key(r)); if (e) u++; else n++; const x = put('food', { ...(e || {}), ...r, id: e ? e.id : uid('tk:'), at: Date.now() }); M.set(key(r), x); });
+  return { n, u };
+}
+
+/* ----- 特売の一覧と比べ方 ----- */
+const tkAll = () => recs('food').filter(r => r.t === 'tk');
+const tkOver = (r, d = today()) => r.until ? r.until < d : Date.now() - (r.at || 0) > 7 * 864e5;   // 期限が書いていないものは、入れて7日たったら終わった扱い
+const tkDay = ws => ws > today() ? ws : today();   // その週の買い出しに使える日：先の週は日曜、今の週は今日
+const tkLive = d => tkAll().filter(r => !tkOver(r) && !tkOver(r, d) && (!r.from || r.from <= addD(d, 6)));
+const tkOf = r => r.g ? r.g : tkIng(r.nm);
+const tkUq = r => tkUnit(r.un) || tkUnit(r.nm);
+const TK_TAX = { in: '税込', ex: '税抜' };
+/* 同じ食材の特売を並べる。単位と税がそろうものどうしだけ安い順にし、そろわなければ mix を付ける */
+function tkCmp(xs) {
+  const G = new Map(); xs.forEach(r => { const u = tkUq(r), v = r.pr != null && u && u.n ? r.pr / u.n : null, k = v == null ? 'x' : u.d + '|' + (r.tax || '?'); if (!G.has(k)) G.set(k, []); G.get(k).push({ r, v, u }); });
+  const gs = [...G.entries()].map(([k, a]) => ({ k, a: a.sort((x, y) => (x.v ?? 1e9) - (y.v ?? 1e9) || (x.r.pr ?? 1e9) - (y.r.pr ?? 1e9)) })).sort((a, b) => (a.k === 'x') - (b.k === 'x') || b.a.length - a.a.length);
+  const one = gs.length === 1 && gs[0].k !== 'x', out = [];
+  gs.forEach(g => { const m = g.a[0].v, tie = g.a.filter(x => Math.abs(x.v - m) < 1e-9).length; g.a.forEach(x => { let b = '';
+    if (g.k !== 'x' && g.a.length > 1 && Math.abs(x.v - m) < 1e-9 && tie < g.a.length) b = g.k.endsWith('?') ? 'この中では安い（税の記載なし）' : one ? 'いちばん安い' : '同じ単位・税の中で安い';
+    const f = x.u && x.v != null ? (x.u.d === 'g' || x.u.d === 'ml' ? [x.v * 100, '100' + x.u.d] : [x.v, '1' + x.u.d]) : null;
+    out.push({ r: x.r, b, per: f && !(x.u.n === (/g|ml/.test(x.u.d) ? 100 : 1)) ? `${f[1]}あたり約${(Math.round(f[0] * 10) / 10).toLocaleString()}円` : '' }); }); });
+  return { xs: out, mix: xs.length > 1 && !one, one };
+}
+const tkPx = r => r.pr != null ? `${r.pr.toLocaleString()}円${r.tax ? `（${TK_TAX[r.tax]}）` : ''}` : r.px || '値段が未入力';
+const tkUn = r => r.un ? '／' + r.un : '';
+const tkTill = r => (r.from && r.from > today() ? mdS(r.from) + 'から' : '') + (r.until ? (r.until === today() ? '今日まで' : `${md(r.until)}まで`) : '期限なし');
+function tkGroups(d) {
+  const M = new Map(); tkLive(d).forEach(r => { const nm = tkOf(r), k = kHira(nm); if (!M.has(k)) M.set(k, { k, nm, xs: [] }); M.get(k).xs.push(r); });
+  const w = g => ['肉・魚', '野菜', 'その他'].indexOf(tkCat(g.nm)); return [...M.values()].sort((a, b) => w(a) - w(b) || b.xs.length - a.xs.length || a.nm.localeCompare(b.nm, 'ja'));
+}
+/* 買い物リストの1行に添える特売 */
+function tkBuy(name, ws) {
+  const k = tkKey(name), xs = tkLive(tkDay(ws)).filter(r => kHira(tkOf(r)) === k); if (!xs.length) return '';
+  const c = tkCmp(xs); return c.xs.slice(0, 3).map(({ r, b }) => `<small class="bn tkb"><i class="tag sale">特売</i>${esc(r.shop || '店は未入力')} ${esc(tkPx(r) + tkUn(r))}・${esc(tkTill(r))}${b ? `<b>${b}</b>` : ''}</small>`).join('') + (c.mix ? '<small class="bn">単位や税の書き方が違うので、どれが安いかは比べられません</small>' : '');
+}
+
+/* ----- 特売の食材で作れる料理 ----- */
+const TK_RSKIP = ['r02', 'r05', 'r08', 'r09', 'r10', 'r11', 'r12', 'r13', 'r15'];   // 献立の料理と同じもの・副菜や汁物だけのもの
+function tkCands() {
+  const L = []; WEEK_PLANS.forEach((p, k) => p.meals.forEach((m, j) => { if (tkLeft(m)) return; L.push({ key: `plan:${k}:${j}`, o: { src: 'plan', k, j }, m, src: p, min: Math.max(...(m.rs || []).map(x => MEAL_RECIPES[x].min)) }); }));
+  museRecipes().forEach(r => L.push({ key: 'stock:' + r.id, o: { src: 'stock', rid: r.id }, m: { dish: [r.name], rid: r.id, q: r.name }, min: rcpMin(r), tag: 'ストック' }));
+  RECIPES.filter(r => !TK_RSKIP.includes(r.id)).forEach(r => L.push({ key: 'rcp:' + r.id, o: { src: 'rcp', rid: r.id }, m: { dish: [r.name], r: r.id, q: r.name }, min: r.min, tag: 'レシピ' }));
+  return L;
+}
+const tkCand = key => tkCands().find(c => c.key === key);
+function tkSug(ws) {
+  const G = new Map(tkGroups(tkDay(ws)).map(g => [g.k, g])); if (!G.size) return [];
+  const pl = planOf(ws), nx = planOf(addD(ws, 7)), at = (P, c) => P.meals.find(m => m.dish[0] === c.m.dish[0]);
+  return tkCands().map(c => { const ks = [...new Set(tkNeeds(c.m, c.src).buy.map(b => b.k))], hit = ks.filter(k => G.has(k)).map(k => G.get(k)); return { ...c, hit, sc: hit.reduce((a, g) => a + (tkCat(g.nm) === '肉・魚' ? 4 : 1), 0), rest: ks.length - hit.length, in: at(pl, c), next: at(nx, c) }; })
+    .filter(c => c.sc).sort((a, b) => !!a.in - !!b.in || b.sc - a.sc || a.rest - b.rest || (a.min || 99) - (b.min || 99));
+}
+/* 入れ替えられない食事の理由（なければ空） */
+function tkLock(ws, i, pl = planOf(ws)) {
+  const m = pl.meals[i]; if (addD(ws, m.d) < today()) return '過ぎた日'; if (mealDone(ws, i)) return '作った';
+  const ch = pl.meals.find((x, j) => j !== i && (m.rs || []).includes(tkLeft(x))); return ch ? `残りを${WD[ch.d]}曜の「${ch.dish[0].replace(/（.*/, '')}」で使う` : '';
+}
+
+/* ----- 画面 ----- */
+const tkH = t => `<h2>${t}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>`;
+const tkTok = n => 'https://tokubai.co.jp/search?bargain_keyword=' + encodeURIComponent(n).replace(/%20/g, '+');
+const tkShops = () => recs('food').filter(r => r.t === 'tks').sort((a, b) => (a.at || 0) - (b.at || 0));
+const tkOut = (u, t, c = 'btn sm') => `<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener">${t}${IC.ext}</a>`;
+function tkRow(x) {
+  const r = x.r; return `<button class="tkr" data-act="tkEdit" data-id="${esc(r.id)}"><span class="tkm"><b>${esc(r.shop || '店は未入力')}</b><small>${esc(r.nm)}${r.me ? '・' + esc(r.me) : ''}</small></span><span class="tkp"><b class="num${r.pr == null ? ' no' : ''}">${esc(tkPx(r))}</b><small>${esc(r.un || '単位なし')}・${esc(tkTill(r))}</small>${x.per ? `<small>${x.per}</small>` : ''}</span>${x.b ? `<i class="tkbst">${IC.check}${x.b}</i>` : ''}</button>`;
+}
+function tkListHtml() {
+  const G = tkGroups(today()); if (!G.length) return '';
+  return `<div class="sec"><h3>特売の食材（${G.length}）</h3><span class="muted">押すと直せます</span></div><div class="tkl">${G.map(g => { const c = tkCmp(g.xs); return `<div class="card tkg"><div class="tkh"><b>${esc(g.nm)}</b><span class="muted">${g.xs.length > 1 ? `${g.xs.length}件を比べる` : '1件'}</span></div>${c.xs.map(tkRow).join('')}${c.mix ? `<p class="tkmix">単位や税の書き方が違う（または書いていない）ので、全部をまとめては比べられません。</p>` : ''}</div>`; }).join('')}</div>`;
+}
+function tkSugHtml() {
+  const ws = viewWs(), now = !S.foodWk, L = tkSug(ws), n = S.tkAll ? L.length : 6, sw = (planOf(ws).sw || []);
+  const seg = `<div class="seg tkseg">${[[0, '今週'], [1, '来週']].map(([k, l]) => `<button data-act="foodWk" data-v="${k}" class="${(S.foodWk || 0) === k ? 'on' : ''}">${l}の献立（${mdS(addD(weekStart(), k * 7))}〜）</button>`).join('')}</div>`;
+  const lost = tkLive(today()).length - tkLive(tkDay(ws)).length;
+  return `<div class="sec" id="tkSug"><h3>${IC.chef}特売で作れる料理</h3>${L.length ? `<span class="muted">${L.length}品</span>` : ''}</div>${seg}
+  ${tkSwHtml(ws)}
+  ${lost > 0 ? `<p class="muted tkn">買い出しの日（${md(ws)}）までに終わる特売 ${lost}件は、ここでは使っていません。</p>` : ''}
+  ${L.length ? `<div class="tkl">${L.slice(0, n).map(c => `<div class="card tkc"><div class="pad"><h4>${c.m.dish.map(esc).join('<br>')}</h4>
+    <div class="row tkt">${c.min ? `<span class="tag">約${c.min}分</span>` : ''}${c.tag ? `<span class="tag">${c.tag}</span>` : ''}${c.in ? `<span class="tag pl">${now ? '今週' : '来週'}の${WD[c.in.d]}曜の${c.in.t}にある</span>` : ''}${c.next ? '<span class="tag">次の週の献立にもある</span>' : ''}</div>
+    <div class="tkhit">${c.hit.map(g => { const x = tkCmp(g.xs), r = x.xs[0].r; return `<div><i class="tag sale">特売</i><span><b>${esc(g.nm)}</b> ${esc(r.shop || '店は未入力')} ${esc(tkPx(r) + tkUn(r))}${g.xs.length > 1 ? `<small class="muted">${x.mix ? ` ほか${g.xs.length - 1}件（比べられない）` : ` ほか${g.xs.length - 1}件`}</small>` : ''}</span></div>`; }).join('')}</div>
+    <div class="row tkbt"><button class="btn sm" data-act="tkHow" data-k="${esc(c.key)}">${IC.chef}作り方</button>${c.in ? '' : `<button class="btn sm pri" data-act="tkPick" data-k="${esc(c.key)}">この週の献立に入れる</button>`}</div></div></div>`).join('')}</div>${L.length > n ? `<div class="tkmore"><button class="btn" data-act="tkMore">ほかの${L.length - n}品も見る</button></div>` : ''}`
+    : `<div class="card"><div class="empty">${tkLive(today()).length ? 'いまの特売の食材を使う料理は、献立・レシピ・ストックに見つかりませんでした。' : '特売を入れると、その食材で作れる料理がここに出ます。'}</div></div>`}`;
+}
+function tkSwHtml(ws) {
+  const pl = planOf(ws), b = WEEK_PLANS[planNo(ws)]; if (!pl.sw) return '';
+  return `<div class="card tkswc">${pl.sw.map(i => { const m = pl.meals[i]; return `<div class="tksw"><span><b>${WD[m.d]}曜の${m.t}：${esc(m.dish[0])}</b><small>元は「${esc(b.meals[i].dish[0])}」</small></span><button class="btn sm" data-act="tkUndo" data-ws="${ws}" data-i="${i}">元に戻す</button></div>`; }).join('')}</div>`;
+}
+function tkShopHtml() {
+  const L = tkShops(), N = S.tkNr || {}, has = n => L.some(s => norm(s.nm) === norm(n));
+  const near = N.busy ? '<div class="empty">近くのスーパーを探しています…</div>' : N.err ? `<div class="tkerr"><b>${esc(N.err)}</b>${tkStaSel()}</div>`
+    : N.xs ? `<div class="bg2">${esc(N.lab)}から近い順（${N.r / 1000}km以内・${N.xs.length}件）</div>${N.xs.length ? N.xs.slice(0, S.tkNrAll ? 60 : 8).map(x => `<div class="tkst"><span class="tkm"><b>${esc(x.nm)}</b><small>約${x.km < 1 ? Math.max(50, Math.round(x.km * 20) * 50) + 'm' : x.km.toFixed(1) + 'km'}</small></span><span class="tksb">${tkOut(tkTok(x.nm), 'トクバイで探す')}${has(x.nm) ? '<span class="tag pl">いつもの店</span>' : `<button class="btn sm pri" data-act="tkFav" data-n="${esc(x.nm)}">いつもの店にする</button>`}</span></div>`).join('') : '<div class="empty">この範囲には見つかりませんでした</div>'}
+      <div class="tkst row">${N.xs.length > 8 && !S.tkNrAll ? `<button class="btn sm" data-act="tkNrAll">ほかの${N.xs.length - 8}件も見る</button>` : ''}${N.r < 8000 ? '<button class="btn sm" data-act="tkWide">8kmまで広げる</button>' : ''}${tkOut(`https://www.shufoo.net/pntweb/shopListMap/${N.lng}/${N.lat}/?type=all`, 'Shufoo!の地図で見る')}<button class="lnk" data-act="tkNrX">閉じる</button></div>
+      <p class="tkmix">店の情報は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap の協力者</a>。載っていない店や、もう閉まった店もあります。「Shufoo!の地図で見る」を押すと、だいたいの位置がShufoo!にも伝わります。</p>` : '';
+  return `<div class="sec"><h3>${IC.pin}いつもの店</h3><button class="lnk" data-act="tkShopEd">店を手で足す</button></div>
+  <div class="card">${L.map(s => `<div class="tkst"><span class="tkm"><b>${esc(s.nm)}</b>${s.url ? '' : '<small>トクバイで店名を探します</small>'}</span><span class="tksb">${tkOut(safeUrl(s.url) || tkTok(s.nm), s.url ? '店のページ' : 'トクバイで探す')}<button class="icb" data-act="tkShopEd" data-id="${esc(s.id)}" aria-label="${esc(s.nm)}を直す">${IC.edit}</button></span></div>`).join('') || (N.xs || N.busy ? '' : '<div class="empty">よく行くスーパーを入れておくと、チラシをすぐ開けます</div>')}
+    <div class="tkst row"><button class="btn pri" data-act="tkNear">${IC.nav}現在地から近くのスーパーを探す</button><p class="tknt">押したときだけ、だいたいの現在地（100mほどに丸めた位置）を、OpenStreetMapのデータを使う外部の検索サーバー（ovp.dresel.systems、つながらないときは overpass.private.coffee）に送ります。MY HOMEには残しません。</p></div>${near}
+    <div class="tkst row">${tkOut('https://tokubai.co.jp/search_index', 'トクバイで見る')}${tkOut('https://www.shufoo.net/', 'Shufoo!で探す')}</div></div>`;
+}
+const tkStaSel = () => `<label class="f"><span>駅の近くで探す</span><select data-tksta><option value="">駅を選ぶ</option>${Object.keys(STA).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>`;
+function tkView() {
+  const n = tkLive(today()).length, old = tkAll().filter(r => tkOver(r)).sort((a, b) => (b.until || '').localeCompare(a.until || '')), g = tkGroups(today()).length;
+  const top = `<div class="hero2"><div class="l">特売から決める</div><h2>${n ? `特売 ${n}件・食材 ${g}つ` : '今週の特売を入れる'}</h2><p class="tklead">${n ? '下の「特売で作れる料理」から選ぶと、献立と買い物リストに入ります。' : '店のチラシを見て、安い食材を入れると、作れる料理が出ます。'}</p>
+    <div class="row"><button class="btn lime" data-act="tkPaste">${IC.list}まとめて貼る</button><button class="btn" data-act="tkEdit">${IC.plus}1品ずつ入れる</button></div></div>`;
+  const oldH = old.length ? `<details class="madds"><summary>終わった特売 ${old.length}件</summary><div class="card tkold">${old.slice(0, 40).map(r => tkRow({ r, b: '', per: '' })).join('')}<div class="tkst row"><button class="btn sm del" data-act="tkClr">終わった特売を消す</button></div></div></details>` : '';
+  return top + (n ? tkSugHtml() + tkListHtml() + tkShopHtml() : tkShopHtml() + tkSugHtml()) + oldH;
+}
+/* 買い物リストの上に出す入口 */
+function tkEntry(ws) {
+  const n = tkLive(tkDay(ws)).length, pl = planOf(ws), h = n ? new Set(pl.shop.flatMap(([, xs]) => xs.filter(Boolean).map(x => tkKey(ingParse(x.x || x).name)))) : 0, c = n ? tkGroups(tkDay(ws)).filter(g => h.has(g.k)).length : 0;
+  return `<button class="tkent" data-act="tkTab">${IC.bag}<span><b>今週の特売${n ? ` ${n}件` : ''}</b><small>${n ? (c ? `買い物リストの材料のうち ${c}つが特売です` : '特売の食材で作れる料理を選べます') : '安い食材を入れて、献立を決められます'}</small></span>${IC.right}</button>`;
+}
+/* 土曜・日曜のホーム（「今週のまとめ」のところ）に出す入口 */
+function tkHome() {
+  const d = pd(today()).getDay(); if (d !== 0 && d !== 6) return ''; const G = tkGroups(d ? addD(today(), 1) : today());
+  return `<button class="rvs tkhm" data-ht="home" data-act="tkOpen">${IC.bag}<span><b>今週の特売から献立を決める</b><span class="muted">${G.length ? `安い食材：${G.slice(0, 4).map(g => esc(g.nm)).join('・')}${G.length > 4 ? ' ほか' : ''}` : `${d ? '明日' : '今日'}の買い出しの前に、安い食材を見る`}</span></span>${IC.right}</button>`;
+}
+
+/* ----- 入れる・直す ----- */
+const TK_EX = '店｜品名｜値段｜単位｜いつまで';
+function tkPasteSheet() {
+  const v = S.tkTx != null ? S.tkTx : '';
+  openSheet(`${tkH('特売をまとめて貼る')}<p class="muted tkp0">1行に1品です。足りない項目は空けておけます。</p><div class="tkex"><b>${TK_EX}</b><br>見本スーパー｜豚こま切れ肉｜98円（税抜）｜100g｜12/31<br>見本スーパー｜キャベツ｜158円（税込）｜1玉｜</div>
+  <label class="f"><span>ここに貼る</span><textarea id="tkTx" rows="8" data-tktx placeholder="${TK_EX}">${esc(v)}</textarea></label><p id="tkMsg" class="tkmsg" role="status"></p>
+  <div class="row"><button class="btn pri" data-act="tkRead">${IC.check}入れる</button><button class="btn" data-act="tkAsk">${IC.copy || IC.list}Duetへの頼み方をコピー</button></div>
+  <p class="muted tkp0" style="margin-top:12px">チラシの画像かトクバイのページをDuetに送ると、この形の文にして返せます。</p>`);
+}
+const TK_ASKTX = `このチラシ（またはページ）から、食材の特売を次の形で書き出してください。1行に1品、見出しなしでお願いします。\n${TK_EX}\n・値段には「税込」か「税抜」も付けてください。\n・単位は「100g」「1パック（300g）」「10個」のように、量が分かるように書いてください。\n・読み取れない項目は空けたままにして、推測で埋めないでください。`;
+function tkEditSheet(id) {
+  const r = id ? get('food', id) || {} : { shop: S.tkSh || '', dt: S.tkDt || '', until: S.tkDt || '', tax: 'in' }, names = [...new Set([...tkShops().map(s => s.nm), ...tkAll().map(x => x.shop)].filter(Boolean))], ks = [...new Set([...Object.keys(TK_U), ...TK_PAT.map(x => x[1])])].sort((a, b) => a.localeCompare(b, 'ja'));
+  openSheet(`${tkH(id ? '特売を直す' : '特売を1品入れる')}<datalist id="tkSl">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+  <label class="f"><span>品名</span><input id="tkNm" maxlength="60" value="${esc(r.nm || '')}" placeholder="例 豚こま切れ肉"></label><label class="f"><span>店</span><input id="tkSh" list="tkSl" maxlength="60" value="${esc(r.shop || '')}" placeholder="例 見本スーパー"></label>
+  <div class="tk2"><label class="f"><span>値段（円）</span><input id="tkPr" inputmode="decimal" maxlength="20" value="${esc(r.pr != null ? r.pr : r.px || '')}" placeholder="98"></label><label class="f"><span>税</span><select id="tkTa">${[['in', '税込'], ['ex', '税抜'], ['', '分からない']].map(([v, l]) => `<option value="${v}" ${(r.tax || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  <label class="f"><span>単位</span><input id="tkUn" maxlength="40" value="${esc(r.un || '')}" placeholder="100g、1玉、10個"></label><label class="f"><span>いつまで</span><input id="tkDt" type="date" value="${esc(r.until || '')}"></label></div>
+  ${id ? `<label class="f"><span>どの食材として比べるか</span><select id="tkG"><option value="">自動（${esc(tkIng(r.nm))}）</option>${ks.map(k => `<option ${r.g === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>` : ''}
+  <p id="tkMsg" class="tkmsg" role="status"></p><div class="row"><button class="btn pri" data-act="tkOk" data-id="${esc(id || '')}">${IC.check}保存</button>${id ? `<button class="btn del" data-act="tkDel" data-id="${esc(id)}">消す</button>` : '<button class="btn" data-act="tkOk" data-more="1">保存して次の品へ</button>'}</div>`);
+}
+function tkShopSheet(id) {
+  const s = id ? get('food', id) || {} : {};
+  openSheet(`${tkH(id ? 'いつもの店を直す' : 'いつもの店を足す')}<label class="f"><span>店の名前</span><input id="tkSn" maxlength="60" value="${esc(s.nm || '')}" placeholder="例 見本スーパー 駅前店"></label><label class="f"><span>店のページのアドレス（なくてもよい）</span><input id="tkSu" inputmode="url" maxlength="400" value="${esc(s.url || '')}" placeholder="https://"></label>
+  <p class="muted tkp0">アドレスを入れると、その店のチラシをすぐ開けます。空なら、トクバイで店の名前を探します。</p><div class="row"><button class="btn pri" data-act="tkShopOk" data-id="${esc(id || '')}">${IC.check}保存</button>${id ? `<button class="btn del" data-act="tkShopDel" data-id="${esc(id)}">消す</button>` : ''}</div>`);
+}
+function tkPickSheet(key) {
+  const c = tkCand(key); if (!c) return; const ws = viewWs(), pl = planOf(ws), G = new Set(tkGroups(tkDay(ws)).map(g => g.k)), nd = tkNeeds(c.m, c.src), B = busyDin(ws, pl);
+  openSheet(`${tkH('どの日と入れ替えますか')}<p class="tkp1"><b>${esc(c.m.dish[0])}</b>を、${S.foodWk ? '来週' : '今週'}（${md(ws)}〜）の献立に入れます。あとで元に戻せます。</p>
+  <div class="card" style="margin:0">${pl.meals.map((m, i) => { const l = tkLock(ws, i, pl), hs = tkNeeds(m, m.sw ? m.from : WEEK_PLANS[planNo(ws)]).buy.filter(b => G.has(b.k)), bz = B.find(b => b.m === m); return `<button class="tksl" data-act="tkPut" data-k="${esc(key)}" data-i="${i}" ${l ? 'disabled' : ''}><span class="mt ${m.t === '昼' ? 'lu' : 'di'}">${WD[m.d]}${m.t}</span><span class="tkm"><b>${esc(m.dish[0])}</b><small>${esc([l || (hs.length ? `特売の${[...new Set(hs.map(b => b.nm))].join('・')}を使う` : '特売の食材なし'), bz ? `夜は予定あり（${bz.o.slice(0, 12)}）` : ''].filter(Boolean).join('・'))}</small></span>${l ? '' : IC.right}</button>`; }).join('')}</div>
+  <p class="muted tkp0" style="margin-top:12px">買う材料：${esc([...new Set(nd.buy.map(b => b.lab))].join('・') || 'なし（材料が登録されていません）')}${nd.seas.length || nd.pan.length ? `<br>家にあるか確認：${esc([...nd.seas, ...nd.pan].join('・'))}` : ''}</p>`);
+}
+function tkHow(key) {
+  const c = tkCand(key); if (!c) return; if (c.o.src === 'stock') return stockSheet(c.o.rid);
+  if (c.m.rs) openSheet(`${tkH('作り方')}<div class="msheet">${c.m.rs.map(k => mealRecipeHtml(k, [])).join('')}</div>`);
+  else { const r = RECIPES.find(x => x.id === c.o.rid); openSheet(`${tkH(esc(r.name))}<div class="msheet"><div class="mh">材料（1人分）</div><p>${esc(r.ing)}</p><div class="mh">作り方</div><ol class="ms">${r.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol></div>`); }
+}
+
+/* ----- 近くのスーパー（OpenStreetMap の Overpass API。鍵なし・個人の小さな利用。1回押すごとに1回だけ聞く） ----- */
+const TK_EP = ['https://ovp.dresel.systems/api-as/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const tkRe = () => { if (route() === 'food' && S.foodTab === 'deal') render(); };
+async function tkOsm(la, ln, r) {
+  const q = `[out:json][timeout:15];nwr(around:${r},${la},${ln})[shop=supermarket];out tags center 200;`; let er;
+  for (const u of TK_EP) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 18000);
+    try { const x = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: q }), signal: ac.signal }); if (!x.ok) throw new Error('HTTP ' + x.status); const j = await x.json(); if (!Array.isArray(j.elements) || (/error|timed out/i.test(j.remark || '') && !j.elements.length)) throw new Error('empty'); return j.elements; } catch (e) { er = e; } finally { clearTimeout(t); } }
+  throw er;
+}
+function tkNearList(els, la, ln) {
+  const L = els.map(e => { const t = e.tags || {}, p = e.center || e, b = String(t.name || t['name:ja'] || t.brand || '').trim(), br = String(t.branch || '').trim(); return { nm: tkCell(br && !b.includes(br) ? `${b} ${br}` : b), la: +p.lat, ln: +p.lon }; }).filter(x => x.nm && x.la && x.ln && !/フードコート/.test(x.nm)).map(x => ({ nm: x.nm, km: geoKm(la, ln, x.la, x.ln), la: x.la, ln: x.ln })).sort((a, b) => a.km - b.km);
+  const out = []; L.forEach(x => { if (!out.some(y => norm(y.nm) === norm(x.nm) && geoKm(x.la, x.ln, y.la, y.ln) < .3)) out.push(x); }); return out.map(({ nm, km }) => ({ nm, km }));
+}
+async function tkFind(la, ln, lab, r) {
+  const k = S.tkNk = (S.tkNk || 0) + 1, lat = +(+la).toFixed(3), lng = +(+ln).toFixed(3); S.tkNrAll = 0; S.tkNr = { busy: 1 }; tkRe();
+  try { const xs = tkNearList(await tkOsm(lat, lng, r), la, ln); if (S.tkNk === k) S.tkNr = { xs, lab, r, lat, lng }; }
+  catch (e) { if (S.tkNk === k) S.tkNr = { err: navigator.onLine === false ? 'インターネットにつながっていません' : '店を探すサーバーが混んでいるようです。少し待って、もう一度押してください', lat, lng, lab }; }
+  if (S.tkNk === k) tkRe();
+}
+function tkNear(r = 3000) {
+  if (!navigator.geolocation) { S.tkNr = { err: 'この端末では現在地を使えません' }; tkRe(); return; }
+  const k = S.tkNk = (S.tkNk || 0) + 1; S.tkNr = { busy: 1 }; tkRe();
+  navigator.geolocation.getCurrentPosition(p => { if (S.tkNk === k) tkFind(p.coords.latitude, p.coords.longitude, '現在地', r); }, e => { if (S.tkNk !== k) return; S.tkNr = { err: e && e.code === 1 ? '現在地が許可されていません。設定で許可するか、下で駅を選んでください' : '現在地を取れませんでした。もう一度押すか、下で駅を選んでください' }; tkRe(); }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+}
+
+/* app.js の起動の直前に1回だけ呼ぶ */
+function tkInit() {
+  const add = o => { S.tkSh = o.shop; S.tkDt = o.until; };
+  Object.assign(ACT, {
+    tkTab: () => { S.foodTab = 'deal'; render(); window.scrollTo(0, 0); },
+    tkOpen: () => { S.foodTab = 'deal'; S.foodWk = pd(today()).getDay() === 0 ? 0 : 1; go('food'); },
+    tkPaste: () => tkPasteSheet(), tkEdit: a => tkEditSheet(a.dataset.id || ''), tkMore: () => { S.tkAll = 1; render(); }, tkHow: a => tkHow(a.dataset.k), tkPick: a => tkPickSheet(a.dataset.k),
+    tkRead: () => { const e = $('#tkTx'), m = $('#tkMsg'), v = e.value; if (!v.trim()) { m.textContent = '特売の文を貼ってください'; e.focus(); return; }
+      const { ok, ng } = tkParse(v), s = tkSave(ok); S.tkTx = ng.length ? ng.join('\n') : null; const no = ok.filter(r => r.pr == null).length, sh = ok.filter(r => !r.shop).length;
+      const t = `${s.n}件入れました${s.u ? `（${s.u}件は書き直し）` : ''}`; render();
+      if (!ng.length) { closeSheet(); toast(t + (no ? `。値段のない品が${no}件あります` : sh ? `。店のない品が${sh}件あります` : '')); return; }
+      e.value = S.tkTx; m.textContent = `${ok.length ? t + '。' : ''}${ng.length}行は読めませんでした。「｜」で区切って直し、もう一度押してください。`; },
+    tkAsk: () => { const no = () => toast('コピーできませんでした'); try { navigator.clipboard.writeText(TK_ASKTX).then(() => toast('コピーしました。画像といっしょにDuetに送ってください'), no); } catch (e) { no(); } },
+    tkOk: a => { const v = s => $(s).value.trim(), id = a.dataset.id, nm = v('#tkNm'); if (!nm) { $('#tkMsg').textContent = '品名を入れてください'; $('#tkNm').focus(); return; }
+      const old = id ? get('food', id) || {} : {}, p = tkPrice(v('#tkPr')), dt = v('#tkDt'), o = { t: 'tk', nm: tkCell(nm), shop: tkCell(v('#tkSh')), px: tkCell(v('#tkPr')), pr: p.pr, tax: v('#tkTa'), un: tkCell(v('#tkUn')), dt, until: dt, from: old.until === dt ? old.from || '' : '', me: old.me || '', g: $('#tkG') ? $('#tkG').value : '' };
+      if (id) put('food', { ...old, ...o, id }); else tkSave([o]); add(o); render(); if (a.dataset.more) { tkEditSheet(''); toast(`「${o.nm}」を入れました`); setTimeout(() => { const e = $('#tkNm'); if (e) e.focus(); }, 50); } else { closeSheet(); toast('保存しました'); } },
+    tkDel: a => { const r = get('food', a.dataset.id); if (!r || !confirm(`「${r.nm}」を消しますか？`)) return; del('food', r.id); closeSheet(); render(); toast('消しました'); },
+    tkClr: () => { const L = tkAll().filter(r => tkOver(r)); if (!L.length || !confirm(`終わった特売 ${L.length}件を消しますか？`)) return; L.forEach(r => del('food', r.id)); render(); toast('消しました'); },
+    tkPut: a => { const c = tkCand(a.dataset.k), ws = viewWs(), i = +a.dataset.i; if (!c || tkLock(ws, i)) return; const m = planOf(ws).meals[i]; put('food', { id: `sw:${ws}:${i}`, t: 'sw', ...c.o, at: Date.now() }); closeSheet(); render(); toast(`${WD[m.d]}曜の${m.t}を「${c.m.dish[0].replace(/（.*/, '')}」にしました`); },
+    tkUndo: a => { const ws = a.dataset.ws, i = +a.dataset.i, b = WEEK_PLANS[planNo(ws)].meals[i], pl = planOf(ws); if (mealDone(ws, i)) { toast('「作った」にした料理です。先に「作った」を外してください'); return; }
+      const L = tkLeft(b); if (L && !pl.meals.some(m => (m.rs || []).includes(L))) { toast(`この料理は「${MEAL_RECIPES[L].name.replace(/（.*/, '')}」の残りで作ります。先にそちらを戻してください`); return; }
+      const l = tkLock(ws, i, pl); if (l && l !== '過ぎた日') { toast(l + 'ので、先にそちらを戻してください'); return; } del('food', `sw:${ws}:${i}`); render(); toast(`${WD[b.d]}曜の${b.t}を「${b.dish[0].replace(/（.*/, '')}」に戻しました`); },
+    tkNear: () => tkNear(), tkNrAll: () => { S.tkNrAll = 1; render(); }, tkNrX: () => { S.tkNr = null; S.tkNk = (S.tkNk || 0) + 1; render(); }, tkWide: () => { const N = S.tkNr || {}; if (N.lab === '現在地') tkNear(8000); else if (N.lab) { const s = STA[N.lab.replace(/駅$/, '')]; if (s) tkFind(s[0], s[1], N.lab, 8000); } },
+    tkFav: a => { put('food', { id: uid('tks:'), t: 'tks', nm: a.dataset.n, url: '', at: Date.now() }); render(); toast(`「${a.dataset.n}」をいつもの店にしました`); },
+    tkShopEd: a => tkShopSheet(a.dataset.id || ''),
+    tkShopOk: a => { const nm = tkCell($('#tkSn').value), u = $('#tkSu').value.trim(), id = a.dataset.id; if (!nm) { toast('店の名前を入れてください'); $('#tkSn').focus(); return; } if (u && !safeUrl(u)) { toast('アドレスは https:// から入れてください'); $('#tkSu').focus(); return; } const o = id ? get('food', id) || {} : {}; put('food', { ...o, id: id || uid('tks:'), t: 'tks', nm, url: u, at: o.at || Date.now() }); closeSheet(); render(); toast('保存しました'); },
+    tkShopDel: a => { const s = get('food', a.dataset.id); if (!s || !confirm(`「${s.nm}」をいつもの店から消しますか？`)) return; del('food', s.id); closeSheet(); render(); toast('消しました'); },
+  });
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.tktx != null) S.tkTx = e.target.value; });   // 閉じても書きかけを残す
+  document.addEventListener('change', e => { if (!e.target.dataset || e.target.dataset.tksta == null) return; const s = STA[e.target.value]; if (s) tkFind(s[0], s[1], e.target.value + '駅', 3000); });
+}
