@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228p';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -719,14 +719,45 @@ const TILE_N = { sched: '予定・メモ・タスク', shop: '買い物', food: 
 const TILE_DEF = Object.keys(TILE_N);
 IC.up = IC.up || P('<path d="M6 15l6-6 6 6"/>'); IC.down = IC.down || P('<path d="M6 9l6 6 6-6"/>');
 const tileOrder = () => { const r = get('health', 'cfg:order'), xs = r && Array.isArray(r.ids) ? r.ids.map(k => k === 'aitalk' ? 'bbs' : k).filter(k => TILE_N[k]) : []; return [...new Set([...xs, ...TILE_DEF])]; };
+/* よく使う順：アプリを開いた回数を、この端末の hm_use にだけ日ごとに数える（同期しない。30日より前は消す）。
+   並びは端末の hm_ordby（'own'＝自分の並び）で選び、cfg:order は書き換えない。回数が同じときは自分の並びの順。
+   見ている間に動かないよう、並びを決め直すのは、開いたとき・日が変わったとき・10分以上離れて戻ったとき・並びの画面を開いたときだけ */
+const USE_DAYS = 30;
+const useGet = () => { try { const u = JSON.parse(localStorage.getItem('hm_use') || '{}'); return u && typeof u.d === 'object' && u.d ? u : { d: {} }; } catch (e) { return { d: {} }; } };
+function useHit(k) {
+  if (!Object.prototype.hasOwnProperty.call(TILE_N, k)) return;
+  const u = useGet(), t = today(), old = addD(t, -USE_DAYS), day = u.d[t] || (u.d[t] = {});
+  day[k] = (+day[k] || 0) + 1; u.last = { k, at: Date.now() };
+  Object.keys(u.d).forEach(d => { if (d <= old) delete u.d[d]; });
+  try { localStorage.setItem('hm_use', JSON.stringify(u)); } catch (e) { }
+}
+function useSum() { const u = useGet(), old = addD(today(), -USE_DAYS), n = {}; Object.entries(u.d).forEach(([d, x]) => { if (d > old) Object.entries(x || {}).forEach(([k, v]) => { if (TILE_N[k]) n[k] = (n[k] || 0) + (+v || 0); }); }); return n; }
+const useOn = () => localStorage.getItem('hm_ordby') !== 'own';
+let USE_O = null;
+function useOrder(fix) {
+  const base = tileOrder(), key = today() + '|' + base.join();
+  if (fix || !USE_O || USE_O.key !== key) { const n = useSum(); USE_O = { key, ids: base.map((k, i) => [k, n[k] || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]) }; }
+  return USE_O.ids;
+}
+{
+  let pr = route(), hid = 0;
+  window.addEventListener('hashchange', () => { const r = route(); if (r !== pr) useHit(r); pr = r; });
+  // ウィジェットやリンクから直接開いたときも1回。読み直し（版の更新など）は数えない
+  const nv = typeof performance !== 'undefined' && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null, l = useGet().last;
+  if (!(nv && nv.type === 'reload') && !(l && l.k === pr && Date.now() - l.at < 30 * 60e3)) setTimeout(() => useHit(pr), 0);
+  // 別のアプリ（スケジュール・話者メモ）は、リンクを押したときに
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a) return; if (a.href.startsWith(SCHEDULE_URL)) useHit('sched'); else if (a.href.startsWith(SPEAKER_URL)) useHit('speaker'); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); return; } if (hid && Date.now() - hid > 10 * 60e3 && useOn()) { useOrder(1); if (route() === 'home' && $('#sheet').classList.contains('hidden')) softRender(); } hid = 0; });
+}
 function orderSheet() {
-  const ids = tileOrder(), n = ids.length;
-  openSheet(`<h2>カードの並び替え<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
-  <p class="muted" style="margin:0 0 10px;line-height:1.6">矢印で順番を入れかえます。並び順はほかの端末にも反映されます。</p>
+  const use = useOn(), ids = use ? useOrder(1) : tileOrder(), n = ids.length, c = use ? useSum() : {}, any = Object.keys(c).length;
+  openSheet(`<h2>カードの並び<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
+  <div class="seg" style="margin:0 0 10px" role="group" aria-label="カードの並び方">${[['use', 'よく使う順'], ['own', '自分の並び']].map(([v, l]) => `<button data-act="ordBy" data-v="${v}" class="${use === (v === 'use') ? 'on' : ''}" aria-pressed="${use === (v === 'use')}">${l}</button>`).join('')}</div>
+  <p class="muted" style="margin:0 0 10px;line-height:1.6">${use ? `${any ? `ここ${USE_DAYS}日で開いた回数が多い順です。` : '数えはじめたところです。アプリを開くと、よく使う物から順に上へ来ます。'}回数はこの端末の中だけで数えます。「自分の並び」はそのまま残っていて、いつでも戻せます。` : '矢印で順番を入れかえます。この並び順はほかの端末にも反映されます。'}</p>
   <div class="card ordl" style="margin:0">${ids.map((k, i) => `<div class="ordr"><span class="ordn num">${i + 1}</span><b>${esc(TILE_N[k])}</b>
-    <button class="icb" data-act="ordMv" data-k="${k}" data-d="-1" aria-label="${esc(TILE_N[k])}を上へ" ${i ? '' : 'disabled'}>${IC.up}</button>
-    <button class="icb" data-act="ordMv" data-k="${k}" data-d="1" aria-label="${esc(TILE_N[k])}を下へ" ${i < n - 1 ? '' : 'disabled'}>${IC.down}</button></div>`).join('')}</div>
-  <div class="row" style="margin-top:12px"><button class="btn" data-act="ordReset">はじめの並びにもどす</button></div>`);
+    ${use ? `<span class="muted num ordc">${c[k] ? c[k] + '回' : '—'}</span>` : `<button class="icb" data-act="ordMv" data-k="${k}" data-d="-1" aria-label="${esc(TILE_N[k])}を上へ" ${i ? '' : 'disabled'}>${IC.up}</button>
+    <button class="icb" data-act="ordMv" data-k="${k}" data-d="1" aria-label="${esc(TILE_N[k])}を下へ" ${i < n - 1 ? '' : 'disabled'}>${IC.down}</button>`}</div>`).join('')}</div>
+  <div class="row" style="margin-top:12px">${use ? (any ? '<button class="btn" data-act="useClr">回数を消して数え直す</button>' : '') : '<button class="btn" data-act="ordReset">はじめの並びにもどす</button>'}</div>`);
 }
 const HTABS = [['home', 'ホーム', 'house'], ['apps', 'アプリ', 'grid'], ['feed', 'ニュース', 'news']];
 // ホームのタブのカード（どれも押すまで中身を作らない）
@@ -785,10 +816,11 @@ VIEWS.home = () => {
   ];
   // 自分で決めた並び順にして、前半を左の列・後半を右の列に置く
   const byId = {}; T0.forEach(h => { const m = /data-r="([a-z]+)"/.exec(h); if (m) byId[m[1]] = h; });
-  const ord = tileOrder().filter(k => byId[k]), half = Math.ceil(ord.length / 2), L = ord.slice(0, half).map(k => byId[k]), R = ord.slice(half).map(k => byId[k]);
+  const ord = (useOn() ? useOrder() : tileOrder()).filter(k => byId[k]), half = Math.ceil(ord.length / 2), zig = useOn() && DASH_MQ && DASH_MQ.matches;   // よく使う順のPC（左右2列）は、左右の上から交互に置く
+  const L = ord.filter((k, i) => zig ? i % 2 === 0 : i < half).map(k => byId[k]), R = ord.filter((k, i) => zig ? i % 2 : i >= half).map(k => byId[k]);
   // タイルが奇数のときは、最後の1枚を横いっぱいにしてすき間を作らない（スマホ幅のみ効く）
   if ((L.length + R.length) % 2) R[R.length - 1] = R[R.length - 1].replace('class="tile ', 'class="tile wide ');
-  const DASH_HTML = `  <div class="hord" data-ht="apps"><button class="lnk" data-act="ordOpen">${IC.list || ''}カードの並び替え</button></div>
+  const DASH_HTML = `  <div class="hord" data-ht="apps"><button class="lnk" data-act="ordOpen">${IC.list || ''}${useOn() ? '並び：よく使う順' : 'カードの並び替え'}</button></div>
   <div class="dash">
     <div class="col" data-ht="apps">${L.join('')}</div>
     <div class="core" data-ht="home"><div class="orbwrap">
@@ -4731,7 +4763,9 @@ Object.assign(ACT, {
   rmWear: () => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', wear: rmCfg().wear === false }); render(); },
   rmFsea: () => { put('health', { ...rmCfg(), id: 'rm:cfg', t: 'rmcfg', fsea: rmCfg().fsea === false }); render(); },
   rmAlb: el => rmAlbSheet(el.dataset.w, +el.dataset.i),
-  ordOpen: () => orderSheet(),
+  ordOpen: () => { orderSheet(); if (useOn()) render(); },
+  ordBy: el => { if (el.dataset.v === 'own') localStorage.setItem('hm_ordby', 'own'); else localStorage.removeItem('hm_ordby'); orderSheet(); render(); },
+  useClr: () => { if (!confirm('開いた回数を消して、数え直しますか？（自分の並びは変わりません）')) return; localStorage.removeItem('hm_use'); orderSheet(); render(); toast('数え直します'); },
   ordMv: el => { const ids = tileOrder(), i = ids.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; put('health', { id: 'cfg:order', ids }); orderSheet(); render();
     const b = document.querySelector(`.ordl [data-k="${el.dataset.k}"][data-d="${el.dataset.d}"]`); if (b && !b.disabled) b.focus(); else { const o = document.querySelector(`.ordl [data-k="${el.dataset.k}"]:not([disabled])`); if (o) o.focus(); } },
   ordReset: () => { if (get('health', 'cfg:order')) del('health', 'cfg:order'); orderSheet(); render(); toast('はじめの並びにもどしました'); },
