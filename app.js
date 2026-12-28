@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261227h';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228a';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -345,7 +345,7 @@ const VIEWS = {};
 let after = null;
 // 20261222c PCの広い画面（3列）のときだけ、出発時刻・今日のまとめ・クイックアクションを中央の列（時計・天気の下）へ移す。スマホの並びは変えない
 const DASH_MQ = typeof matchMedia === 'function' ? matchMedia('(min-width:980px)') : null;
-function dashMove() { if (!DASH_MQ || !DASH_MQ.matches) return; const core = document.querySelector('#home .core'); if (!core) return; [...document.querySelectorAll('#depBox,#todBox,#quickBox')].forEach(e => { if (e.parentNode !== core) { e.classList.add('incore'); core.appendChild(e); } }); }
+function dashMove() { if (!DASH_MQ || !DASH_MQ.matches) return; const core = document.querySelector('#home .core'); if (!core) return; [...document.querySelectorAll('#depBox,#todBox,#quickBox')].forEach(e => { if (e.parentNode !== core && !e.closest('#hmore')) { e.classList.add('incore'); core.appendChild(e); } }); }
 try { DASH_MQ && DASH_MQ.addEventListener && DASH_MQ.addEventListener('change', () => { if (route() === 'home') render(); }); } catch (e) { }
 function render() {
   const r = route();
@@ -729,6 +729,23 @@ function orderSheet() {
   <div class="row" style="margin-top:12px"><button class="btn" data-act="ordReset">はじめの並びにもどす</button></div>`);
 }
 const HTABS = [['home', 'ホーム', 'house'], ['apps', 'アプリ', 'grid'], ['feed', 'ニュース', 'news']];
+// ホームのタブのカード（どれも押すまで中身を作らない）
+const homeW = () => {
+  const W = {
+    dep: () => { const h = depHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="depBox" data-ht="home">${h}</div>`; },
+    quick: () => `<div data-ht="home" id="quickBox">${quickHtml()}</div>`,
+    hq: () => hqHtml(),
+    search: () => `<a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>`,
+    review: () => pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '',
+    bk: () => `<div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>`,
+    wrem: () => `<div data-ht="home">${wremHtml()}</div>`,
+    dl: () => { const h = dlHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="dlBox" data-ht="home">${h}</div>`; },
+    anniv: () => `<div data-ht="home">${annivHtml()}</div>`,
+    dia: () => `<div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>`,
+    ...HX_W, ...HX2_W,
+  };
+  return W;
+};
 VIEWS.home = () => {
   loadWx(); loadNews('top'); loadNews('it'); loadDl(); loadTi(); loadDia(); rmLoadDiary(); syncBuyExp(); loadBk();
   if (pass && Date.now() - (BBS.got || 0) > 10 * 60e3) setTimeout(() => loadBbs(), 0);   // AI掲示板カードも10分ごとに読み直す
@@ -782,7 +799,7 @@ VIEWS.home = () => {
     </div></div>
     <div class="col" data-ht="apps">${R.join('')}</div>
   </div>`;
-  after = () => { tick(); updWx(); dlFix(); lookOn() ? blmMount() : haloMount(); S.hIn = 1; };   // hin：開いた最初の1回だけ、カードがふわっと出る 20261222c
+  after = () => { tick(); updWx(); dlFix(); lookOn() ? blmMount() : haloMount(); S.hIn = 1; hmCount(); };   // hin：開いた最初の1回だけ、カードがふわっと出る 20261222c
   const nite = niteOn();
   return `<section id="home" data-tab="${S.htab}" class="${nite ? 'nite' : ''}${S.hIn || lookOn() ? '' : ' hin'}"><div class="hbg"></div>${lookOn() ? '<div class="blm-stage" aria-hidden="true"></div>' : ''}
   <div class="htop"><div class="hello"><b>${greet()}</b><span>MY HOME${pass ? ' · ' + esc(locN(wxLoc(today()))) : ''}</span></div>
@@ -790,23 +807,12 @@ VIEWS.home = () => {
   ${lookOn() ? '<div class="blm-hero"><div class="blm-clk"><div class="dt num" id="odt"></div><div class="tm num" id="clk"></div><div class="nowx hidden" id="nowWx"></div><div id="blmDay" role="img"><i></i><p><small></small><small></small></p></div></div><button class="blm-hit" data-act="blmTap" aria-label="光を広げる"></button>' + gsHtml() + '</div>' : `<div class="gswrap" data-ht="home">${gsHtml()}</div>`}
   ${pass ? gasBanner() : ''}
   ${(() => {
-    const W = {
-      dep: () => { const h = depHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="depBox" data-ht="home">${h}</div>`; },
-      quick: () => `<div data-ht="home" id="quickBox">${quickHtml()}</div>`,
-      hq: () => hqHtml(),
-      search: () => `<a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>`,
-      review: () => pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '',
-      bk: () => `<div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>`,
-      wrem: () => `<div data-ht="home">${wremHtml()}</div>`,
-      dl: () => { const h = dlHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="dlBox" data-ht="home">${h}</div>`; },
-      anniv: () => `<div data-ht="home">${annivHtml()}</div>`,
-      dia: () => `<div class="dlbox" id="diaBox" data-ht="home">${diaInner()}</div>`,
-      ...HX_W, ...HX2_W,
-    };
+    const W = homeW(), c = widCfg();
+    if (hmOn()) return hmHtml(W, c, nite, DASH_HTML);   // 時間帯に合うカードだけ上に。残りは「もっと見る」 20261228a
     // 夜（21時〜5時）は、明日の準備・日記に関係しないものを1行にたたむ。押すと開く（並びは変えない） 20261222c
     const NF = ['wkend', 'ppl', 'anniv', 'places', 'log', 'fun', 'fixed', 'links', 'memo', 'wk', 'shift', 'focus', 'review', 'habit'];   // 夜は「まだ」の一覧で急かさない 20261222h
     if (nite) NF.forEach(k => { const f = W[k]; if (!f || (S.nfOpen || {})[k]) return; W[k] = () => { const h = f(); return h && !/class="hidden"/.test(h.slice(0, 80)) ? `<div class="dlbox hx0" data-ht="home"><button class="hx0l" data-act="nfOpen" data-v="${k}">${IC.moon || ''}<b>${esc((typeof WID_N !== 'undefined' && WID_N[k]) || HX_N[k] || '')}</b><span>夜はたたんでいます</span>${IC.right || ''}</button></div>` : h; }; });
-    const c = widCfg(), at = c.ids.indexOf('clock'), on = k => !c.hide.includes(k) && W[k];
+    const at = c.ids.indexOf('clock'), on = k => !c.hide.includes(k) && W[k];
     // 20261222c 中身がまだない（1行にたたんだ）カードは、まとめて隠す。データも並びも変えない。下のボタンで出せる
     let ufN = 0; const UF = ['ppl', 'places', 'anniv', 'fun', 'fixed', 'links', 'memo', 'log', 'focus'];
     if (!nite && !S.ufOpen) UF.forEach(k => { const f = W[k]; if (!f) return; W[k] = () => { const h = f(); if (h && /^<div class="dlbox[^"]*\bhx0\b/.test(h)) { ufN++; return h.replace('class="dlbox', 'class="dlbox ufold'); } return h; }; });
@@ -5949,6 +5955,7 @@ function hxPaint() {
   [['dlBig', dlBigHtml, ''], ['todBox', todHtml], ['wkBox', wkHtml], ['secBox', secHtml], ['wkendBox', wkendHtml], ['funBox', funHtml], ['wearBox', wearHtml]].forEach(([id, f]) => {
     const b = $('#' + id); if (!b) return; const h = f(); if (id === 'dlBig') { b.innerHTML = h; return; } hxFill(b, h);
   });
+  hmFix();
 }
 const HX_W = {
   dlbig: () => `<div id="dlBig" data-ht="home">${dlBigHtml()}</div>`,
@@ -5980,7 +5987,7 @@ function hxEditSheet(k) {
 const hxRe = () => { if (route() === 'home') render(); };
 Object.assign(ACT, {
   rmVid: a => rmVidOpen((a.dataset && a.dataset.k) || 'xmas'),
-  hxJump: a => { const id = { dep: 'depBox', habit: 'habitBox', memo: 'memoBox' }[a.dataset.v]; if (a.dataset.v === 'dep') { depSheet(addD(today(), 1)); return; } const b = id && $('#' + id); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+  hxJump: a => { const id = { dep: 'depBox', habit: 'habitBox', memo: 'memoBox' }[a.dataset.v]; if (a.dataset.v === 'dep') { depSheet(addD(today(), 1)); return; } const b = id && $('#' + id); hmShow(b); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   otsuX: () => { localStorage.setItem('hm_otsu', today()); hxRe(); toast('今日はとじました。明日また出ます'); },
   niteOff: () => { localStorage.setItem('hm_nite_skip', niteEve()); toast('今夜は夜モードをやめました。明日の21時からまた出ます'); hxRe(); },
   niteTog: () => { localStorage.removeItem('hm_nite_skip'); if (localStorage.getItem('hm_nite') === 'off') localStorage.removeItem('hm_nite'); else localStorage.setItem('hm_nite', 'off'); widSheet(); hxRe(); },
@@ -5993,7 +6000,7 @@ Object.assign(ACT, {
   focSave: () => { const u = ($('#focU').value || '').trim(); if (u && !/^https:\/\//.test(u)) { toast('https:// ではじまるアドレスを入れてください'); return; } if (u) put('health', { id: 'cfg:focus', t: 'hmcfg', url: u.slice(0, 300) }); else if (get('health', 'cfg:focus')) del('health', 'cfg:focus'); closeSheet(); hxRe(); toast('保存しました'); },
   bringTog: a => { const d = a.dataset.d, v = a.dataset.v, on = bringChk(d), nx = on.includes(v) ? on.filter(x => x !== v) : [...on, v]; localStorage.setItem('hm_bring', JSON.stringify({ d, on: nx })); const b = $('#wearBox'); if (b) b.innerHTML = wearHtml(); hxFill($('#todBox'), todHtml()); const nb = $('#niteBox'); if (nb) nb.outerHTML = niteHtml(); },
   // 出発の表示から持ち物チェックへ（服装・持ち物のカードを開いてそこまで動く）
-  bringGo: a => { const b = $('#wearBox'); S.wearOpen = a.dataset.v; if (!b) { toast('服装・持ち物のカードが非表示です（ホームの並び替え・表示で出せます）'); return; } hxFill(b, wearHtml()); try { b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } },
+  bringGo: a => { const b = $('#wearBox'); S.wearOpen = a.dataset.v; if (!b) { toast('服装・持ち物のカードが非表示です（ホームの並び替え・表示で出せます）'); return; } hxFill(b, wearHtml()); hmShow(b); try { b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } },
   todoAll: () => { S.todoAll = !S.todoAll; hxFill($('#habitBox'), habitHtml()); },
   tiRef: () => { loadTi(true); toast('運行情報を読み直しています'); },
   bringEdit: () => hxEditSheet('bring'),
@@ -6217,7 +6224,7 @@ async function loadShift(force) {
   } catch (e) { shErr = toMsg(e); errLog('バイト', shErr); }
   finally { shBusy = false; shPaint(); }
 }
-function shPaint() { ['shiftBox', 'shiftKk'].forEach(id => { const b = $('#' + id); if (!b) return; if (id === 'shiftBox') hxFill(b, shiftHtml()); else { b.innerHTML = shiftKkInner(); b.classList.toggle('hidden', !b.innerHTML); } }); }
+function shPaint() { ['shiftBox', 'shiftKk'].forEach(id => { const b = $('#' + id); if (!b) return; if (id === 'shiftBox') hxFill(b, shiftHtml()); else { b.innerHTML = shiftKkInner(); b.classList.toggle('hidden', !b.innerHTML); } }); hmFix(); }
 function shSum(m) {
   const c = shCfg(), xs = ((SHF && SHF.xs) || []).filter(x => x.d.slice(0, 7) === m);
   const hrs = xs.reduce((n, x) => n + (x.h != null ? Math.max(0, x.h - (x.h > 6 ? (+c.brk || 0) / 60 : 0)) : 0), 0), noH = xs.filter(x => x.h == null).length;
@@ -6393,8 +6400,14 @@ function dailyHtml() {
     ${r ? `<a class="secr" href="#food">${IC.chef || ''}<span><b>${esc(r.name)}</b><small class="muted">${r.min ? `${r.min}分・` : ''}${esc((r.tags || []).slice(0, 2).join('・'))}</small></span>${IC.right}</a>` : ''}
     ${k ? `<a class="secr" href="#kyoyo">${IC.book}<span><b>${esc(k.l)}：${esc(k.t)}</b><small class="muted">${esc(k.sub || '')}</small></span>${IC.right}</a>` : ''}</div>`;
 }
-const HX2_W = { daily: () => hxBox('dailyBox', dailyHtml()), today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
-const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み', ai: 'AI管制室（利用枠・担当作業）' };
+/* 今日の献立（料理の1週間の献立から、今日の分だけ） 20261228a */
+function mealHtml() {
+  let ms = [], ws = ''; try { ws = weekStart(); const all = planOf(ws).meals, w = pd(today()).getDay(); ms = all.map((m, i) => ({ m, i })).filter(x => x.m.d === w); } catch (e) { }
+  if (!ms.length) return ''; const o = eatOut();
+  return hxHead('chef', '今日の献立', '<a class="lnk" href="#food">1週間の献立 ›</a>') + `<div class="pad hxp">${ms.map(({ m, i }) => `<a class="secr" href="#food">${mealDone(ws, i) ? IC.check : IC.chef}<span><b>${esc(m.t)}：${esc((m.dish || [])[0] || m.q || '')}</b>${(m.dish || []).length > 1 ? `<small class="muted">${esc(m.dish.slice(1).join('・'))}</small>` : ''}</span>${IC.right}</a>`).join('')}${o ? `<div class="muted hxs">夜は「${esc(String(o.t).slice(0, 14))}」の予定があります</div>` : ''}</div>`;
+}
+const HX2_W = { meal: () => hxBox('mealBox', mealHtml()), daily: () => hxBox('dailyBox', dailyHtml()), today: () => hxBox('todBox', todHtml()), ppl: () => hxBox('pplBox', pplHtml()), places: () => hxBox('placesBox', placesHtml()), shift: () => { setTimeout(() => loadShift(), 0); return hxBox('shiftBox', shiftHtml()); } };
+const HX2_N = { daily: '料理・教養（日替わり）', today: '今日のまとめ（天気・電車・次の出発・予定）', ppl: '名前一覧（忘れないように）', places: '行きたい場所', shift: 'バイトの見込み', ai: 'AI管制室（利用枠・担当作業）', meal: '今日の献立' };
 Object.assign(ACT, {
   pplEdit: a => pplSheet(a.dataset.id),
   pplG: a => { S.pplg = a.dataset.v || ''; render(); },
@@ -6426,8 +6439,57 @@ Object.assign(ACT, {
 
 /* ===== ホームのウィジェットの並び（アプリのカードとは別。健康の 'cfg:wid' に { ids, hide } で同期） ===== */
 const WID_N = { clock: '時計・天気・運行情報', quick: 'クイックアクション', search: 'ホーム全体を検索', dl: '直近の締切（今日・今週）', dep: '出発時刻', review: '今週のまとめ（日曜）', bk: 'バックアップの注意', wrem: '体重のお知らせ', anniv: '記念日', dia: 'ふりかえり', hq: '今日のひとこと', ...HX_N, ...HX2_N };
-const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily', 'ai'];
+const WID_DEF = ['dlbig', 'dep', 'quick', 'hq', 'search', 'review', 'bk', 'wrem', 'dl', 'clock', 'anniv', 'dia', 'otsu', 'sec', 'wk', 'wear', 'wkend', 'fun', 'focus', 'memo', 'habit', 'links', 'log', 'fixed', 'ppl', 'places', 'shift', 'today', 'daily', 'ai', 'meal'];
 const widCfg = () => { const r = get('health', 'cfg:wid') || {}, xs = Array.isArray(r.ids) ? r.ids.filter(k => WID_N[k]) : []; return { ids: [...new Set([...(xs.length && !xs.includes('dlbig') ? ['dlbig'] : []), ...xs, ...WID_DEF])], hide: Array.isArray(r.hide) ? r.hide.filter(k => WID_N[k] && k !== 'clock') : [] }; };
+/* ===== ホームを「今」に絞る（20261228a） =====
+   時間帯に合うカードを5枚まで上に出し、残りは「もっと見る」に入れる。並び（cfg:wid の ids）と非表示（hide）は読むだけで、書き換えない。
+   中身のないカードは数えず、下の順に次のカードを出す。上に出した中の並びは、本人が決めた並びのまま。やめるときは端末の hm_slot='off' */
+const HM_N = 5;
+const HM_TX = { m: ['朝', '5〜11時'], d: ['昼', '11〜17時'], e: ['夕方', '17〜21時'], n: ['夜', '21〜5時'] };   // 区切りは dayTick の描き直しと同じ
+const hmBand = (n = new Date()) => { const h = n.getHours(); return h < 5 || h >= 21 ? 'n' : h < 11 ? 'm' : h < 17 ? 'd' : 'e'; };
+const HM_PIN = ['dlbig', 'review', 'bk', 'wrem', 'quick'];   // 急ぎの知らせとクイックアクションは、枚数に数えずいつも出す（中身がなければ何も出ない）
+const HM_SEL = {
+  m: ['dep', 'clock', 'shift', 'wear', 'today', 'dl', 'hq', 'habit', 'fun'],
+  d: ['dep', 'clock', 'dl', 'today', 'shift', 'memo', 'habit', 'hq'],
+  e: ['wkend', 'clock', 'meal', 'dl', 'shift', 'habit', 'otsu', 'dia', 'wear'],
+  n: ['dia', 'clock', 'wear', 'dep', 'dl', 'today', 'hq'],
+};
+const hmOn = () => localStorage.getItem('hm_slot') !== 'off';
+const hmHas = h => !!h && !/class="hidden"/.test(h.slice(0, 80)) && !/^<div[^>]*>\s*<\/div>$/.test(h);   // 何か出るか
+const hmFull = h => hmHas(h) && !/^<div class="dlbox[^"]*\bhx0\b/.test(h) && !/class="anv anv0"/.test(h.slice(0, 80));   // 1行だけの空のカードは、上の5枚に数えない
+const hmWork = d => !!((DL && DL.ev || []).some(e => e.d === d && shRe().test(e.t || '')) || (SHF && SHF.xs || []).some(x => x.d === d));
+// その時間に出す意味があるか（出発は乗る電車がある日だけ。朝と昼は今日の分だけ。バイトの見込みはバイトの日だけ）
+function hmFit(k, b, h) {
+  if (k === 'shift') return hmWork(today());
+  if (k === 'dl') return !niteOn();   // 夜モードでは締切カードは見出しだけになるので数えない（今日までの分は「おやすみ前の時間」に出る）
+  if (k === 'dep') { const p = depTarget(); return (b === 'n' || p.d === today()) && (!!p.tr || h.includes('data-act="depNo"')); }
+  return true;
+}
+function hmTop(get, c, b = hmBand()) {
+  const on = k => !c.hide.includes(k), pin = HM_PIN.filter(on);
+  try { if (on('focus') && focGet().end) pin.push('focus'); } catch (e) { }   // 動いているタイマー
+  try { const a = annivList()[0]; if (on('anniv') && a && a.n <= 3) pin.push('anniv'); } catch (e) { }   // 3日前からの記念日
+  const top = ['clock'];   // 時計・天気・運行情報はいつも出す
+  for (const k of HM_SEL[b]) { if (top.length >= HM_N) break; if (top.includes(k) || pin.includes(k) || !on(k)) continue; const h = get(k); if (hmFull(h) && hmFit(k, b, h)) top.push(k); }
+  return c.ids.filter(k => pin.includes(k) || top.includes(k));
+}
+const hmGet = W => { const M = {}; return k => k in M ? M[k] : (M[k] = W[k] ? W[k]() : ''); };
+const hmKey = c => `${today()}|${hmBand()}|${c.hide.join()}|${c.ids.join()}`;
+function hmHtml(W, c, nite, dash) {
+  const g = hmGet(W), key = hmKey(c), top = S.moreOpen && S.hmP && S.hmP.key === key ? S.hmP.top : hmTop(g, c);   // 開いている間は、カードが上と下で入れ替わらないように
+  S.hmP = { key, top };
+  const at = c.ids.indexOf('clock'), up = k => top.includes(k) && k !== 'clock', rest = c.ids.filter(k => !top.includes(k) && !c.hide.includes(k)), op = !!S.moreOpen;
+  return (nite ? niteHtml() : '') + c.ids.slice(0, at).filter(up).map(g).join('') + dash + c.ids.slice(at + 1).filter(up).map(g).join('')
+    + `<button class="hmbtn" id="hmBtn" data-ht="home" data-act="hmTog" aria-expanded="${op}" aria-controls="hmore"><b>${op ? 'たたむ' : 'もっと見る'}<span class="num" id="hmN"></span></b><small>いまは${HM_TX[hmBand()][0]}（${HM_TX[hmBand()][1]}）のカードを上に出しています</small>${IC.down}</button>
+    <div id="hmore" data-ht="home"${op ? '' : ' hidden'}>${rest.map(g).join('')}<div class="hord hwid"><button class="lnk" data-act="hmTog">たたむ</button></div></div>
+    <div class="hord hwid" data-ht="home"><button class="lnk" data-act="widOpen">${IC.list || ''}ホームの並び替え・表示</button></div>`;
+}
+function hmCount() { const m = $('#hmore'), n = $('#hmN'); if (!m || !n) return; const k = [...m.children].filter(e => !e.classList.contains('hord') && !e.classList.contains('hidden') && e.innerHTML.trim()).length; n.textContent = k ? `（ほか${k}枚）` : ''; }
+function hmSet(op) { S.moreOpen = op; const m = $('#hmore'), b = $('#hmBtn'); if (!m || !b) return; m.hidden = !op; b.setAttribute('aria-expanded', op); b.querySelector('b').firstChild.data = op ? 'たたむ' : 'もっと見る'; }
+const hmShow = e => { if (e && e.closest && e.closest('#hmore') && !S.moreOpen) hmSet(true); };   // ほかのカードから飛んできたとき
+let hmT = 0;
+// 予定などが届いて中身が変わったら、上に出すカードを選び直す
+function hmFix() { if (!hmOn() || route() !== 'home') return; clearTimeout(hmT); hmT = setTimeout(() => { if (route() !== 'home' || !$('#hmore') || !S.hmP) return; hmCount(); if (S.moreOpen) return; const c = widCfg(); if (hmTop(hmGet(homeW()), c).join() !== S.hmP.top.join()) bgRender(); }, 60); }
 function widSheet() {
   const c = widCfg(), n = c.ids.length;
   openSheet(`<h2>ホームの並び替え<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>
@@ -6436,6 +6498,7 @@ function widSheet() {
     ${k === 'clock' ? '<span class="muted" style="font-size:11px">常に表示</span>' : `<button class="lnk" data-act="widHide" data-k="${k}" aria-pressed="${!off}">${off ? '表示する' : '隠す'}</button>`}
     <button class="icb" data-act="widMv" data-k="${k}" data-d="-1" aria-label="${esc(WID_N[k])}を上へ" ${i ? '' : 'disabled'}>${IC.up}</button>
     <button class="icb" data-act="widMv" data-k="${k}" data-d="1" aria-label="${esc(WID_N[k])}を下へ" ${i < n - 1 ? '' : 'disabled'}>${IC.down}</button></div>`; }).join('')}</div>
+  <div class="card" style="margin:12px 0 0"><div class="pad"><div class="row" style="align-items:center"><b style="flex:1">時間帯で絞る</b><button class="btn sm" data-act="hmOff" aria-pressed="${hmOn()}">${hmOn() ? '全部出す' : '時間帯で絞る'}</button></div><p class="muted" style="margin:6px 0 0;font-size:12px;line-height:1.6">${hmOn() ? 'いまは、朝・昼・夕方・夜に合うカードを5枚まで上に出し、残りは「もっと見る」に入れています。上に出る中の順番は、上の並びのままです。' : 'いまは、表示にしたカードを全部出しています。'}隠したカードはどちらでも出ません。この端末だけの設定です。</p></div></div>
   <div class="card" style="margin:12px 0 0"><div class="pad"><div class="row" style="align-items:center"><b style="flex:1">夜モード（21時〜5時）</b><button class="btn sm" data-act="niteTog" aria-pressed="${localStorage.getItem('hm_nite') !== 'off'}">${localStorage.getItem('hm_nite') === 'off' ? 'オンにする' : 'オフにする'}</button></div><p class="muted" style="margin:6px 0 0;font-size:12px;line-height:1.6">夜は締切とニュースを小さくして、いちばん上に今日のまとめ・日記・よちりゅうの動画を出します。上の並びは変えません。ホームの「今夜はやめる」はその夜だけで、ずっと止めるときはここでオフにします。</p></div></div>
   <div class="row" style="margin-top:12px"><button class="btn" data-act="widReset">はじめの並びにもどす</button></div>`);
 }
@@ -6463,6 +6526,8 @@ Object.assign(ACT, {
   },
   quickWater: () => { const h = get('health', today()) || {}, n = (h.wa || 0) + 1; setHealth('wa', n); toast(`水を記録しました（今日 ${n}/${WA_GOAL}杯）`); },
   widOpen: () => widSheet(),
+  hmTog: () => { hmSet(!S.moreOpen); if (S.moreOpen) return; const b = $('#hmBtn'); if (b && b.getBoundingClientRect().top < 0 && b.scrollIntoView) b.scrollIntoView({ block: 'center' }); hmFix(); },
+  hmOff: () => { if (hmOn()) localStorage.setItem('hm_slot', 'off'); else localStorage.removeItem('hm_slot'); S.moreOpen = false; widSheet(); render(); },
   widMv: el => { const c = widCfg(), ids = c.ids, i = ids.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; put('health', { id: 'cfg:wid', ids, hide: c.hide }); widSheet(); render();
     const b = document.querySelector(`.widl [data-k="${el.dataset.k}"][data-d="${el.dataset.d}"]`); if (b && !b.disabled) b.focus(); },
   widHide: el => { const c = widCfg(), k = el.dataset.k, hide = c.hide.includes(k) ? c.hide.filter(x => x !== k) : [...c.hide, k]; put('health', { id: 'cfg:wid', ids: c.ids, hide }); widSheet(); render(); },
@@ -7994,23 +8059,45 @@ Object.assign(ACT, {
 document.addEventListener('input', e => { if (e.target && e.target.dataset.on === 'coq') { S.coq = e.target.value; clearTimeout(inT); inT = setTimeout(updCo, 200); } });
 
 /* ===== 新しい版が出ていたら読み直す（ホーム画面のアプリが古いページのまま再開されるのを防ぐ） ===== */
+// 20261228a 開くときは保存した分をすぐ出すので、新しい版は裏で受け取り、全部そろってから（sw.js）、手が止まったときに切り替える
+const HTML_V = (() => { try { return new URL(document.querySelector('script[src*="app.js"]').src).searchParams.get('v') || APP_VER; } catch (e) { return APP_VER; } })();
+const swCtl = () => { try { return navigator.serviceWorker.controller; } catch (e) { return null; } };
+const swVer = () => new Promise(ok => { const c = swCtl(); if (!c || typeof MessageChannel === 'undefined') { ok(''); return; } const m = new MessageChannel(), t = setTimeout(() => ok(''), 1500); m.port1.onmessage = e => { clearTimeout(t); ok(String(e.data || '')); }; c.postMessage('ver', [m.port2]); });
+const upWait = ms => new Promise(r => setTimeout(r, ms));
+let upBusy = 0, upTouch = 0;
+['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(k => window.addEventListener(k, () => { upTouch = Date.now(); }, { passive: true, capture: true }));
+const upIdle = () => document.visibilityState === 'visible' && Date.now() - upTouch > 4000 && !inBusy() && !inDirty().length && !(typeof MU !== 'undefined' && (MU.st === 1 || MU.st === 3));   // 書いている途中・音楽の途中では切り替えない
+async function upSwap(v) {
+  while (!upIdle()) await upWait(700);
+  // 同じ版への読み直しは1分に1回まで（読み直しが止まらなくなるのを防ぐ）
+  const last = JSON.parse(localStorage.getItem('hm_reload2') || '{}'); if (last.v === v && Date.now() - last.t < 60000) return;
+  localStorage.setItem('hm_reload2', JSON.stringify({ v, t: Date.now() }));
+  try { if (!(typeof BLM !== 'undefined' && BLM.locked)) sessionStorage.setItem('blm_open', Date.now()); sessionStorage.setItem('hm_upy', JSON.stringify({ t: Date.now(), y: window.scrollY || 0 })); } catch (e) { }   // もう一度ロックしない・見ていた場所へ戻す
+  // reload ではなく URL を変えて開き直す（端末のキャッシュに残った古いページを使わせない）
+  location.replace(location.pathname + '?u=' + encodeURIComponent(v) + location.hash);
+}
 async function checkVersion() {
+  if (upBusy) return; upBusy = 1;
   try {
-    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
-    const v = (await r.text()).trim();
-    if (!v || v === APP_VER) return;
-    // 同じ版への読み直しは1分に1回まで（読み直しが止まらなくなるのを防ぐ）
-    const last = JSON.parse(localStorage.getItem('hm_reload2') || '{}');
-    if (last.v === v && Date.now() - last.t < 60000) return;
-    localStorage.setItem('hm_reload2', JSON.stringify({ v, t: Date.now() }));
-    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
-    await Promise.all(regs.map(g => g.update().catch(() => { })));
-    // reload ではなく URL を変えて開き直す（端末のキャッシュに残った古いページを使わせない）
-    location.replace(location.pathname + '?u=' + encodeURIComponent(v) + location.hash);
-  } catch (e) { }
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : '';
+    if (!/^\d{8}\w{0,4}$/.test(v)) return;   // Wi-Fiのログイン画面などが返ってきたときは何もしない
+    if (v === APP_VER && HTML_V === APP_VER) { localStorage.removeItem('hm_up'); return; }
+    if (!swCtl()) { await upSwap(v); return; }   // 保存のしくみが動いていないときは、そのまま読み直せばネットの最新になる
+    const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update().catch(() => { });
+    for (let i = 0; i < 120; i++) { const s = await swVer(); if (s && (s === v || s > APP_VER)) { await upSwap(v); return; } await upWait(750); }   // 保存の入れ替えが終わるのを待つ（電波が弱ければ、終わったときの controllerchange でもう一度来る）
+    // 10分以上・3回試しても入れ替わらないときは、保存をやめてネットから読み直す（古い版のまま残さない）
+    let o = {}; try { o = JSON.parse(localStorage.getItem('hm_up') || '{}'); } catch (e) { } if (o.v !== v) o = { v, t0: Date.now(), n: 0 }; o.n++;
+    if (o.n >= 3 && Date.now() - o.t0 > 10 * 60e3 && Date.now() - (o.fb || 0) > 60 * 60e3) {
+      o.fb = Date.now(); localStorage.setItem('hm_up', JSON.stringify(o)); errLog('更新', `新しい版（${v}）を受け取れないので、読み直しました`);
+      if (reg) await reg.unregister().catch(() => { }); if (window.caches) await Promise.all((await caches.keys()).filter(k => k.startsWith('home-')).map(k => caches.delete(k)));
+      await upSwap(v); return;
+    }
+    localStorage.setItem('hm_up', JSON.stringify(o));
+  } catch (e) { } finally { upBusy = 0; }
 }
 // 20261222c 新しい版に入れ替わったあとは、ひと言だけ知らせる
 if (/[?&]u=/.test(location.search)) { setTimeout(() => { try { toast(`新しい版（${APP_VER}）になりました`); } catch (e) { } }, 1200); history.replaceState(null, '', location.pathname + location.hash); }
+function upBack() { try { const o = JSON.parse(sessionStorage.getItem('hm_upy') || 'null'); sessionStorage.removeItem('hm_upy'); if (o && o.y && Date.now() - o.t < 60e3) requestAnimationFrame(() => window.scrollTo(0, o.y)); } catch (e) { } }
 async function forceUpdate() {
   toast('最新の版を読み込んでいます…');
   try {
@@ -8023,6 +8110,8 @@ async function forceUpdate() {
 checkVersion();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
 setInterval(() => { if (document.visibilityState === 'visible') checkVersion(); }, 30 * 60e3);   // 開いたままの画面も古い版のまま残さない
+window.addEventListener('online', () => checkVersion());
+try { navigator.serviceWorker.addEventListener('controllerchange', () => checkVersion()); } catch (e) { }
 
 /* ===== 起動 ===== */
 $('#loginBtn').onclick = doLogin;
@@ -8065,7 +8154,7 @@ let hkWait = 0;
 function start() {
   $('#app').classList.remove('hidden');
   if (started) { render(); return; }
-  started = true; render();
+  started = true; render(); upBack();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') rmBgmStop(); else if (route() === 'room') rmBgmArm(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); loadWx(); loadDl(); loadTi(Date.now() - tiWait < 10 * 60e3); loadDia(); dayBack();
     if (Date.now() - tiWait < 10 * 60e3) { tiWait = 0; [3e3, 8e3].forEach(ms => setTimeout(() => loadTi(true), ms)); }
@@ -9007,7 +9096,7 @@ animeInit();   // アニメの一覧と放送時間（anime.js）
 afxInit();   // アプリのアイコンの色と光（appfx.js）
 if (pass || localOnly) { start(); if (pass) { setSync('wait'); sync(); } }
 else showLogin();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
 
 /* ロック画面に出す「次にやること」1つ：今日の出発 → このあとの予定 → 今日の締切。人前モードでは名前を出さない */
 function blmNext() {
