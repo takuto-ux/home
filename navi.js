@@ -32,7 +32,6 @@ const mpTx = p => p.tx || (mpLL(p) ? `${p.lat.toFixed(6)},${p.lng.toFixed(6)}` :
 const mpGU = (p, m, nav) => 'https://www.google.com/maps/dir/?api=1' + (MP.from ? '&origin=' + encodeURIComponent(mpTx(MP.from)) : '') + '&destination=' + encodeURIComponent(mpTx(p)) + '&travelmode=' + MP_M[m].g + (nav && !MP.from && m !== 'train' ? '&dir_action=navigate' : '');
 const mpGApp = (p, m) => 'comgooglemaps://?' + (MP.from ? 'saddr=' + encodeURIComponent(mpTx(MP.from)) + '&' : '') + 'daddr=' + encodeURIComponent(mpTx(p)) + '&directionsmode=' + MP_M[m].g;
 const mpAU = (p, m) => 'https://maps.apple.com/directions?' + (MP.from ? 'source=' + encodeURIComponent(mpTx(MP.from)) + '&' : '') + 'destination=' + encodeURIComponent(mpTx(p)) + '&mode=' + MP_M[m].a;
-const mpSrch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 
 /* ===== 旅行・いまどこ に登録した場所 ===== */
 /* 位置が「住所のだいたいの場所」や未登録のとき（住所でさがした結果も）は、ナビには座標ではなく名前と住所を渡す（ちがう所へ案内しないため） */
@@ -122,11 +121,24 @@ function mpNoS(auto) {
   openSheet(`<h2>Googleマップが開かないとき<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><p class="muted" id="mpNoT" style="margin:0 0 12px;line-height:1.7">${auto ? '「開きますか？」と出ていたら「開く」を押してください。' : ''}Googleマップのアプリが入っていないときは、下から選べます。</p>
     <div class="mpno">${mpA(mpAU(t, m), `${IC.map}iPhoneのマップで開く`, 'btn pri')}${mpA(mpGU(t, m, 1), `${IC.ext}ブラウザで開く`, 'btn')}</div>`);
 }
-function mpAppChk() {
+function mpAppChk(show = () => mpNoS(1)) {
+  const r0 = route();
   let left = 0; const end = () => { document.removeEventListener('visibilitychange', h); window.removeEventListener('pagehide', h2); }, h2 = () => { left = 1; end(); }, h = () => { if (document.visibilityState !== 'hidden') return; if ($('#mpNoT')) closeSheet(); h2(); };
   document.addEventListener('visibilitychange', h); window.addEventListener('pagehide', h2); clearTimeout(MP.tm);
-  MP.tm = setTimeout(() => { if (left || document.visibilityState === 'hidden' || route() !== 'navi' || !$('#sheet').classList.contains('hidden')) { end(); return; } mpNoS(1); }, 3000);
+  MP.tm = setTimeout(() => { if (left || document.visibilityState === 'hidden' || route() !== r0 || !$('#sheet').classList.contains('hidden')) { end(); return; } show(); }, 3000);
 }
+/* 旅行などの「Googleマップで開く」。iPhone・iPad ではアプリで開く（使う所：app.js の gmLink）
+   - 保存したリンクがないとき・Googleマップの「検索」のリンクのとき：アプリに同じ言葉を渡す
+   - そのほかの google.com/maps のリンク：公式の決まりどおり、頭だけ comgooglemapsurl に替える（中身は変えない）
+   - maps.app.goo.gl などの短い共有リンク：アプリ用の形が決まっていないので、ちがう場所を開かないよう、そのまま開く */
+function gmApp(p) {
+  const u = safeUrl(p.gmap); if (!u) { const q = p.name ? [p.name, p.addr].filter(Boolean).join(' ') : p.lat != null ? p.lat + ',' + p.lng : ''; return q && 'comgooglemaps://?q=' + encodeURIComponent(q); }
+  try { const x = new URL(u), h = x.hostname, q = x.searchParams; if (x.username || x.port || !(/^maps\.google\.(com|co\.jp)$/.test(h) || /^(www\.)?google\.(com|co\.jp)$/.test(h) && x.pathname.startsWith('/maps'))) return '';
+    if (/^\/maps\/search\/?$/.test(x.pathname) && q.get('api') === '1' && q.get('query') && !q.get('query_place_id')) return 'comgooglemaps://?q=' + encodeURIComponent(q.get('query'));
+    return u.replace(/^https?:/i, 'comgooglemapsurl:'); } catch (e) { return ''; }
+}
+const gmLink = p => { const w = gmap(p), a = mpIos() ? gmApp(p) : ''; return a ? `href="${esc(a)}" data-gmapp="${esc(w)}"` : `href="${esc(w)}" target="_blank" rel="noopener"`; };
+const gmNoS = w => openSheet(`<h2>Googleマップが開かないとき<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><p class="muted" id="mpNoT" style="margin:0 0 12px;line-height:1.7">「開きますか？」と出ていたら「開く」を押してください。Googleマップのアプリが入っていないときは、ブラウザで開けます。</p><div class="mpno"><a class="btn pri" href="${esc(w)}" target="_blank" rel="noopener">${IC.ext}ブラウザで開く</a></div>`);
 function mpIn() {
   const fr = MP.tg === 'from', none = !MP.to && !fr;
   return `<form class="mpf" id="mpForm" role="search"><label class="mpq">${IC.search}<input id="mpQ" type="search" value="${esc(MP.q)}" placeholder="${fr ? '出発地（駅・店・住所）' : '行き先（駅・店・住所）'}" aria-label="${fr ? '出発地をさがす' : '行き先をさがす'}" enterkeyhint="search" autocomplete="off" maxlength="100"></label><button class="btn pri" type="submit">さがす</button></form>
@@ -244,6 +256,7 @@ function naviInit() {
   document.addEventListener('submit', e => { const f = e.target; if (f.id === 'mpForm') { e.preventDefault(); const i = $('#mpQ'); if (i) { MP.q = i.value; i.blur(); } mpFind(MP.q); } else if (f.id === 'mpSaveF') { e.preventDefault(); mpSaveDo(f); } });
   document.addEventListener('input', e => { if (e.target.id === 'mpQ') MP.q = e.target.value; else if (e.target.id === 'mpTvQ') { MP.tvq = e.target.value; const l = $('#mpTvL'); if (l) l.innerHTML = mpTvL(); } });
   document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('[data-mpgo],[data-mpapp]'); if (a && a.hasAttribute('data-mpapp')) { mpAppChk(); return; } if (a && navigator.onLine === false) { e.preventDefault(); toast('インターネットにつながっていません'); } });
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('[data-gmapp]'); if (a) mpAppChk(() => gmNoS(a.dataset.gmapp)); }, true);   // 地図の吹き出しの中のボタンは、ふつうの受け方では届かないので先に受ける
   // 画面を離れたら位置を止める。別のアプリから戻ったときは、使っていたときだけ続ける
   const off = () => { if (route() !== 'navi' && MP.wid != null) { mpGeoStop(); MP.drv = 0; MP.ps = 0; } }; window.addEventListener('hashchange', off);
   let was = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { was = MP.wid != null ? 1 : 0; if (was) mpGeoStop(); } else if (was && route() === 'navi' && !pubOn()) { was = 0; mpGeoStart(1); } });

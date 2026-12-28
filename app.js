@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228m';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -2659,12 +2659,12 @@ VIEWS.travel = () => {
     <div class="pn">${esc(p.name)}</div>${p.addr ? `<div class="pm">${IC.pin.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${esc(p.addr)}</div>` : ''}
     ${memoText(p) ? `<div class="pm">${esc(memoText(p))}</div>` : ''}
     ${(p.tags || []).length ? `<div class="row" style="gap:4px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="pa"><a class="btn sm pri" href="${esc(gmap(p))}" target="_blank" rel="noopener">${IC.map}Googleマップで開く</a><a class="btn sm" href="#navi?to=${encodeURIComponent(p.id)}">${IC.nav}行き方</a>${p.went ? `<button class="btn sm" data-act="tvUnwent" data-id="${esc(p.id)}">行ったを取り消す</button>` : `<button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button>`}${postBtn(p)}${siteBtn(p)}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
+    <div class="pa"><a class="btn sm pri" ${gmLink(p)}>${IC.map}Googleマップで開く</a><a class="btn sm" href="#navi?to=${encodeURIComponent(p.id)}">${IC.nav}行き方</a>${p.went ? `<button class="btn sm" data-act="tvUnwent" data-id="${esc(p.id)}">行ったを取り消す</button>` : `<button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button>`}${postBtn(p)}${siteBtn(p)}<button class="btn sm" data-act="editPlace" data-id="${esc(p.id)}">${IC.edit}編集</button></div></div></div>`; };
   const line = p => { const c = tcat(p.cat), g = plabel(p); return `<div class="pl" style="--cc:${c.c}"><div class="cd">${IC[g.i] || IC[c.i]}</div><div class="m" data-act="editPlace" data-id="${esc(p.id)}" style="cursor:pointer"><div class="pn">${esc(p.name)}</div>
     <div class="row" style="gap:6px;margin-top:2px">${lstBadge(p)}<span class="muted">${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}</span>${dist(p)}</div></div>
     ${postOf(p) ? `<a class="icb" style="color:#d6336c" href="${esc(postOf(p))}" target="_blank" rel="noopener" aria-label="投稿を見る">${IC.ig}</a>` : ''}
     ${safeUrl(p.url) ? `<a class="icb" style="color:var(--acc)" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="公式サイト">${IC.ext}</a>` : ''}
-    <a class="icb" style="color:var(--acc)" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a></div>`; };
+    <a class="icb" style="color:var(--acc)" ${gmLink(p)} aria-label="Googleマップで開く">${IC.map}</a></div>`; };
   let body = '';
   if (T.view === 'map') { after = drawMap; const np = ps.filter(p => p.lat == null).length;
     body = `<div class="mapn muted">${ps.length - np}か所をピンで表示${np ? `（位置が未登録の${np}か所は下の一覧だけ）` : ''}。行きたい場所は番号つきのピンで、下の一覧の番号と同じです。ピンや一覧をタップすると名前と種類が出ます。</div><div id="map"></div>`
@@ -2672,7 +2672,7 @@ VIEWS.travel = () => {
         const sort = T.near ? '' : '<button class="lnk" data-act="near">近い順に並べる</button>';
         const pin = p => { const c = tcat(p.cat), n = N[p.id]; return `<div class="pl wp" style="--cc:${c.c}"><div class="wpn${n ? '' : ' no'}" aria-hidden="true">${n || '—'}</div><button class="m" data-act="pinGo" data-id="${esc(p.id)}" aria-label="${esc(p.name)}${n ? `（ピン${n}）を地図で見る` : 'の位置を登録する'}"><div class="pn">${esc(p.name)}</div>
           <div class="row" style="gap:6px;margin-top:2px"><span class="muted">${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))}${p.pref ? ' · ' + PREF_NAMES[p.pref] : ''}${n ? '' : ' · 位置が未登録'}</span>${dist(p)}</div></button>
-          <a class="icb" style="color:var(--acc)" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a></div>`; };
+          <a class="icb" style="color:var(--acc)" ${gmLink(p)} aria-label="Googleマップで開く">${IC.map}</a></div>`; };
         return (W.length ? `<div class="sec"><h3>行きたい場所のピン（${W.length}）</h3>${sort}</div><div class="card">${W.map(pin).join('')}</div>` : (T.list !== 'reg' ? `<div class="sec"><h3>行きたい場所のピン</h3></div><div class="card"><div class="empty">${T.list === 'all' && !all.some(p => p.list === 'want') ? '行きたい場所を追加すると、番号つきのピンで出ます' : '条件に合う行きたい場所がありません'}</div></div>` : ''))
           + (R.length ? `<div class="sec"><h3>行きつけ（${R.length}）</h3>${W.length ? '' : sort}</div><div class="card">${R.map(line).join('')}</div>` : ''); })(); }
   else if (T.view === 'jp') { after = drawJapan; body = `<div class="card jp"><div id="jpMap" class="empty">地図を読み込み中…</div><div class="lg"><span><i style="background:#0b7a52"></i>行きつけあり</span><span><i style="background:#c5d800"></i>行きたいだけ</span><span><i style="background:var(--line)"></i>まだなし</span><span>濃いほど件数が多い</span></div></div>`; }
@@ -2716,7 +2716,7 @@ async function drawMap() {
       : L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 2, fillColor: c.c, fillOpacity: .95 });
     LMK[p.id] = mk;
     mk.addTo(LMAP)
-      .bindPopup(`${n ? `<b class="num">${n}.</b> ` : ''}<b>${esc(p.name)}</b><br>${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><button class="mpd" data-pid="${esc(p.id)}">詳細を見る</button> ・ <a href="${esc(gmap(p))}" target="_blank" rel="noopener">Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
+      .bindPopup(`${n ? `<b class="num">${n}.</b> ` : ''}<b>${esc(p.name)}</b><br>${esc(glabel(p) === c.k ? c.k : c.k + '・' + glabel(p))} · ${p.list === 'reg' ? '行きつけ' : '行きたい'}<br><button class="mpd" data-pid="${esc(p.id)}">詳細を見る</button> ・ <a ${gmLink(p)}>Googleマップで開く</a>${postOf(p) ? ` ・ <a href="${esc(postOf(p))}" target="_blank" rel="noopener">投稿</a>` : ''}${safeUrl(p.url) ? ` ・ <a href="${esc(p.url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}`);
     pts.push([p.lat, p.lng]);
   });
   LMAP.on('popupopen', ev => { const b = ev.popup.getElement() && ev.popup.getElement().querySelector('.mpd'); if (b) b.onclick = () => placeSheet(b.dataset.pid); });
@@ -6202,7 +6202,7 @@ function placesHtml() {
   const side = `<a class="lnk" href="#travel">地図 ›</a>`;
   if (!all.length) return hxEmpty('map', '行きたい場所', '旅行の「行きたい」に入れるとここに出ます', '#travel');
   return hxHead('map', '行きたい場所', side) + `<div class="pad hxp"><div class="muted hxs">行きたい ${want.length}か所・行った ${went}か所${S.tv && S.tv.near ? '（近い順）' : '（新しい順）'}</div>
-    ${xs.map(p => `<div class="plr"><span class="memt"><b>${esc(p.name)}</b><span class="muted">${esc([tcat(p.cat).k, p.pref ? PREF_NAMES[p.pref] : ''].filter(Boolean).join(' · '))}</span></span><a class="icb" href="${esc(gmap(p))}" target="_blank" rel="noopener" aria-label="Googleマップで開く">${IC.map}</a><button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button></div>`).join('') || '<div class="muted hxs">行きたい場所はすべて行きました。</div>'}
+    ${xs.map(p => `<div class="plr"><span class="memt"><b>${esc(p.name)}</b><span class="muted">${esc([tcat(p.cat).k, p.pref ? PREF_NAMES[p.pref] : ''].filter(Boolean).join(' · '))}</span></span><a class="icb" ${gmLink(p)} aria-label="Googleマップで開く">${IC.map}</a><button class="btn sm" data-act="tvWent" data-id="${esc(p.id)}">${IC.check}行った</button></div>`).join('') || '<div class="muted hxs">行きたい場所はすべて行きました。</div>'}
     <div class="row hxbtn"><a class="btn sm" href="#travel">${IC.map}地図で見る</a></div></div>`;
 }
 
