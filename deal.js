@@ -5,7 +5,7 @@
    - 記録は料理データ（food）：t:'tk'（特売）、t:'tks'（いつもの店）、'sw:週:番号'（献立の入れ替え。消すと元の献立に戻る）
    - 献立の入れ替えは tkPlan() が planOf() の中で重ねる。data.js の献立は書き換えない。買い物リストの量も入れ替えに合わせて数え直す
    - 値段は、単位と税の書き方がそろうものだけ比べる。そろわないときは「比べられない」と出す
-   - 近くのスーパーは、押したときだけ現在地を取り、100mほどに丸めて OpenStreetMap の検索サーバーに聞く。現在地は保存も同期もしない
+   - 近くのスーパーは、押したときだけ現在地を取り、約1kmに丸めて OpenStreetMap の検索サーバーに聞く（丸めた分だけ広く聞き、距離は端末の中で計算する）。現在地は保存も同期もしない
    - このファイルは公開されるので、本人の店・住所・値段は書かない */
 
 /* ----- 食材の名前をそろえる ----- */
@@ -261,10 +261,10 @@ function tkShopHtml() {
   const near = N.busy ? '<div class="empty">近くのスーパーを探しています…</div>' : N.err ? `<div class="tkerr"><b>${esc(N.err)}</b>${tkStaSel()}</div>`
     : N.xs ? `<div class="bg2">${esc(N.lab)}から近い順（${N.r / 1000}km以内・${N.xs.length}件）</div>${N.xs.length ? N.xs.slice(0, S.tkNrAll ? 60 : 8).map(x => `<div class="tkst"><span class="tkm"><b>${esc(x.nm)}</b><small>約${x.km < .975 ? Math.max(50, Math.round(x.km * 20) * 50) + 'm' : x.km.toFixed(1) + 'km'}</small></span><span class="tksb">${tkOut(tkTok(x.q), 'トクバイで探す')}${has(x.nm) ? '<span class="tag pl">いつもの店</span>' : `<button class="btn sm pri" data-act="tkFav" data-n="${esc(x.nm)}" data-q="${esc(x.q)}">いつもの店にする</button>`}</span></div>`).join('') : '<div class="empty">この範囲には見つかりませんでした</div>'}
       <div class="tkst row">${N.xs.length > 8 && !S.tkNrAll ? `<button class="btn sm" data-act="tkNrAll">ほかの${N.xs.length - 8}件も見る</button>` : ''}${N.r < 8000 ? '<button class="btn sm" data-act="tkWide">8kmまで広げる</button>' : ''}${tkOut(`https://www.shufoo.net/pntweb/shopListMap/${N.lng}/${N.lat}/?type=all`, 'Shufoo!の地図で見る')}<button class="lnk" data-act="tkNrX">閉じる</button></div>
-      <p class="tkmix">店の情報は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap の協力者</a>。載っていない店や、もう閉まった店もあります（ドラッグストアは出していません）。「Shufoo!の地図で見る」を押すと、だいたいの位置がShufoo!にも伝わります。</p>` : '';
+      <p class="tkmix">店の情報は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap の協力者</a>。載っていない店や、もう閉まった店もあります（ドラッグストアは出していません）。「Shufoo!の地図で見る」を押すと、同じ約1kmに丸めた位置がShufoo!にも伝わります。</p>` : '';
   return `<div class="sec"><h3>${IC.pin}いつもの店</h3><button class="lnk" data-act="tkShopEd">店を手で足す</button></div>
   <div class="card">${L.map(s => `<div class="tkst"><span class="tkm"><b>${esc(s.nm)}</b>${s.url ? '' : '<small>トクバイで店名を探します</small>'}</span><span class="tksb">${tkOut(safeUrl(s.url) || tkTok(s.q || s.nm), s.url ? '店のページ' : 'トクバイで探す')}<button class="icb" data-act="tkShopEd" data-id="${esc(s.id)}" aria-label="${esc(s.nm)}を直す">${IC.edit}</button></span></div>`).join('') || (N.xs || N.busy ? '' : '<div class="empty">よく行くスーパーを入れておくと、チラシをすぐ開けます</div>')}
-    <div class="tkst row"><button class="btn pri" data-act="tkNear">${IC.nav}現在地から近くのスーパーを探す</button><p class="tknt">押したときだけ、だいたいの現在地（100mほどに丸めた位置）を、OpenStreetMapのデータを使う外部の検索サーバー（ovp.dresel.systems、つながらないときは overpass.private.coffee）に送ります。MY HOMEには残しません。</p></div>${near}
+    <div class="tkst row"><button class="btn pri" data-act="tkNear">${IC.nav}現在地から近くのスーパーを探す</button><p class="tknt">押したときだけ、約1kmに丸めたおおまかな位置だけを、OpenStreetMapのデータを使う外部の検索サーバー（ovp.dresel.systems、つながらないときは overpass.private.coffee）に送ります。くわしい現在地は、近い順に並べるためにこの端末の中だけで使い、どこにも残しません。</p></div>${near}
     <div class="tkst row">${tkOut('https://tokubai.co.jp/search_index', 'トクバイで見る')}${tkOut('https://www.shufoo.net/', 'Shufoo!で探す')}</div></div>`;
 }
 const tkStaSel = () => `<label class="f"><span>駅の近くで探す</span><select data-tksta><option value="">駅を選ぶ</option>${Object.keys(STA).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>`;
@@ -336,8 +336,9 @@ function tkNearList(els, la, ln) {
   const out = []; L.forEach(x => { if (!out.some(y => norm(y.nm) === norm(x.nm) && geoKm(x.la, x.ln, y.la, y.ln) < .3)) out.push(x); }); return out.map(({ nm, km, la, ln }) => { const s = geoNear(la, ln); return { nm, km, q: /店$/.test(nm) || !s || s.d > 8 ? nm : `${nm} ${s.n}` }; });   // 支店名のない店は、いちばん近い駅の名前を添えてトクバイで探す（店名だけでは全国の店が出る）
 }
 async function tkFind(la, ln, lab, r) {
-  const k = S.tkNk = (S.tkNk || 0) + 1, lat = +(+la).toFixed(3), lng = +(+ln).toFixed(3); S.tkNrAll = 0; S.tkNr = { busy: 1 }; tkRe();
-  try { const xs = tkNearList(await tkOsm(lat, lng, r), la, ln); if (S.tkNk === k) S.tkNr = { xs, lab, r, lat, lng }; }
+  const k = S.tkNk = (S.tkNk || 0) + 1, lat = +(+la).toFixed(2), lng = +(+ln).toFixed(2);   // 外へ出すのは約1kmに丸めた位置だけ。本当の位置（la・ln）は、この中で距離を計算したら捨てる
+  S.tkNrAll = 0; S.tkNr = { busy: 1 }; tkRe();
+  try { const xs = tkNearList(await tkOsm(lat, lng, r + 800), la, ln).filter(x => x.km <= r / 1000); if (S.tkNk === k) S.tkNr = { xs, lab, r, lat, lng }; }
   catch (e) { if (S.tkNk === k) S.tkNr = { err: navigator.onLine === false ? 'インターネットにつながっていません' : '店を探すサーバーが混んでいるようです。少し待って、もう一度押してください', lat, lng, lab }; }
   if (S.tkNk === k) tkRe();
 }
