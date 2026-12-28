@@ -21,6 +21,9 @@ const mpKm = d => d < 0.995 ? `${Math.max(10, Math.round(d * 100) * 10)}m` : d <
 const mpMin = s => { const m = Math.max(1, Math.round(s / 60)), h = Math.floor(m / 60); return h ? `${h}時間${m % 60 ? m % 60 + '分' : ''}` : `${m}分`; };
 const mpLL = p => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
 const mpO = () => MP.from || (MP.me ? { n: '現在地', lat: MP.me.lat, lng: MP.me.lng, me: 1 } : null);
+/* 自分の居場所（現在地・自宅・学校）は、本人が「線を出す」を選んだときだけ、約100mに丸めて道のサービスへ送る。選んだことは端末の hm_navi_ln（1・0）にだけ残す */
+const mpLn = () => { try { return localStorage.getItem('hm_navi_ln') || ''; } catch (e) { return ''; } };
+const mpOwn = p => !!p && !!(p.me || p.key);
 /* 更新の自動の入れ替えを待たせる（行き先を選んでいる途中で画面が読み直されないように） */
 const mpKeep = () => route() === 'navi' && !!(MP.to || MP.wid != null);
 
@@ -50,7 +53,7 @@ function mpLocal(q) {   // 端末の中だけで分かるもの：旅行に保�
 }
 async function mpFind(q) {
   q = String(q || '').replace(/[\s　]+/g, ' ').trim().slice(0, 100); MP.q = q; MP.rq = q; if (!q) { MP.res = null; mpPaint(); return; }
-  const n = ++MP.seq, loc = mpLocal(q), b = MP.me ? [Math.round(MP.me.lat * 10) / 10, Math.round(MP.me.lng * 10) / 10] : null, key = 'q:' + q + (b || ''); let web = MP.cache.get(key), er = '';
+  const n = ++MP.seq, loc = mpLocal(q), b = MP.me && mpLn() === '1' ? [Math.round(MP.me.lat * 10) / 10, Math.round(MP.me.lng * 10) / 10] : null, key = 'q:' + q + (b || ''); let web = MP.cache.get(key), er = '';
   MP.res = loc; MP.busy = 1; mpPaint();
   if (!web) {
     web = []; let okN = 0; const sub = [];   // sub：出入口・階など細かいもの。ほかに候補があれば出さない
@@ -94,9 +97,9 @@ function mpPos(pos) {
 async function mpRoute(force) {
   const o = mpO(), d = MP.to, M = MP_M[MP.mode], n = ++MP.rn; MP.rt = null; MP.rs = '';
   if (!d) { mpDraw(); return; }
-  if (!mpLL(d)) MP.rs = 'nopos'; else if (!o) MP.rs = 'noorg'; else if (!mpLL(o)) MP.rs = 'nopos'; else if (!M.o) MP.rs = 'train'; else if (km(o, d) > M.mx) MP.rs = 'far'; else if (navigator.onLine === false) MP.rs = 'off';
+  if (!mpLL(d)) MP.rs = 'nopos'; else if (!o) MP.rs = 'noorg'; else if (!mpLL(o)) MP.rs = 'nopos'; else if (!M.o) MP.rs = 'train'; else if (km(o, d) > M.mx) MP.rs = 'far'; else if (navigator.onLine === false) MP.rs = 'off'; else if ((mpOwn(o) || mpOwn(d)) && mpLn() !== '1') MP.rs = mpLn() ? 'nosend' : 'ask';
   if (MP.rs) { mpPaint(); mpDraw(); return; }
-  const f = p => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`, u = `https://routing.openstreetmap.de/${M.o}/${f(o)};${f(d)}?overview=${km(o, d) > 60 ? 'simplified' : 'full'}&geometries=geojson`;
+  const f = p => { const n = mpOwn(p) ? 3 : 5; return `${p.lng.toFixed(n)},${p.lat.toFixed(n)}`; }, u = `https://routing.openstreetmap.de/${M.o}/${f(o)};${f(d)}?overview=${km(o, d) > 60 ? 'simplified' : 'full'}&geometries=geojson`;
   let r = !force && MP.cache.get(u); MP.rs = 'wait'; mpPaint(); mpDraw();
   if (!r) {
     const w = 1100 - (Date.now() - MP.at); if (w > 0) { await wait(w); if (n !== MP.rn) return; } MP.at = Date.now();
@@ -131,7 +134,7 @@ function mpPan() {
   const t = MP.to; if (!t) return ''; const M = MP_M[MP.mode], o = mpO(), R = MP.rt, S1 = MP.rs, sd = o && mpLL(o) && mpLL(t) ? km(o, t) : null;
   const sum = S1 === 'ok' ? `<b class="num">${mpMin(R.s)}</b><span class="num">${mpKm(R.km)}</span><small>${MP.mode === 'car' ? '目安です。信号や渋滞で、実際はもっとかかります' : '目安です'}</small>`
     : S1 === 'wait' ? '<span>道をさがしています…</span>'
-    : `${sd != null ? `<span class="num">直線で${mpKm(sd)}</span>` : ''}<small>${{ nopos: '地図での位置が分からないので、線は出せません。下のボタンはそのまま使えます', noorg: '「現在地を使う」を押すと、地図に線と時間が出ます', train: '電車の時刻と乗り換えは、下のボタンで見られます', far: `${M.n}には遠いので、線は出していません`, off: 'インターネットにつながっていないので、線は出せません', none: `${M.n}で行ける道が見つかりませんでした`, err: '道のサービスにつながりませんでした' }[S1] || ''}</small>${S1 === 'err' || S1 === 'off' ? '<button class="lnk" data-act="mpAgain">もう一度</button>' : ''}`;
+    : `${sd != null ? `<span class="num">直線で${mpKm(sd)}</span>` : ''}<small>${{ nopos: '地図での位置が分からないので、線は出せません。下のボタンはそのまま使えます', noorg: '「現在地を使う」を押すと、いまの場所も地図に出ます', train: '電車の時刻と乗り換えは、下のボタンで見られます', far: `${M.n}には遠いので、線は出していません`, off: 'インターネットにつながっていないので、線は出せません', ask: '線と時間を出すには、あなたの位置（約100mに丸めたもの）と行き先を、ドイツの団体FOSSGISの道のサービスへ送ります。', nosend: '位置を外へ送らない設定なので、線は出していません', none: `${M.n}で行ける道が見つかりませんでした`, err: '道のサービスにつながりませんでした' }[S1] || ''}</small>${S1 === 'err' || S1 === 'off' ? '<button class="lnk" data-act="mpAgain">もう一度</button>' : S1 === 'ask' ? '<span class="mpak"><button class="btn sm pri" data-act="mpLnS" data-v="1">線を出す</button><button class="btn sm" data-act="mpLnS" data-v="0">送らない</button></span>' : S1 === 'nosend' ? '<button class="lnk" data-act="mpLnS" data-v="1">線を出す</button>' : ''}`;
   return `<div class="card mpc"><div class="mpod"><div class="mpo"><i class="mpdot a"></i><span class="mpt"><small>出発</small><b>${MP.from ? esc(MP.from.n) : '現在地'}</b>${!MP.from && !MP.me && mpGeoTx() ? `<small>${mpGeoTx()}</small>` : ''}</span>${!MP.from && !MP.me && MP.geo !== 'wait' ? `<button class="btn sm pri" data-act="mpGeo">${IC.nav}現在地を使う</button>` : ''}<button class="btn sm" data-act="mpTg" data-v="from" aria-label="出発地を変える">変える</button></div>
       <div class="mpo"><i class="mpdot b"></i><span class="mpt"><small>行き先</small><b>${esc(t.n)}</b>${t.a ? `<small class="mpad">${esc(t.a)}</small>` : ''}${t.rough && mpLL(t) ? '<small>地図の印は、住所のだいたいの位置です</small>' : ''}</span><button class="btn sm" data-act="mpTg" data-v="to" aria-label="行き先を変える">変える</button></div></div>
     <div class="seg mpm" role="group" aria-label="行き方">${Object.entries(MP_M).map(([k, m]) => `<button data-act="mpMode" data-v="${k}" class="${MP.mode === k ? 'on' : ''}" aria-pressed="${MP.mode === k}">${m.n}</button>`).join('')}</div>
@@ -152,7 +155,7 @@ const naviView = () => {
     <div class="mpr"><div class="mpmb"><div id="mpMap"><div class="empty">地図を読み込み中…</div></div><button class="mpme" data-act="mpGeo" aria-label="現在地を地図に出す">${IC.nav}<span>現在地</span></button></div>
     <div class="mpn"><p><b>運転するとき：</b>出発する前に「ナビ開始」を1回押してください。音声の案内と渋滞は、Googleマップが出します。走行中は画面を触らないでください。</p>
       <p>地図を長押し（PCは右クリック）すると、そこを行き先にできます。</p>
-      <details><summary>どこに何が送られるか</summary><ul><li>さがす言葉：OpenStreetMapの場所さがし（住所のときは国土地理院も）。現在地を使っているときは、近くを先に出すため、約10km単位のおよその位置も送ります。</li><li>線を引くときの出発地と行き先：ドイツの団体FOSSGISの道のサービス。相手のサーバーには記録が残ります。</li><li>地図の絵：見ている範囲がOpenStreetMapに伝わります。</li><li>ナビや経路を開いたとき：行き先（出発地を選んだときは出発地も）がGoogleかAppleに伝わります。</li></ul><p>現在地は、押したときだけ取り、この画面を離れると止まります。現在地と、さがした言葉・行き先の履歴は、MY HOMEには残しません。</p></details></div></div></div></div>`;
+      <details><summary>どこに何が送られるか</summary><ul><li>さがす言葉：OpenStreetMapの場所さがし（住所のときは国土地理院も）。「線を出す」を選んでいて現在地を使っているときは、近くを先に出すため、約10km単位のおよその位置も送ります。</li><li>道の線：出発地と行き先が、ドイツの団体FOSSGISの道のサービスに送られ、相手のサーバーに記録が残ります。現在地・自宅・学校は、「線を出す」を選んだときだけ、約100mに丸めて送ります。${mpLn() === '1' ? '<button class="lnk" data-act="mpLnS" data-v="0">今後は送らない</button>' : ''}</li><li>地図の絵：見ている範囲がOpenStreetMapに伝わります。</li><li>ナビや経路を開いたとき：行き先（出発地を選んだときは出発地も）がGoogleかAppleに伝わります。</li></ul><p>現在地は、押したときだけ取り、この画面を離れると止まります。現在地と、さがした言葉・行き先の履歴は、MY HOMEには残しません。</p></details></div></div></div></div>`;
 };
 /* 地図は作り直さず、欄だけ描き直す。書いている途中の文字は消さない */
 function mpPaint() {
@@ -220,7 +223,7 @@ function naviInit() {
     mpTvP: a => { const r = get('travel', a.dataset.id); if (r) mpSet(mpTv(r)); },
     mpTg: a => { MP.tg = a.dataset.v; MP.q = MP.rq = ''; MP.res = null; MP.err = ''; mpPaint(); window.scrollTo(0, 0); const i = $('#mpQ'); if (i) i.focus(); }, mpHere: () => { MP.from = null; Object.assign(MP, { tg: MP.to ? '' : 'to', q: '', rq: '', res: null, err: '', fit: '' }); mpPaint(); mpRoute(); if (!MP.me) mpGeoStart(); },
     mpBack: () => { Object.assign(MP, { tg: '', q: '', res: null, err: '', busy: 0 }); MP.seq++; mpPaint(); }, mpClr: () => { Object.assign(MP, { q: '', rq: '', res: null, err: '', busy: 0 }); MP.seq++; const i = $('#mpQ'); if (i) { i.value = ''; i.focus(); } mpPaint(); },
-    mpMode: a => { if (!MP_M[a.dataset.v]) return; MP.mode = a.dataset.v; mpRoute(); }, mpAgain: () => mpRoute(1), mpSave: mpSaveS,
+    mpMode: a => { if (!MP_M[a.dataset.v]) return; MP.mode = a.dataset.v; mpRoute(); }, mpAgain: () => mpRoute(1), mpLnS: a => { const v = a.dataset.v === '1' ? '1' : '0'; try { localStorage.setItem('hm_navi_ln', v); } catch (e) { } if (v === '0') toast('あなたの位置を、道のサービスへ送らない設定にしました'); MP.fit = ''; const det = document.querySelector('.mpn details'), op = det && det.open; render(); if (op) { const d2 = document.querySelector('.mpn details'); if (d2) d2.open = true; } mpRoute(); }, mpSave: mpSaveS,
     mpPs: () => { MP.ps = 1; MP.drv = 0; mpPaint(); if (MP.map) setTimeout(() => MP.map.invalidateSize(), 0); }, mpPub: () => { ACT.pubTog(); if (MP.map) setTimeout(() => MP.map.invalidateSize(), 0); },
     mpNo: () => { const t = MP.to; if (!t) return; openSheet(`<h2>ナビが開かないとき<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2><p class="muted" style="margin:0 0 12px;line-height:1.7">上から順にためしてください。</p><div class="mpno"><a class="btn pri" href="${esc(mpGApp(t, MP.mode))}">${IC.nav}Googleマップのアプリで経路を開く</a><small class="muted">開いたら「開始」を押すとナビが始まります。</small>${mpA(mpAU(t, MP.mode), `${IC.map}iPhoneの「マップ」で開く`, 'btn')}<small class="muted">Googleマップのアプリがなくても使えます。</small></div>`); },
   });

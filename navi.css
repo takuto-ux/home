@@ -27,6 +27,7 @@
 .mpad{display:-webkit-box!important;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .seg.mpm{margin:12px 0 0}.mpm button{min-height:42px;font-size:14px}
 .mps{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;min-height:40px;padding:11px 2px 0;font-size:16px}.mps b{font-size:25px;font-weight:800;color:var(--acc);line-height:1.2}.mps small{font-size:12.5px;line-height:1.6;color:var(--sub)}.mps .lnk{padding:6px 4px}
+.mpak{display:flex;gap:8px;width:100%;padding:8px 0 2px}#naviPage .mpak .btn.sm{min-height:44px;padding:6px 18px;font-size:13.5px}.mpn li .lnk{padding:4px 2px}
 .mpx{gap:8px;margin-top:11px}.mpx .btn.sm{min-height:42px}.mpsv{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--sub)}.mpsv svg{width:15px;height:15px}
 .mpmb{position:relative;margin:14px 16px 0;border-radius:18px;overflow:hidden;box-shadow:var(--sh);border:1px solid var(--line);background:var(--card2);isolation:isolate}
 #mpMap,.mpel{height:46vh;min-height:300px}#mpMap .empty{padding-top:90px}
