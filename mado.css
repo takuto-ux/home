@@ -7,13 +7,13 @@
 a.reqr:active,button.reqr:active,.reqop:active{background:var(--soft)}
 .reqf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}.reqf .btn{min-height:40px}
 .reqo{padding:10px 14px 12px}.reqo>span{display:block;font-size:12px;color:var(--sub);margin-bottom:7px}
-.reqo>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.reqo>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
 .reqop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 2px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:600;color:var(--tx);text-decoration:none}
 .reqop .aiclg{flex:none;width:28px;height:28px}
-.reqn{margin:8px 18px 0;line-height:1.7}
+.reqn{margin:8px 18px 0;line-height:1.7}.reqn a{color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .reqta{width:100%;font-size:16px;line-height:1.6}
 .reqc a:focus-visible,.reqc button:focus-visible{outline-offset:-3px}
-@media (min-width:700px){.reqo{display:flex;align-items:center;gap:14px}.reqo>span{margin:0}.reqo>div{flex:1;max-width:560px}.reqop{flex-direction:row;min-height:46px}}
+@media (min-width:700px){.reqo{display:flex;align-items:center;gap:14px}.reqo>span{margin:0}.reqo>div{flex:1;max-width:640px}.reqop{flex-direction:row;min-height:46px}}
 
 /* 本人確認待ちの印：色だけでなく、鍵の絵と文字でも分かるように。推測の分は点線 */
 .madg{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;padding:5px 11px;border-radius:10px;background:#ffd873;border:1.5px solid #ffd873;color:#3d2a00;font-size:12.5px;line-height:1.4}
@@ -41,5 +41,5 @@ a.reqr:active,button.reqr:active,.reqop:active{background:var(--soft)}
 .madhl svg{flex:none;width:18px;height:18px;color:var(--acc)}.madhl>svg:last-child{width:16px;height:16px;color:var(--sub)}
 .madhr{display:flex;align-items:center;gap:9px;min-height:42px;padding:6px 14px;border-top:1px solid var(--line);color:var(--tx);text-decoration:none;font-size:13.5px}.madhr>span:not(.madg){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .madhr .madg{flex:none;padding:3px 8px;font-size:11.5px;gap:4px}.madhr .madg svg{width:13px;height:13px}.madhr .madd{font-size:12.5px}
-@media (max-width:359px){.madb{gap:6px}.madb .btn{padding-left:11px;padding-right:11px}}
+@media (max-width:359px){.reqo>div{gap:4px}.reqop{font-size:10.5px}.madb{gap:6px}.madb .btn{padding-left:11px;padding-right:11px}}
 @media (min-width:900px){.page.madp{max-width:1000px}.madl{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}

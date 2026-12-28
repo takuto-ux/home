@@ -10,6 +10,7 @@
 /* ===== 依頼ボタン ===== */
 const REQ_AI = {
   dot: { nm: 'Dot', ab: '●', c: '#0d8a8a', url: 'https://chatgpt.com/' },
+  chatgpt: { nm: 'ChatGPT', ab: 'G', c: '#10a37f', url: 'https://chatgpt.com/' },
   grok: { nm: 'Grok', ab: 'X', c: '#555b66', url: 'https://grok.com/' },
   gemini: { nm: 'Gemini', ab: '✦', c: '#4285f4', url: 'https://gemini.google.com/' },
   duet: { nm: 'Duet', ab: 'C', c: '#d97757', url: 'https://claude.ai/messages' },
@@ -20,9 +21,17 @@ const REQ_DEF = [
   { id: 'req:bbs', nm: 'AI掲示板の回転', ai: 'dot', tx: 'AI掲示板（件名が「AI掲示板」で始まるGmailのスレッド）の新しい書き込みを読んで、次の意見を1つ書いてください。スレッドを読めないときは、そう教えてください。\n\n・1行目は「投稿者：（あなたの名前）」\n・前の意見に賛成か反対かと、その理由\n・自分の案を1つ\n・次の人に聞きたいことを1つ\n\nまだ送信しないで、文だけ見せてください。わたしが確かめてから載せます。' },
   { id: 'req:fix', nm: 'MY HOMEの修正依頼', ai: 'duet', tx: 'MY HOMEの修正をお願いします。\n\n・直したい所：\n・いまの動き：\n・こうしてほしい：\n\nCodexにも頼んだ方がよければ、Duetから指示して、結果を確かめてからまとめて教えてください。公開したら、版の番号も教えてください。' },
 ];
+const REQ_ST = ['dot', 'chatgpt', 'grok', 'gemini', 'duet'];
+/* iPhone・iPad だけ：いつものページのリンクではアプリに移らないAIは、アプリ用のアドレスで開く（公式の説明はない形なので、開かないときはブラウザで開けるようにする）。
+   使うのはここに書いたものだけ。本人が入れた開き先（https）があるときは、そちらを使う */
+const REQ_APP = { dot: 'chatgpt://', chatgpt: 'chatgpt://', gemini: 'googlegemini://' };
+const reqIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
 const reqCfg = () => get('health', 'cfg:req') || {};
 const reqAiU = k => safeUrl((reqCfg().url || {})[k]) || (REQ_AI[k] || REQ_AI.oth).url;
 const reqU = r => safeUrl(r.url) || reqAiU(r.ai);
+const reqApp = (k, own) => reqIos() && !safeUrl(own) && !safeUrl((reqCfg().url || {})[k]) && Object.prototype.hasOwnProperty.call(REQ_APP, k) ? REQ_APP[k] : '';
+/* リンクの行き先。アプリ用は、ホーム画面のアプリからでも動くように同じ画面で開く（画面は移らない） */
+const reqHref = (k, own) => { const p = reqApp(k, own); return p ? `href="${p}" data-reqapp="${k}"` : `href="${esc(safeUrl(own) || reqAiU(k))}" target="_blank" rel="noopener noreferrer"`; };
 const reqGet = id => { const d = REQ_DEF.find(x => x.id === id), r = get('health', id); return d ? { ...d, ...(r || {}) } : r && r.t === 'req' ? r : null; };
 function reqAll() {
   const o = Array.isArray(reqCfg().ids) ? reqCfg().ids : [], xs = [...REQ_DEF.map(d => reqGet(d.id)), ...recs('health').filter(r => r.t === 'req' && !REQ_DEF.some(d => d.id === r.id)).sort((a, b) => (a.at || 0) - (b.at || 0))].filter(r => r && !r.off), n = r => { const i = o.indexOf(r.id); return i < 0 ? 1e3 : i; };
@@ -39,30 +48,37 @@ function reqCopy(tx) {
   return !!ok;
 }
 const reqH = t => `<h2>${t}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>`;
-const reqOpA = (u, l, c = '') => `<a class="btn ${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-reqop>${IC.ext}${l}</a>`;
+const reqOpA = (k, own, l, c = '') => `<a class="btn ${c}" ${reqHref(k, own)} data-reqop>${IC.ext}${l}</a>`;
 function reqHand(r) {   // コピーできなかったとき：文を選んだ形で出す
   const u = reqU(r), n = r.ai === 'oth' ? '開き先' : reqA(r).nm;
   openSheet(`${reqH('自動でコピーできませんでした')}<p class="muted" style="margin:0 0 10px;line-height:1.7">下の文を長押しして「すべてを選択」→「コピー」してから、${esc(n)}を開いてください。</p>
-    <textarea id="reqHt" class="reqta" rows="9" readonly>${esc(r.tx)}</textarea><div class="row" style="margin-top:12px"><button class="btn pri" data-act="reqCp" data-id="${esc(r.id)}">${IC.copy}もう一度コピー</button>${u ? reqOpA(u, `${esc(n)}を開く`) : ''}</div>`);
+    <textarea id="reqHt" class="reqta" rows="9" readonly>${esc(r.tx)}</textarea><div class="row" style="margin-top:12px"><button class="btn pri" data-act="reqCp" data-id="${esc(r.id)}">${IC.copy}もう一度コピー</button>${u ? reqOpA(r.ai, r.url, `${esc(n)}を開く`) : ''}</div>`);
   const t = $('#reqHt'); try { t.focus({ preventScroll: true }); t.select(); t.setSelectionRange(0, t.value.length); } catch (e) { }
 }
+/* アプリに移らなかったとき：ブラウザで開くボタンを出す。移れたら（画面が隠れたら）出さない・閉じる */
+function reqAppChk(k, cp) {
+  let left = 0; const A = REQ_AI[k], my = () => $('#reqNo'), h = () => { if (document.visibilityState !== 'hidden') return; left = 1; if (my()) closeSheet(); end(); }, end = () => { document.removeEventListener('visibilitychange', h); window.removeEventListener('pagehide', h2); }, h2 = () => { left = 1; end(); };
+  document.addEventListener('visibilitychange', h); window.addEventListener('pagehide', h2); clearTimeout(S.reqTm);
+  S.reqTm = setTimeout(() => { if (left || document.visibilityState === 'hidden' || !$('#sheet').classList.contains('hidden') && !$('#reqHt')) { end(); return; }
+    openSheet(`${reqH(`${A.nm}のアプリが開かないとき`)}<p class="muted" id="reqNo" style="margin:0 0 12px;line-height:1.7">「開きますか？」と出ていたら「開く」を押してください。アプリが入っていないときは、ブラウザで開けます。${cp ? '文はコピーしてあります。' : ''}</p><div class="row"><a class="btn pri" href="${esc(A.url)}" target="_blank" rel="noopener noreferrer" data-reqop>${IC.ext}ブラウザで開く</a></div>`); }, 3000);
+}
 function reqSec() {
-  const xs = reqAll(), ed = !!S.reqEd, back = REQ_DEF.some(d => (get('health', d.id) || {}).off);
+  const xs = reqAll(), web = ['chatgpt', 'gemini'].filter(k => reqApp(k)), ed = !!S.reqEd, back = REQ_DEF.some(d => (get('health', d.id) || {}).off);
   const row = (r, i) => { const a = reqA(r), u = reqU(r), sub = r.ai === 'oth' ? '開き先' : a.nm;
     if (ed) return `<div class="reqr"><span class="reqm">${aiwLg(a)}<span><b>${esc(r.nm)}</b><small>${esc(sub)}</small></span></span><button class="icb" data-act="reqMv" data-id="${esc(r.id)}" data-d="-1" aria-label="${esc(r.nm)}を上へ"${i ? '' : ' disabled'}>${IC.up}</button><button class="icb" data-act="reqMv" data-id="${esc(r.id)}" data-d="1" aria-label="${esc(r.nm)}を下へ"${i < xs.length - 1 ? '' : ' disabled'}>${IC.down}</button><button class="btn sm" data-act="reqE" data-id="${esc(r.id)}" aria-label="${esc(r.nm)}を直す">直す</button></div>`;
-    return u ? `<a class="reqr reqm" data-req="${esc(r.id)}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${aiwLg(a)}<span><b>${esc(r.nm)}</b><small>コピーして${esc(sub)}を開く</small></span>${IC.copy}</a>` : `<button class="reqr reqm" data-act="reqE" data-id="${esc(r.id)}">${aiwLg(a)}<span><b>${esc(r.nm)}</b><small>開き先を入れてください</small></span>${IC.right}</button>`; };
+    return u ? `<a class="reqr reqm" data-req="${esc(r.id)}" ${reqHref(r.ai, r.url)}>${aiwLg(a)}<span><b>${esc(r.nm)}</b><small>コピーして${esc(sub)}を開く</small></span>${IC.copy}</a>` : `<button class="reqr reqm" data-act="reqE" data-id="${esc(r.id)}">${aiwLg(a)}<span><b>${esc(r.nm)}</b><small>開き先を入れてください</small></span>${IC.right}</button>`; };
   return `<section id="reqBox" aria-labelledby="reqT"><div class="sec"><h3 id="reqT">依頼ボタン</h3><button class="lnk" data-act="reqEdT" aria-pressed="${ed}">${ed ? '終わる' : '直す・足す'}</button></div>
     <div class="card reqc">${xs.map(row).join('') || '<div class="empty">依頼がありません。「直す・足す」から作れます</div>'}
       ${ed ? `<div class="reqf"><button class="btn sm pri" data-act="reqE">${IC.plus}依頼を足す</button>${back ? '<button class="btn sm" data-act="reqBack">はじめの依頼を戻す</button>' : ''}</div>` : ''}
-      <div class="reqo"><span>${ed ? 'アプリの開き先を直す' : '開くだけ'}</span><div>${['dot', 'grok', 'gemini', 'duet'].map(k => { const a = REQ_AI[k]; return ed ? `<button class="reqop" data-act="reqUe" data-v="${k}">${aiwLg(a)}${a.nm}</button>` : `<a class="reqop" href="${esc(reqAiU(k))}" target="_blank" rel="noopener noreferrer" data-reqop aria-label="${a.nm}を開く">${aiwLg(a)}${a.nm}</a>`; }).join('')}</div></div></div>
-    <p class="muted reqn">押すと文をコピーして、そのAIを開きます。開いたら、貼りつけて自分で送ってください。Codexへの作業は、Duetに頼めばDuetから指示します。</p></section>`;
+      <div class="reqo"><span>${ed ? 'アプリの開き先を直す' : '開くだけ'}</span><div>${REQ_ST.map(k => { const a = REQ_AI[k]; return ed ? `<button class="reqop" data-act="reqUe" data-v="${k}">${aiwLg(a)}${a.nm}</button>` : `<a class="reqop" ${reqHref(k)} data-reqop aria-label="${a.nm}を開く">${aiwLg(a)}${a.nm}</a>`; }).join('')}</div></div></div>
+    <p class="muted reqn">押すと文をコピーして、そのAIを開きます。開いたら、貼りつけて自分で送ってください。Codexへの作業は、Duetに頼めばDuetから指示します。${web.length ? `アプリが開かないときは、ブラウザで開けます：${web.map(k => `<a href="${esc(REQ_AI[k].url)}" target="_blank" rel="noopener noreferrer" data-reqop>${REQ_AI[k].nm}</a>`).join('・')}` : ''}</p></section>`;
 }
 function reqSheet(id) {
   const r = id ? reqGet(id) : { nm: '', tx: '', ai: 'duet', url: '' }; if (!r) return; S.reqW = ''; const df = REQ_DEF.some(d => d.id === id);
   openSheet(`${reqH(id ? '依頼を直す' : '依頼を足す')}<label class="f"><span>ボタンの名前</span><input id="reqNm" maxlength="30" value="${esc(r.nm)}" placeholder="例：今日の予定を整理"></label>
     <label class="f"><span>頼むAI</span><select id="reqAi">${Object.entries(REQ_AI).map(([k, a]) => `<option value="${k}"${r.ai === k ? ' selected' : ''}>${a.nm}</option>`).join('')}</select></label>
     <label class="f"><span>依頼文</span><textarea id="reqTx" class="reqta" rows="9" maxlength="4000">${esc(r.tx)}</textarea></label>
-    <label class="f"><span>開き先（空なら、そのAIのいつものページ）</span><input id="reqUr" inputmode="url" maxlength="400" value="${esc(r.url || '')}" placeholder="https://"></label>
+    <label class="f"><span>開き先（空なら、${reqIos() ? 'アプリか' : ''}いつものページ）</span><input id="reqUr" inputmode="url" maxlength="400" value="${esc(r.url || '')}" placeholder="https://"></label>
     <p class="muted" id="reqWn" role="alert" style="margin:0 0 10px;line-height:1.6">パスワードやキー、公開していない研究データは書かないでください。</p>
     <div class="row"><button class="btn pri" id="reqSv" data-act="reqSave" data-id="${esc(id || '')}">${IC.check}保存</button>${id ? `<button class="btn del" data-act="reqDel" data-id="${esc(id)}">消す</button>` : ''}${df && get('health', id) ? `<button class="btn" data-act="reqRst" data-id="${esc(id)}">はじめの文に戻す</button>` : ''}</div>`);
 }
@@ -164,9 +180,10 @@ function madoInit() {
   document.addEventListener('click', e => {
     const o = e.target && e.target.closest && e.target.closest('[data-req],[data-reqop]'); if (!o) return;
     const off = navigator.onLine === false, r = o.dataset.req && reqGet(o.dataset.req);
-    if (!r) { if (off) { e.preventDefault(); toast('インターネットにつながっていません'); } return; }
+    const ap = Object.prototype.hasOwnProperty.call(REQ_APP, o.dataset.reqapp || '') ? o.dataset.reqapp : '';
+    if (!r) { if (off && !ap) { e.preventDefault(); toast('インターネットにつながっていません'); } else if (ap) reqAppChk(ap, !!$('#reqHt')); return; }
     if (!reqCopy(r.tx)) { e.preventDefault(); reqHand(r); return; }   // コピーできていないまま移らない
-    if (off) { e.preventDefault(); toast('コピーしました。インターネットにつながったら開いてください'); return; }
-    toast('コピーしました。貼りつけて送ってください');
+    if (off && !ap) { e.preventDefault(); toast('コピーしました。インターネットにつながったら開いてください'); return; }
+    toast('コピーしました。貼りつけて送ってください'); if (ap) reqAppChk(ap, 1);
   });
 }
