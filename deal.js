@@ -10,26 +10,33 @@
 
 /* ----- 食材の名前をそろえる ----- */
 const tkN = s => String(s ?? '').normalize('NFKC').replace(/⁄/g, '/').replace(/[〜～]/g, '~').replace(/[‐‑–—−]/g, '-').trim();
-const TK_NG = /弁当|惣菜|唐揚|からあげ|から揚げ|フライ|カツ|コロッケ|味付|味つけ|漬け|焼き?鳥|つくね|サラダ|スープ|の素|のたれ|のタレ|丼|寿司|刺し?身|フレーク|スナック|チップ|ジュース|飲料|ギョーザ$|餃子$|焼売|シュウマイ|ハンバーグ|千切り|せん切り|ごま豆腐|たまご豆腐|玉子豆腐|高野豆腐|杏仁|揚げ豆腐|厚揚げ|切干|切り干し|パン$|ソース|ケーキ|プリン|ゼリー|焼き$|だし巻|玉子焼|卵焼|煮$|塩さば|塩サバ|しめ鯖|しめさば|(さば|サバ|鯖)(水煮|味噌煮|みそ煮)?缶/;
+const TK_NG = /弁当|惣菜|唐揚|からあげ|から揚げ|フライ|カツ|コロッケ|味付|味つけ|漬け|焼き?鳥|つくね|サラダ|スープ|の素|のたれ|のタレ|丼|寿司|刺し?身|焼き?(豆腐|とうふ)|うずら|フレーク|スナック|チップ|ジュース|飲料|ギョーザ$|餃子$|焼売|シュウマイ|ハンバーグ|千切り|せん切り|ごま豆腐|たまご豆腐|玉子豆腐|高野豆腐|杏仁|揚げ豆腐|厚揚げ|切干|切り干し|パン$|ソース|ケーキ|プリン|ゼリー|焼き$|だし巻|玉子焼|卵焼|煮$|塩さば|塩サバ|しめ鯖|しめさば|(さば|サバ|鯖)(水煮|味噌煮|みそ煮)?缶/;
 const TK_PAT = [
-  [/^(?!.*(豚|牛|桃)).*もも(肉|$)|鶏もも|鳥もも|とりもも|若どりもも/, '鶏もも'], [/^(?!.*(豚|牛)).*(むね|胸)(肉|$)|鶏むね|鶏胸/, '鶏むね'], [/ささみ|ササミ/, 'ささみ'], [/手羽元/, '手羽元'],
+  [/^(?!.*(豚|牛|桃)).*(もも|モモ)(肉|$)|(鶏|鳥)(もも|モモ)/, '鶏もも'], [/^(?!.*(豚|牛)).*(むね|ムネ|胸)(肉|$)|(鶏|鳥)(むね|ムネ|胸)/, '鶏むね'], [/ささみ|ササミ/, 'ささみ'], [/手羽元/, '手羽元'],
   [/(合い?|あい)(びき|挽き?|ミンチ)|牛豚.*(ひき|挽|ミンチ)/, '合いびき肉'], [/豚.*(ひき|挽|ミンチ)/, '豚ひき肉'], [/鶏.*(ひき|挽|ミンチ)/, '鶏ひき肉'], [/^(ひき肉|挽き?肉)$/, '合いびき肉'],
   [/豚.*(こま|小間|コマ|細切れ|切り?落)/, '豚こま'], [/豚.*(バラ|ばら).*(ブロック|かたまり|塊)|(ブロック|かたまり|塊).*豚.*(バラ|ばら)/, '豚バラブロック'], [/豚.*(バラ|ばら)/, '豚バラ薄切り'], [/牛.*(こま|小間|コマ|細切れ|切り?落)/, '牛こま'],
-  [/塩.*(鮭|さけ|サケ)|(鮭|さけ|サケ).*塩/, '塩鮭'], [/鮭|^(生|銀|秋)?(さけ|サケ)|サーモン/, '鮭'], [/ぶり|ブリ|鰤/, 'ぶりの切り身'], [/^(生|真)?.*(さば|サバ|鯖)/, '生サバの切り身'],
+  [/塩.*(鮭|さけ|サケ)|(鮭|さけ|サケ).*塩/, '塩鮭'], [/鮭|^(生|銀|秋)?(さけ|サケ)|サーモン/, '鮭'], [/(?<![大小])ぶり|ブリ|鰤/, 'ぶりの切り身'], [/^(生|真)?.*(さば|サバ|鯖)/, '生サバの切り身'],
   [/キムチ/, '白菜キムチ'], [/焼き?そば.*麺?|やきそば/, '焼きそば麺'], [/餃子の皮|ぎょうざの皮|ギョーザの皮/, '餃子の皮'], [/カレー.*(ルー|ルウ)/, 'カレールー'], [/シチュー.*(ルー|ルウ)/, 'クリームシチューのルー'],
-  [/トマト.*缶|トマト水煮/, 'トマト缶'], [/(ミニ|プチ)トマト/, 'ミニトマト'], [/木綿/, '木綿豆腐'], [/豆腐/, '絹豆腐'], [/スパゲッ?ティ|パスタ/, 'パスタ'], [/ソーセージ|ウイ?ンナー/, 'ウインナー'],
-  [/^(鶏)?(たまご|卵|玉子)/, '卵'], [/(たまご|卵|玉子)$/, '卵'], [/(小|万能|青|細)(ねぎ|ネギ|葱)/, '小ねぎ'], [/玉ねぎ|玉葱|たまねぎ|タマネギ|玉ネギ/, '玉ねぎ'], [/(ねぎ|ネギ|葱)$/, '長ねぎ'],
+  [/トマト.*缶|トマト水煮/, 'トマト缶'], [/(ミニ|プチ)トマト/, 'ミニトマト'], [/木綿|もめん/, '木綿豆腐'], [/豆腐|とうふ/, '絹豆腐'], [/スパゲッ?ティ|パスタ/, 'パスタ'], [/ソーセージ|ウイ?ンナー/, 'ウインナー'],
+  [/^(鶏)?(たまご|タマゴ|卵|玉子)/, '卵'], [/(たまご|タマゴ|卵|玉子)$/, '卵'], [/(小|こ|万能|青|細)(ねぎ|ネギ|葱)/, '小ねぎ'], [/玉ねぎ|玉葱|たまねぎ|タマネギ|玉ネギ/, '玉ねぎ'], [/(ねぎ|ネギ|葱)$/, '長ねぎ'],
   [/(ぶな)?しめじ/, 'しめじ'], [/えのき/, 'えのき'], [/人参|にんじん|ニンジン/, 'にんじん'], [/じゃがいも|ジャガイモ|じゃが芋|馬鈴薯|メークイン|男爵/, 'じゃがいも'], [/^にら$|ニラ/, 'ニラ'], [/ほうれん(草|そう)/, 'ほうれん草'], [/^きゃべつ|キャベツ$/, 'キャベツ'],
+  [/牛.*ロース.*(うす|薄)切/, '牛ロース薄切り'], [/豚.*ロース.*(うす|薄)切/, '豚ロース薄切り'], [/^(生|真)?(たら|タラ|鱈)(の?切り?身)?$|(まだら|真だら|マダラ|真鱈)(の?切り?身)?$/, 'たら'],
 ];
+/* 野菜・きのこ：チラシのひらがな・カタカナ書きと、「○○農園の」のような前置きつきを、品名の終わりで見分ける（冷凍・乾物・おろしなどは別の物） */
+const TK_VEG = [['白菜', 'はくさい|ハクサイ'], ['大根', 'だいこん|ダイコン'], ['ごぼう', 'ゴボウ|牛蒡'], ['れんこん', 'レンコン|蓮根'], ['里芋', 'さといも|サトイモ|里いも'], ['小松菜', 'こまつな|コマツナ'], ['水菜', 'みずな|ミズナ'], ['春菊', 'しゅんぎく|シュンギク'], ['ブロッコリー'], ['きゅうり', 'キュウリ|胡瓜'], ['ピーマン'], ['もやし', 'モヤシ'],
+  ['にんにく', 'ニンニク|大蒜'], ['しょうが', 'ショウガ|生姜'], ['さつまいも', 'サツマイモ|さつま芋'], ['かぼちゃ', 'カボチャ|南瓜'], ['長いも', 'ながいも|長芋'], ['まいたけ', 'マイタケ|舞茸'], ['しいたけ', 'シイタケ|椎茸'], ['エリンギ'], ['なす', 'ナス|茄子'], ['トマト']].map(([n, a]) => [new RegExp(`(${n}${a ? '|' + a : ''})$`), n]);
+const TK_VNG = /^(冷凍|乾燥|干し?|紅|黒にん|ドライ|おろし)|おろし|きざみ|刻み|水煮/;
 const TK_HEAD = /^(([一-龠ァ-ヶー]{1,8}(県|府|都|道)?産|国産|地元産|輸入|新鮮|お徳用|徳用|大容量|特売|本日の?|朝どれ|採れたて|大玉|若|生(?!姜)|新))+/;
-const TK_TAIL = /[\s]*(約)?\d+([.\/]\d+)?\s*(g|kg|グラム|個|本|枚|束|パック|玉|丁|切れ|袋|缶|片|株|尾|房|食|合)?(入り?|あたり|当たり|組)?$/;
+const TK_TAIL = /[\s]*(約)?\d+([.\/]\d+)?\s*(g|kg|グラム|個|本|枚|束|パック|玉|丁|切れ|袋|缶|片|株|尾|房|食|合|カット|切り?|コ)?(入り?|あたり|当たり|組)?$/;
 /* 特売の品名・レシピの材料名・買い物リストの名前を、同じ呼び方にそろえる。加工品（唐揚げ・塩さばなど）はそのままの名前で返す */
 function tkIng(s) {
   let n = tkN(s).replace(/[(【\[][^)】\]]*[)】\]]/g, '').replace(/\s+/g, ' ').trim(), p = '';
   while (p !== n) { p = n; n = n.replace(TK_TAIL, '').trim(); }
   n = n.replace(/\s/g, '').replace(/(S|M|L|LL|MS)?サイズ$/, '').replace(/(MS|LL|S|M|L)$/, '');
   if (!n || TK_NG.test(n)) return n;
-  const h = TK_PAT.find(([re]) => re.test(n)); if (h) return h[1];
+  n = n.replace(/^(国産)?(ぶた|ブタ)(?=こま|コマ|小間|バラ|ばら|ひき|挽|ロース|もも|肉)/, '豚').replace(/(とり|どり|トリ|鳥)(?=もも|モモ|むね|ムネ|胸|ひき|挽|ミンチ|ささみ)/, '鶏');
+  const v = !TK_VNG.test(n) && TK_VEG.find(([re]) => re.test(n));
+  const h = TK_PAT.find(([re]) => re.test(n)); if (h) return h[1]; if (v) return v[1];
   const c = ingName(n.replace(TK_HEAD, '') || n); return c || n;
 }
 const tkKey = s => kHira(tkIng(s));
@@ -141,7 +148,8 @@ function tkDate(s) {
 function tkUnit(s) {
   const t = tkN(s).replace(/,/g, ''), g = /(\d+(?:\.\d+)?)\s*(kg|キロ|g|グラム)/i.exec(t); if (g) return { n: +g[1] * (/^k|キロ/i.test(g[2]) ? 1000 : 1), d: 'g' };
   const l = /(\d+(?:\.\d+)?)\s*(ml|cc|L|リットル)/i.exec(t); if (l) return { n: +l[1] * (/^(L|リ)/i.test(l[2]) ? 1000 : 1), d: 'ml' };
-  const c = /(\d+(?:\.\d+)?(?:\/\d+)?|半)\s*(個|本|枚|切れ|切|尾|丁|玉|束|株|缶|食)/.exec(t); if (c) return { n: numOf(c[1]) || null, d: c[2] === '切' ? '切れ' : c[2] };
+  const k = /(\d+\/\d+|半)\s*(切り?(?!れ|身)|カット)/.exec(t); if (k) return { n: numOf(k[1]) || null, d: '玉' };   // 「1/4切」「1/2カット」は1玉のうちの量
+  const c = /(\d+(?:\.\d+)?(?:\/\d+)?|半)\s*(個|コ|本|枚|切れ|切|尾|丁|玉|束|株|缶|食)/.exec(t); if (c) return { n: numOf(c[1]) || null, d: c[2] === '切' ? '切れ' : c[2] === 'コ' ? '個' : c[2] };
   return null;
 }
 const tkCell = s => String(s ?? '').trim().slice(0, 60);
@@ -169,14 +177,59 @@ function tkRec(o) {
 }
 /* 同じ店・品名・単位・期限のものは、重ねずに書き直す */
 function tkSave(xs) {
-  const old = recs('food').filter(r => r.t === 'tk'), key = r => [norm(r.shop), norm(r.nm), norm(r.un), r.until].join('|'), M = new Map(old.map(r => [key(r), r])); let n = 0, u = 0;
-  xs.forEach(r => { const e = M.get(key(r)); if (e) u++; else n++; const x = put('food', { ...(e || {}), ...r, id: e ? e.id : uid('tk:'), at: Date.now() }); M.set(key(r), x); });
+  const M = new Map(tkRaw().map(r => [tkId(r), r])); let n = 0, u = 0;
+  xs.forEach(r => { const e = M.get(tkId(r)), o = { ...(e || {}) }; ['src', 'off', 'fix', 'gone'].forEach(k => delete o[k]); if (e && !e.off) u++; else n++; const x = put('food', { ...o, ...r, id: e ? e.id : uid('tk:'), at: Date.now() }); M.set(tkId(r), x); });
   return { n, u };
 }
 
+/* ----- Museが毎朝入れる特売（#muse?type=deal） -----
+   本人の記録には触らない：本人が直した品（fix）は書き換えず、本人が消した品（off）は同じ特売のあいだ戻さない。
+   毎朝たまらないように、終わった分の記録を次の品に使い回す。期限のない品は、同じ店の次の読み取りに無ければ終わった扱い（gone） */
+const TK_MAX = 120;
+const tkRaw = () => recs('food').filter(r => r.t === 'tk');
+const tkId = r => [tkSn(r.shop), norm(r.nm), norm(r.un), r.until || ''].join('|');
+const tkSn = s => norm(tkN(s)).replace(/[ヶヵが](?=[^ぁ-ん])/g, 'ケ').replace(/[()（）]/g, '');
+/* いつもの店にある店か → 登録してある店の名前。同じチェーンで支店の書き方だけ違うときは、読んだ名前のまま入れる。ない店は '' */
+function tkMine(nm) {
+  const L = tkShops(), a = tkSn(nm); if (!L.length) return nm;
+  const s = L.find(x => tkSn(x.nm) === a) || L.find(x => { const b = tkSn(x.nm); return b.length > 2 && a.length > 2 && (a.includes(b) || b.includes(a)); }); if (s) return s.nm;
+  return L.some(x => { const b = tkSn(x.nm); let i = 0; while (i < a.length && a[i] === b[i]) i++; return i >= 4; }) ? nm : '';
+}
+function tkMuse(text) {
+  const T = today(), { ok, ng } = tkParse(text), bad = ng.map(l => [l, '読めない形']), ln = r => [r.shop, r.nm, r.px, r.un, r.dt].join('｜'), xs = []; let n = 0, u = 0, same = 0;
+  ok.forEach(r => { const sh = r.shop && tkMine(r.shop), w = !r.shop ? '店の名前がない' : !sh ? 'いつもの店にない店' : r.pr == null && !/半額|割|%/.test(tkN(r.px)) ? '値段がない' : r.until && r.until < T ? '期限が過ぎている' : xs.length >= TK_MAX ? `1回に入れられるのは${TK_MAX}件まで` : '';
+    if (w) bad.push([ln(r), w]); else xs.push({ ...r, shop: sh }); });
+  const all = tkRaw(), M = new Map(all.filter(r => !tkOver(r)).map(r => [tkId(r), r])), seen = new Set(xs.map(tkId)), shops = new Set(xs.map(r => tkSn(r.shop)));
+  all.forEach(r => { if (r.src === 'muse' && !r.until && !r.gone && shops.has(tkSn(r.shop)) && !seen.has(tkId(r)) && ymd(new Date(r.at || 0)) < T) put('food', { ...r, gone: T }); });
+  const free = tkRaw().filter(r => r.src === 'muse' && tkOver(r)).map(r => r.id);
+  xs.forEach(r => { const k = tkId(r), e = M.get(k); if (e && (e.off || e.fix)) { same++; return; }
+    if (e) u++; else n++; M.set(k, put('food', e ? { ...e, ...r, at: Date.now() } : { ...r, src: 'muse', id: free.shift() || uid('tk:'), at: Date.now() })); });
+  return { n, u, same, bad };
+}
+const tkMuseHtml = () => `<p class="note">保存すると <a href="#food" style="color:var(--acc);font-weight:700">料理</a> の「今週の特売」に入ります。同じ店・品名・単位・期限のものは書き直し、期限が過ぎたものは自動で一覧から外れます。献立と買い物リストは変わりません。</p>
+  <p class="note" id="muse-deal-login">${pass ? 'ログイン中：保存するとスマホとPCで共有されます。' : 'ログインしていません：いま保存しても、この端末にしか残りません。'}</p>
+  <h2 id="muse-deal-bulk-title">まとめて貼り付けて登録する（特売）</h2>
+  <form id="muse-deal-bulk-form" class="box" aria-labelledby="muse-deal-bulk-title" data-type="deal">
+    <label for="muse-deal-bulk">まとめて貼る欄（1行に1品）</label>
+    <p class="note" id="muse-deal-bulk-help">順番は <code>${TK_EX}</code>。区切りは「｜」か「 | 」かタブ。期限は 12/31 の形で、分からないときは空ける。店の名前と値段がない行と、期限が過ぎた行は入りません。${tkShops().length ? '「いつもの店」にない店の行も入りません。' : ''}</p>
+    <textarea id="muse-deal-bulk" name="bulk" rows="12" aria-describedby="muse-deal-bulk-help" placeholder="見本スーパー｜豚こま切れ肉｜138円（税込）｜100g｜12/31&#10;見本スーパー｜キャベツ｜158円（税込）｜1玉｜"></textarea>
+    <button type="submit" id="muse-deal-bulk-save">まとめて保存する</button>
+  </form>`;
+async function tkMuseSave(f) {
+  const r = $('#muse-result'), ta = $('#muse-deal-bulk'), v = ta.value, b = f.querySelector('button'); if (!v.trim()) { r.dataset.status = 'error'; r.textContent = 'エラー：特売の文が空です'; return; }
+  if (b.disabled) return; b.disabled = true; r.dataset.done = 'no'; r.dataset.status = 'ok'; r.textContent = '最新の記録を読み込み中…';
+  try {
+    if (pass) await sync();   // ほかの端末で直した・消した分を先に受け取る
+    const s = tkMuse(v), ng = s.bad.length ? `入らなかった行：${s.bad.length}件。` + s.bad.slice(0, 20).map(([l, w]) => `「${l.slice(0, 80)}」（${w}）`).join('') + (s.bad.length > 20 ? `ほか${s.bad.length - 20}件` : '') : '入らなかった行：0件。', kp = s.same ? `本人が直した・消した品なので変えなかった：${s.same}件。` : '';
+    r.dataset.ng = s.bad.length; ta.value = s.bad.map(x => x[0]).join('\n');
+    if (!s.n && !s.u && !s.same) { r.dataset.status = 'error'; r.dataset.count = 0; r.dataset.done = 'yes'; r.textContent = 'エラー：保存できる行がありません。' + ng; return; }
+    await museSaved(s.n + s.u, s.u, null, kp + ng);
+  } finally { b.disabled = false; }
+}
+
 /* ----- 特売の一覧と比べ方 ----- */
-const tkAll = () => recs('food').filter(r => r.t === 'tk');
-const tkOver = (r, d = today()) => r.until ? r.until < d : Date.now() - (r.at || 0) > 7 * 864e5;   // 期限が書いていないものは、入れて7日たったら終わった扱い
+const tkAll = () => tkRaw().filter(r => !r.off);
+const tkOver = (r, d = today()) => r.gone ? true : r.until ? r.until < d : Date.now() - (r.at || 0) > 7 * 864e5;   // 期限が書いていないものは、入れて7日たったら終わった扱い
 const tkDay = ws => ws > today() ? ws : today();   // その週の買い出しに使える日：先の週は日曜、今の週は今日
 const tkLive = d => tkAll().filter(r => !tkOver(r) && !tkOver(r, d) && (!r.from || r.from <= addD(d, 6)));
 const tkOf = r => r.g ? r.g : tkIng(r.nm);
@@ -231,6 +284,9 @@ function tkLock(ws, i, pl = planOf(ws)) {
 const tkH = t => `<h2>${t}<button class="icb" data-close aria-label="閉じる">${IC.x}</button></h2>`;
 const tkTok = n => 'https://tokubai.co.jp/search?bargain_keyword=' + encodeURIComponent(n).replace(/%20/g, '+');
 const tkShops = () => recs('food').filter(r => r.t === 'tks').sort((a, b) => (a.at || 0) - (b.at || 0));
+/* トクバイの店のページ：/shops/店の番号 は、トクバイがiPhoneアプリで開くと公開している形。アプリがなければ同じ店のページがブラウザで出る。検索のページとShufoo!には、この形がない */
+const tkPg = u => { const m = /^https:\/\/(?:www\.)?tokubai\.co\.jp\/[^\/?#]+\/(\d{1,12})\/?(?:[?#].*)?$/.exec(safeUrl(u)); return m ? 'https://tokubai.co.jp/shops/' + m[1] : safeUrl(u); };
+const tkPgA = u => { const p = tkPg(u), a = /^https:\/\/tokubai\.co\.jp\/shops\/\d+$/.test(p); return a && typeof reqIos === 'function' && reqIos() ? `<a class="btn sm" href="${esc(p)}" rel="noopener">店のページ${IC.ext}</a>` : tkOut(p, '店のページ'); };
 const tkOut = (u, t, c = 'btn sm') => `<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener">${t}${IC.ext}</a>`;
 function tkRow(x) {
   const r = x.r; return `<button class="tkr" data-act="tkEdit" data-id="${esc(r.id)}"><span class="tkm"><b>${esc(r.shop || '店は未入力')}</b><small>${esc(r.nm)}${r.me ? '・' + esc(r.me) : ''}</small></span><span class="tkp"><b class="num${r.pr == null ? ' no' : ''}">${esc(tkPx(r))}</b><small>${esc(r.un || '単位なし')}・${esc(tkTill(r))}</small>${x.per ? `<small>${x.per}</small>` : ''}</span>${x.b ? `<i class="tkbst">${IC.check}${x.b}</i>` : ''}</button>`;
@@ -263,7 +319,7 @@ function tkShopHtml() {
       <div class="tkst row">${N.xs.length > 8 && !S.tkNrAll ? `<button class="btn sm" data-act="tkNrAll">ほかの${N.xs.length - 8}件も見る</button>` : ''}${N.r < 8000 ? '<button class="btn sm" data-act="tkWide">8kmまで広げる</button>' : ''}${tkOut(`https://www.shufoo.net/pntweb/shopListMap/${N.lng}/${N.lat}/?type=all`, 'Shufoo!の地図で見る')}<button class="lnk" data-act="tkNrX">閉じる</button></div>
       <p class="tkmix">店の情報は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap の協力者</a>。載っていない店や、もう閉まった店もあります（ドラッグストアは出していません）。「Shufoo!の地図で見る」を押すと、同じ約1kmに丸めた位置がShufoo!にも伝わります。</p>` : '';
   return `<div class="sec"><h3>${IC.pin}いつもの店</h3><button class="lnk" data-act="tkShopEd">店を手で足す</button></div>
-  <div class="card">${L.map(s => `<div class="tkst"><span class="tkm"><b>${esc(s.nm)}</b>${s.url ? '' : '<small>トクバイで店名を探します</small>'}</span><span class="tksb">${tkOut(safeUrl(s.url) || tkTok(s.q || s.nm), s.url ? '店のページ' : 'トクバイで探す')}<button class="icb" data-act="tkShopEd" data-id="${esc(s.id)}" aria-label="${esc(s.nm)}を直す">${IC.edit}</button></span></div>`).join('') || (N.xs || N.busy ? '' : '<div class="empty">よく行くスーパーを入れておくと、チラシをすぐ開けます</div>')}
+  <div class="card">${L.map(s => `<div class="tkst"><span class="tkm"><b>${esc(s.nm)}</b>${s.url ? '' : '<small>トクバイで店名を探します</small>'}</span><span class="tksb">${safeUrl(s.url) ? tkPgA(s.url) : tkOut(tkTok(s.q || s.nm), 'トクバイで探す')}<button class="icb" data-act="tkShopEd" data-id="${esc(s.id)}" aria-label="${esc(s.nm)}を直す">${IC.edit}</button></span></div>`).join('') || (N.xs || N.busy ? '' : '<div class="empty">よく行くスーパーを入れておくと、チラシをすぐ開けます</div>')}
     <div class="tkst row"><button class="btn pri" data-act="tkNear">${IC.nav}現在地から近くのスーパーを探す</button><p class="tknt">押したときだけ、約1kmに丸めたおおまかな位置だけを、OpenStreetMapのデータを使う外部の検索サーバー（ovp.dresel.systems、つながらないときは overpass.private.coffee）に送ります。くわしい現在地は、近い順に並べるためにこの端末の中だけで使い、どこにも残しません。</p></div>${near}
     <div class="tkst row">${tkOut('https://tokubai.co.jp/search_index', 'トクバイで見る')}${tkOut('https://www.shufoo.net/', 'Shufoo!で探す')}</div></div>`;
 }
@@ -363,8 +419,8 @@ function tkInit() {
     tkAsk: () => { const no = () => toast('コピーできませんでした'); try { navigator.clipboard.writeText(TK_ASKTX).then(() => toast('コピーしました。画像といっしょにDuetに送ってください'), no); } catch (e) { no(); } },
     tkOk: a => { const v = s => $(s).value.trim(), id = a.dataset.id, nm = v('#tkNm'); if (!nm) { $('#tkMsg').textContent = '品名を入れてください'; $('#tkNm').focus(); return; }
       const old = id ? get('food', id) || {} : {}, p = tkPrice(v('#tkPr')), dt = v('#tkDt'), o = { t: 'tk', nm: tkCell(nm), shop: tkCell(v('#tkSh')), px: tkCell(v('#tkPr')), pr: p.pr, tax: v('#tkTa'), un: tkCell(v('#tkUn')), dt, until: dt, from: old.until === dt ? old.from || '' : '', me: old.me || '', g: $('#tkG') ? $('#tkG').value : '' };
-      if (id) put('food', { ...old, ...o, id }); else tkSave([o]); add(o); render(); if (a.dataset.more) { tkEditSheet(''); toast(`「${o.nm}」を入れました`); setTimeout(() => { const e = $('#tkNm'); if (e) e.focus(); }, 50); } else { closeSheet(); toast('保存しました'); } },
-    tkDel: a => { const r = get('food', a.dataset.id); if (!r || !confirm(`「${r.nm}」を消しますか？`)) return; del('food', r.id); closeSheet(); render(); toast('消しました'); },
+      if (id) put('food', { ...old, ...o, id, fix: 1, gone: '' }); else tkSave([o]); add(o); render(); if (a.dataset.more) { tkEditSheet(''); toast(`「${o.nm}」を入れました`); setTimeout(() => { const e = $('#tkNm'); if (e) e.focus(); }, 50); } else { closeSheet(); toast('保存しました'); } },
+    tkDel: a => { const r = get('food', a.dataset.id); if (!r || !confirm(`「${r.nm}」を消しますか？`)) return; if (r.src === 'muse' && !tkOver(r)) put('food', { ...r, off: 1 }); else del('food', r.id); closeSheet(); render(); toast('消しました'); },
     tkClr: () => { const L = tkAll().filter(r => tkOver(r)); if (!L.length || !confirm(`終わった特売 ${L.length}件を消しますか？`)) return; L.forEach(r => del('food', r.id)); render(); toast('消しました'); },
     tkPut: a => { const c = tkCand(a.dataset.k), ws = viewWs(), i = +a.dataset.i; if (!c || tkLock(ws, i)) return; const m = planOf(ws).meals[i]; put('food', { id: `sw:${ws}:${i}`, t: 'sw', ...c.o, at: Date.now() }); closeSheet(); render(); toast(`${WD[m.d]}曜の${m.t}を「${c.m.dish[0].replace(/（.*/, '')}」にしました`); },
     tkUndo: a => { const ws = a.dataset.ws, i = +a.dataset.i, b = WEEK_PLANS[planNo(ws)].meals[i], pl = planOf(ws); if (mealDone(ws, i)) { toast('「作った」にした料理です。先に「作った」を外してください'); return; }

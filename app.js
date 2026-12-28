@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228l';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228m';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -1592,8 +1592,8 @@ const clean = o => { const r = {}; ['name', 'brand', 'price', 'cat', 'src', 'pos
 
 /* ===== muse 受け取り（機械が操作しやすい、ラベルのはっきりした画面） =====
    種類: shop（買い物ランキングへ）/ travel（旅行の「行きたい」へ）/ food（飲食店として旅行の「行きたい」へ） */
-const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）'], ['recipe', '料理（レシピ・それうま等）'], ['weight', '体重（健康）']];
-const museType = () => { const m = location.hash.match(/type=(shop|travel|food|recipe|weight)/); return m ? m[1] : S.museType || 'shop'; };
+const MUSE_TYPES = [['shop', '買い物（おすすめ品）'], ['travel', '旅行（行きたい場所）'], ['food', '飲食（お店）'], ['recipe', '料理（レシピ・それうま等）'], ['weight', '体重（健康）'], ['deal', '特売（今週の特売）']];
+const museType = () => { const m = location.hash.match(/type=(shop|travel|food|recipe|weight|deal)/); return m ? m[1] : S.museType || 'shop'; };
 /* ===== 提案受け箱（SNSなどで見た案を「投稿URL・気づき・MY HOMEの追加先候補」で1件にまとめる）20261222c
    状態は 未確認・採用・保留・見送り。同じURLを入れると前の提案を開いてメモを足す。
    「採用」は試したい案に印を付けるだけ。メールも掲示板への投稿も送らない ===== */
@@ -1756,9 +1756,9 @@ VIEWS.muse = () => {
     <button type="submit" id="muse-weight-bulk-save">まとめて保存する</button>
   </form>`;
   return hd('muse 受け取り') + `<div class="page" style="padding-bottom:0;max-width:720px">${heroX('MUSE', '受け取り', 'museが読み取ったおすすめや体重を、ここから保存します')}</div><main class="muse" id="muse" data-page="muse-inbox" data-type="${ty}">
-  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）や体重をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
+  <p class="note">museが読み取ったおすすめ（大人男子ラボの商品、行きたい場所、飲食店、「それでも、美味いもん。」などのレシピ）や体重、スーパーの特売をここで受け取ります。保存先は他のデータと同じ（スマホとPCで共有）。</p>
   ${propBoxHtml()}
-  ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : ty === 'weight' ? weight : place}
+  ${radios}${ty === 'shop' ? shop : ty === 'recipe' ? recipe : ty === 'weight' ? weight : ty === 'deal' ? tkMuseHtml() : place}
   <div id="muse-result" role="status" aria-live="polite"></div>
   <h2>最近受け取ったもの</h2>
   <ol id="muse-recent" class="box" aria-label="最近受け取ったもの"></ol>
@@ -1804,10 +1804,11 @@ function parseWeightBulk(text) {
 function renderMuseRecent() {
   const el = $('#muse-recent'); if (!el) return;
   const tm = r => new Date(r.at || r.u).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const items = [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' })), ...recs('food').filter(r => r.t === 'recipe').map(r => ({ ...r, _t: 'recipe' })), ...recs('health').filter(r => r.w != null && /^\d{4}-/.test(r.id)).map(r => ({ ...r, name: `${md(r.id)} ${r.w}kg`, _t: 'weight' }))]
-    .sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 15);
-  const lab = { shop: '買い物', travel: '旅行', food: '飲食', recipe: '料理', weight: '体重' };
-  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'weight' ? '' : r._t === 'recipe' ? (museKey(r) ? ` / ${esc(MEAL_RECIPES[museKey(r)].name)}に付けた` : ' / 献立にない料理') : r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
+  const deal = museType() === 'deal';   // 特売は数が多いので、特売の画面だけに出す
+  const items = (deal ? tkAll().filter(r => r.src === 'muse' && !tkOver(r)).map(r => ({ ...r, name: r.nm, _t: 'deal' })) : [...recs('shop').filter(r => r.t === 'item').map(r => ({ ...r, _t: 'shop' })), ...recs('travel').map(r => ({ ...r, _t: r.cat === '飲食' ? 'food' : 'travel' })), ...recs('food').filter(r => r.t === 'recipe').map(r => ({ ...r, _t: 'recipe' })), ...recs('health').filter(r => r.w != null && /^\d{4}-/.test(r.id)).map(r => ({ ...r, name: `${md(r.id)} ${r.w}kg`, _t: 'weight' }))])
+    .sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, deal ? 60 : 15);
+  const lab = { shop: '買い物', travel: '旅行', food: '飲食', recipe: '料理', weight: '体重', deal: '特売' };
+  el.innerHTML = items.length ? items.map(r => `<li data-type="${r._t}" data-name="${esc(r.name)}"><span class="tag">${lab[r._t]}</span> <b>${esc(r.name)}</b>${r._t === 'weight' ? '' : r._t === 'deal' ? ` / ${esc(r.shop)} / ${esc(tkPx(r))}${r.un ? ` / ${esc(r.un)}` : ''} / ${esc(tkTill(r))}` : r._t === 'recipe' ? (museKey(r) ? ` / ${esc(MEAL_RECIPES[museKey(r)].name)}に付けた` : ' / 献立にない料理') : r._t === 'shop' ? (r.brand ? ` / ${esc(r.brand)}` : '') + (r.price ? ` / ${esc(r.price)}` : '') : (r.pref ? ` / ${PREF_NAMES[r.pref]}` : r.addr ? ` / ${esc(r.addr)}` : '') + (r.lat != null ? ' 📍' : '')} <span class="muted">${tm(r)}</span></li>`).join('')
     : '<li class="muted">まだありません</li>';
 }
 function parseBulk(text) {
@@ -1990,9 +1991,9 @@ async function locatePlaces(ids) {
   }
   return found;
 }
-async function museSaved(n, upd, ids) {
+async function museSaved(n, upd, ids, more = '') {
   const r = $('#muse-result');
-  const head = `保存しました：${n}件（新規${n - upd}・更新${upd}）。`;
+  const head = `保存しました：${n}件（新規${n - upd}・更新${upd}）。${more}`;
   r.dataset.status = 'ok'; r.dataset.count = n; r.dataset.done = 'no';
   renderMuseRecent();
   let loc = '';
@@ -4877,6 +4878,8 @@ document.addEventListener('submit', async e => {
     const ok = rows.filter(o => o.d && o.d <= today() && saveWeight(o.d, o.w, o.src));
     if (!ok.length) { r.dataset.status = 'error'; r.textContent = 'エラー：登録できる行がありません（1行に「日付 | 体重」）'; return; }
     f.bulk.value = ''; museSaved(ok.length, 0);
+  } else if (f.id === 'muse-deal-bulk-form') {
+    tkMuseSave(f);
   } else if (f.id === 'muse-recipe-form') {
     const o = cleanRecipe(Object.fromEntries(new FormData(f)));
     if (!o.name) { const r = $('#muse-result'); r.dataset.status = 'error'; r.textContent = 'エラー：料理名が空です'; return; }
