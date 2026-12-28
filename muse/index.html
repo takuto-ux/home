@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<title>特売の入口</title>
+<link rel="icon" href="../icon-180.png">
+<style>
+:root{--bg:#f3f6f1;--card:#fff;--tx:#17251d;--sub:#55665c;--line:#d5dfd6;--g:#00503a;--ok:#e3f4d0;--okt:#2d5a00;--ng:#fdeceb;--ngt:#9c2b2b}
+@media (prefers-color-scheme:dark){:root{--bg:#101713;--card:#1a241e;--tx:#e9f0ea;--sub:#a5b5aa;--line:#33433a;--g:#17704f;--ok:#24361a;--okt:#c8f08a;--ng:#3a1a19;--ngt:#ff9b93}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.7}
+main{max-width:680px;margin:0 auto;padding:22px 16px 60px}h1{font-size:22px;margin:0 0 6px}h2{font-size:16px;margin:0 0 6px}p{margin:0 0 12px}.n{font-size:13.5px;color:var(--sub)}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}label{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font-size:16px;line-height:1.6;font-family:inherit}textarea{min-height:240px}
+button{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer}button.s{background:transparent;color:var(--tx);border:1px solid var(--line)}button:disabled{opacity:.55}
+:focus-visible{outline:3px solid #7bb51f;outline-offset:2px}code{background:var(--bg);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+#deal-result{padding:12px 14px;border-radius:12px;font-weight:600;overflow-wrap:anywhere;margin-top:14px}#deal-result:empty{display:none}#deal-result[data-status=ok]{background:var(--ok);color:var(--okt)}#deal-result[data-status=error]{background:var(--ng);color:var(--ngt)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>特売の入口</h1>
+<p class="n">スーパーの特売を入れるためだけの画面です。ほかの記録は表示も読み取りもできません。</p>
+<p id="deal-key-state" role="status">鍵を確かめています…</p>
+
+<section id="old" hidden>
+<h2>このブラウザに、前のログインと記録が残っています</h2>
+<p class="n">Museのブラウザなら、消すと予定や健康などを開けなくなります。サーバーの記録は消えません。自分のスマホやPCでは押さないでください。</p>
+<button class="s" id="wipe" type="button">このブラウザのログインと記録を消す</button>
+</section>
+
+<section id="keybox" hidden>
+<form id="deal-key-form" autocomplete="off">
+<label for="deal-key">特売の鍵（本人が入れる欄）</label>
+<p class="n">MY HOMEの「今週の特売」→「Museの専用の入口」で作った鍵です。MY HOMEのパスワードは入れません。</p>
+<input id="deal-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button type="submit">鍵を入れる</button>
+</form>
+</section>
+
+<section id="dealbox" hidden>
+<form id="deal-form" autocomplete="off">
+<label for="deal-bulk">まとめて貼る欄（1行に1品）</label>
+<p class="n" id="deal-help">順番は <code>店｜品名｜値段｜単位｜いつまで</code>。期限は 12/31 の形で、分からないときは空けます。店の名前か値段がない行、期限が過ぎた行、いつもの店にない店の行は入りません。</p>
+<textarea id="deal-bulk" aria-describedby="deal-help" placeholder="見本スーパー｜豚こま切れ肉｜138円（税込）｜100g｜12/31"></textarea>
+<button type="submit" id="deal-save">まとめて保存する</button>
+</form>
+<div id="deal-result" role="status" aria-live="polite"></div>
+</section>
+<button class="s" id="keyoff" type="button" hidden>このブラウザから鍵を消す</button>
+</main>
+<script>
+'use strict';
+/* 特売を入れることだけができる入口。app.js は読まず、MY HOMEのログインも使わない。鍵の制限はサーバー（gas/Deal.gs）で効かせる */
+const API = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec', K = 'hm_dealkey', $ = s => document.querySelector(s), LS = window.localStorage;
+const say = (t, st) => { const r = $('#deal-result'); r.dataset.status = st; r.textContent = t; };
+const key = () => LS.getItem(K) || '';
+async function call(o) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 45000); let r;
+  try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'dealIn', ...o }), signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); r = JSON.parse(await r.text()); }
+  catch (e) { throw new Error('通信できませんでした。少し待ってもう一度入れてください'); } finally { clearTimeout(t); }
+  if (r.ok) return r.data;
+  throw new Error(r.error === 'dealkey' ? '鍵が違うか、取り消されています。本人に知らせてください' : r.error === 'auth' ? 'サーバーがまだ前の版です。本人に知らせてください' : r.error);
+}
+/* 前のログイン：MY HOME・家計簿・スケジュールは同じアドレスの下にあるので、残っていればまとめて消せるようにする */
+const olds = () => Object.keys(LS).filter(k => k !== K);
+const pend = () => olds().filter(k => /^hm_p_/.test(k) && !/^(\{\})?$/.test(LS.getItem(k) || '')).length;
+async function show() {
+  const k = key(), st = $('#deal-key-state'); $('#old').hidden = !olds().some(x => /^hm_(pass|sch_pw|d_)|^kk_pass$/.test(x));
+  $('#keybox').hidden = !!k; $('#dealbox').hidden = $('#keyoff').hidden = !k; if (!k) { st.textContent = '鍵がありません：本人が鍵を入れるまで保存できません。'; return; }
+  try { await call({ key: k, check: 1 }); st.textContent = '鍵は使えます：保存できます。'; } catch (e) { st.textContent = '保存できません：' + e.message; }
+}
+$('#deal-key-form').addEventListener('submit', async e => {
+  e.preventDefault(); const v = $('#deal-key').value.trim(), st = $('#deal-key-state'), b = e.target.querySelector('button'); if (!v) return; b.disabled = true; st.textContent = '確かめています…';
+  try { await call({ key: v, check: 1 }); LS.setItem(K, v); $('#deal-key').value = ''; await show(); } catch (x) { st.textContent = '入れられません：' + x.message; } b.disabled = false;
+});
+$('#deal-form').addEventListener('submit', async e => {
+  e.preventDefault(); const t = $('#deal-bulk'), b = $('#deal-save'), v = t.value; if (!v.trim()) { say('エラー：特売の文が空です', 'error'); return; } if (b.disabled) return; b.disabled = true; say('保存しています…', 'ok');
+  try {
+    const d = await call({ key: key(), text: v }), n = d.n + d.u, ng = `入らなかった行：${d.nbad}件。` + d.bad.slice(0, 20).map(x => `「${x[0].slice(0, 80)}」（${x[1]}）`).join('') + (d.nbad > 20 ? `ほか${d.nbad - 20}件。` : ''), sm = d.same ? `本人が直した・消した品なので変えなかった：${d.same}件。` : '';
+    if (!n && !d.same) say('エラー：保存できる行がありません。' + ng, 'error');
+    else { say(`保存しました：${n}件（新規${d.n}・更新${d.u}）。${sm}${ng}スマホとPCで共有済み。`, 'ok'); t.value = d.bad.map(x => x[0]).join('\n'); }
+  } catch (x) { say('エラー：' + x.message, 'error'); } b.disabled = false;
+});
+$('#keyoff').addEventListener('click', () => { if (!confirm('このブラウザから鍵を消しますか？')) return; LS.removeItem(K); say('', 'ok'); show(); });
+$('#wipe').addEventListener('click', async () => {
+  if (pend()) { alert('まだサーバーに送っていない変更があります。先にMY HOMEを開いて同期してください。'); return; }
+  if (!confirm('Museのブラウザですか？\nこのブラウザに残っているMY HOME・家計簿・スケジュールのログインと記録を消します。自分のスマホやPCでは「キャンセル」を押してください。')) return;
+  olds().forEach(k => LS.removeItem(k)); try { sessionStorage.clear(); } catch (e) { }
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
+  try { for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name); } catch (e) { }
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { }
+  await show(); alert('消しました。');
+});
+show();
+</script>
+</body>
+</html>

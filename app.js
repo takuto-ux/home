@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 設定 ===== */
-const APP_VER = '20261228n';   // version.txt と同じ値にする（違えば新しい版を読み直す）
+const APP_VER = '20261228o';   // version.txt と同じ値にする（違えば新しい版を読み直す）
 const API_URL = 'https://script.google.com/macros/s/AKfycbyneO0PTbsJxVkxkdGW8Rm7K_ppM93TPqB5yoaD7_VilyhSKEBJ0QmsvtY3ZFvdqSdD/exec';
 const SCHEDULE_URL = 'https://takuto-ux.github.io/schedule/';
 const LOC = { name: '栃木県小山市', lat: 36.3147, lon: 139.8003 };
@@ -736,7 +736,7 @@ const homeW = () => {
     quick: () => `<div data-ht="home" id="quickBox">${quickHtml()}</div>`,
     hq: () => hqHtml(),
     search: () => `<a class="hsrch" data-ht="home" href="#search">${IC.search}<span>ホーム全体を検索</span><small>買い物・旅行・レシピ・ふりかえり・予定</small></a>`,
-    review: () => (pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '') + tkHome(),   // 土日は「今週の特売」の入口も（deal.js）
+    review: () => (pd(today()).getDay() === 0 ? `<a class="rvs" data-ht="home" href="#review">${IC.chart || IC.list}<span><b>今週のまとめ</b><span class="muted">献立決めと買い出しの前に見返す</span></span>${IC.right}</a>` : '') + tkMonHtml() + tkHome(),   // 土日は「今週の特売」の入口も（deal.js）
     bk: () => `<div id="bkWarn" data-ht="home">${bkWarnHtml()}</div>`,
     wrem: () => `<div data-ht="home">${wremHtml()}</div>`,
     dl: () => { const h = dlHtml(); return `<div class="dlbox${h.startsWith('<!--hx0-->') ? ' hx0' : ''}" id="dlBox" data-ht="home">${h}</div>`; },
@@ -2184,19 +2184,21 @@ function weekView() {
       ${x.n ? `<div class="dnut"><span class="num">約${(Math.round(x.kcal / 10) * 10).toLocaleString()}kcal</span><span class="num ${low ? 'warn' : ''}">たんぱく質 約${Math.round(x.p)}g</span><span class="muted">${x.n === 1 ? '夜' : '昼・夜'}の${x.n}食</span>${x.prot.map(c => `<i class="pt ${x.rep.includes(c) ? 'rep' : ''} ${warn && x.rep.includes(c) ? 'warn' : ''}">${c}${x.rep.includes(c) ? '<b>続</b>' : ''}</i>`).join('')}</div>` : ''}
       ${ms.map(([m, i]) => meal(m, i)).join('')}${adds.filter(a => a.d === d).sort((a, b) => a.tm.localeCompare(b.tm)).map(addMeal).join('')}</div>`;
   }).join('');
+  const buyRow = (it, sale) => {
+    const on = buyOn(it), ch = buyChanged(it), bz = busyIng(ws, plan, it.name);
+    return `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" data-buy="${esc(it.id)}" data-q="${esc(it.text)}" ${on ? 'checked' : ''}><span>${esc(it.text)}${it.add ? ' <i class="tag pl">ストック</i>' : ''}${it.note ? `<small class="bn">${esc(it.note)}</small>` : ''}${sale}${bz ? `<small class="bn beo">${esc(bz)}</small>` : ''}${ch ? `<small class="bn ch">チェックの後に量が変わりました（前：${esc(ch)}）</small>` : ''}</span></label>`;
+  };
+  const BL = tkBuyList(SH, ws, buyRow);   // 店ごと／種類ごと（deal.js）
   const wkSeg = `<div class="seg" style="margin-top:12px">${[[0, '今週'], [1, '来週']].map(([k, l]) => `<button data-act="foodWk" data-v="${k}" class="${(S.foodWk || 0) === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   return wkSeg + `<div class="hero2"><div class="l">${now ? 'THIS WEEK' : 'NEXT WEEK'} · ${md(ws)}〜${md(addD(ws, 6))} · 第${planNo(ws) + 1}週の献立</div>
     <h2>${now ? (tm.length ? tm.map(m => `${m.t === '昼' ? '昼' : '夜'}：${esc(m.dish[0])}`).join('<br>') : '今日の献立はありません') : `来週の日曜に買い出し<br>${esc(plan.meals[0].dish[0])}から`}</h2>
     <div class="row"><span class="tag">平日は夜・土日は昼と夜</span><span class="tag">日曜に買い出し</span><span class="tag">1人分</span><span class="tag">4週で入れ替わり</span></div></div>
   <p class="muted" style="margin:8px 16px 0">献立は4週間で入れ替わります（同じ料理は4週に1回）。作り方とリンクは、それでも、美味いもん。・クラシル・デリッシュキッチンから。</p>
   ${tkEntry(ws)}
-  <div class="sec"><h3>買い物リスト ${got}/${items.length}</h3>${got ? '<button class="lnk" data-act="buyReset">チェックを外す</button>' : ''}</div>
-  <div class="prog" style="margin-top:0;margin-bottom:10px"><i style="width:${got / items.length * 100}%"></i></div>
+  <div class="sec" id="buyHd"><h3>買い物リスト ${got}/${items.length}</h3>${got ? '<button class="lnk" data-act="buyReset">チェックを外す</button>' : ''}</div>
+  <div class="prog" id="buyPb" style="margin-top:0;margin-bottom:10px"><i style="width:${got / items.length * 100}%"></i></div>
   ${(() => { const B = busyDin(ws, plan); return B.length ? `<p class="muted beo0" style="margin:0 16px 8px">${B.map(b => `${WD[b.d]}の夜は予定あり（${esc(b.o.slice(0, 12))}）`).join('・')}。その日の夕食の材料に印を付けました。買う量を減らすかどうか決められます。</p>` : ''; })()}
-  <div class="card" id="buyList">${SH.groups.map(({ g, xs }) => `<div class="bg2">${esc(g)}</div>${xs.map(it => {
-    const on = buyOn(it), ch = buyChanged(it), bz = busyIng(ws, plan, it.name);
-    return `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" data-buy="${esc(it.id)}" data-q="${esc(it.text)}" ${on ? 'checked' : ''}><span>${esc(it.text)}${it.add ? ' <i class="tag pl">ストック</i>' : ''}${it.note ? `<small class="bn">${esc(it.note)}</small>` : ''}${tkBuy(it.name, ws)}${bz ? `<small class="bn beo">${esc(bz)}</small>` : ''}${ch ? `<small class="bn ch">チェックの後に量が変わりました（前：${esc(ch)}）</small>` : ''}</span></label>`;
-  }).join('')}`).join('')}${SH.seas.length ? `<div class="bg2">調味料など（家にあるか確認）</div><div class="bseas">${SH.seas.map(esc).join('・')}</div>` : ''}</div>
+  ${BL.seg}<div class="card" id="buyList">${BL.html}${SH.seas.length ? `<div class="bg2">調味料など（家にあるか確認）</div><div class="bseas">${SH.seas.map(esc).join('・')}</div>` : ''}</div>
   <p class="muted" style="margin:8px 16px 0">今週の献立と、ストックから入れたレシピの材料をまとめています。同じ材料は数量を合計し、個・本などは切り上げて表示します。</p>
   ${plan.tip ? `<p class="muted" style="margin:8px 16px 0">冷凍のメモ：${esc(plan.tip)}</p>` : ''}
   <div class="sec"><h3>献立</h3><a class="lnk" href="#review">週のまとめ ›</a></div>
@@ -4782,7 +4784,7 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('change', e => {
-  if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked, q: e.target.dataset.q || '' }); const sm = e.target.closest('.ck')?.querySelector('.bn.ch'); if (sm) sm.remove(); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyList')?.previousElementSibling?.previousElementSibling?.querySelector('h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyList')?.previousElementSibling?.querySelector('i'); if (pb) pb.style.width = g / n * 100 + '%'; return; }
+  if (e.target.dataset.buy) { put('food', { id: e.target.dataset.buy, on: e.target.checked, q: e.target.dataset.q || '' }); const sm = e.target.closest('.ck')?.querySelector('.bn.ch'); if (sm) sm.remove(); const l = e.target.closest('.ck'); if (l) l.classList.toggle('on', e.target.checked); const n = $$('[data-buy]').length, g = $$('[data-buy]:checked').length; const h = $('#buyHd h3'); if (h) h.textContent = `買い物リスト ${g}/${n}`; const pb = $('#buyPb i'); if (pb) pb.style.width = g / n * 100 + '%'; tkLeftN(); return; }
   if (e.target.dataset.padd) { const a = get('food', e.target.dataset.padd); if (a) put('food', { ...a, on: e.target.checked }); render(); return; }
   if (e.target.dataset.meal != null) { put('food', { id: `meal:${weekStart()}:${e.target.dataset.meal}`, on: e.target.checked }); render(); return; }
   if (e.target.name === 'cat' && e.target.form && e.target.form.id === 'placeForm') { const g = $('#placeGenre'); if (g) g.innerHTML = genreOpts(e.target.value, ''); return; }

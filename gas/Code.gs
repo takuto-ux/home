@@ -99,6 +99,8 @@ function doGet() { return json_({ ok: true, app: 'home' }); }
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return json_({ ok: false, error: 'bad request' }); }
+  // Museの専用の入口：パスワードではなく特売だけの鍵を見る。ここから先のほかの処理には進まない（Deal.gs） 20261228n
+  if (req && req.action === 'dealIn') { try { return json_(dealIn_(req)); } catch (x) { return json_({ ok: false, error: 'サーバーで止まりました。少し待ってもう一度入れてください' }); } }
   let mig = null;
   try { mig = migrate_(); } catch (x) { }
   const fix = mig ? { migrated: mig.length } : {};
@@ -132,6 +134,9 @@ function route_(req) {
     case 'bbsPost': return bbsPost_(req);
     case 'grokRep': return grokRep_();
     case 'jpq': return jpq_(req);
+    case 'dealKeyInfo': return dealKeyInfo_();
+    case 'dealKeySet': return dealKeySet_(req);
+    case 'dealKeyDel': return dealKeyDel_();
     case 'locIn': return locIn_(req);
     case 'locGet': return locGet_();
     case 'locClear': PropertiesService.getScriptProperties().deleteProperty('LOC_LOG'); return { ok: true };

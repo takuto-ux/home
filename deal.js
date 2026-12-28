@@ -190,20 +190,23 @@ const tkRaw = () => recs('food').filter(r => r.t === 'tk');
 const tkId = r => [tkSn(r.shop), norm(r.nm), norm(r.un), r.until || ''].join('|');
 const tkSn = s => norm(tkN(s)).replace(/[ヶヵが](?=[^ぁ-ん])/g, 'ケ').replace(/[()（）]/g, '');
 /* いつもの店にある店か → 登録してある店の名前。同じチェーンで支店の書き方だけ違うときは、読んだ名前のまま入れる。ない店は '' */
-function tkMine(nm) {
-  const L = tkShops(), a = tkSn(nm); if (!L.length) return nm;
+function tkMine(nm, L = tkShops()) {
+  const a = tkSn(nm); if (!L.length) return nm;
   const s = L.find(x => tkSn(x.nm) === a) || L.find(x => { const b = tkSn(x.nm); return b.length > 2 && a.length > 2 && (a.includes(b) || b.includes(a)); }); if (s) return s.nm;
   return L.some(x => { const b = tkSn(x.nm); let i = 0; while (i < a.length && a[i] === b[i]) i++; return i >= 4; }) ? nm : '';
 }
-function tkMuse(text) {
-  const T = today(), { ok, ng } = tkParse(text), bad = ng.map(l => [l, '読めない形']), ln = r => [r.shop, r.nm, r.px, r.un, r.dt].join('｜'), xs = []; let n = 0, u = 0, same = 0;
-  ok.forEach(r => { const sh = r.shop && tkMine(r.shop), w = !r.shop ? '店の名前がない' : !sh ? 'いつもの店にない店' : r.pr == null && !/半額|割|%/.test(tkN(r.px)) ? '値段がない' : r.until && r.until < T ? '期限が過ぎている' : xs.length >= TK_MAX ? `1回に入れられるのは${TK_MAX}件まで` : '';
+/* io：どこの記録に入れるか。ふだんはこの端末、Museの専用の入口ではサーバー（gas/Deal.gs。tools/dealgs.py がここから写す） */
+const TK_IO = { raw: () => tkRaw(), shops: () => tkShops(), get: id => get('food', id), put: r => put('food', r) };
+function tkMuse(text, io = TK_IO) {
+  const T = today(), L = io.shops(), far = addD(T, 60), { ok, ng } = tkParse(text), bad = ng.map(l => [l, '読めない形']), ln = r => [r.shop, r.nm, r.px, r.un, r.dt].join('｜'), xs = []; let n = 0, u = 0, same = 0;
+  ok.forEach(r => { const sh = r.shop && tkMine(r.shop, L), w = !r.shop ? '店の名前がない' : !sh ? 'いつもの店にない店' : r.pr == null && !/半額|割|%/.test(tkN(r.px)) ? '値段がない' : r.until && r.until < T ? '期限が過ぎている' : r.until > far ? '期限が先すぎる' : xs.length >= TK_MAX ? `1回に入れられるのは${TK_MAX}件まで` : '';
     if (w) bad.push([ln(r), w]); else xs.push({ ...r, shop: sh }); });
-  const all = tkRaw(), M = new Map(all.filter(r => !tkOver(r)).map(r => [tkId(r), r])), seen = new Set(xs.map(tkId)), shops = new Set(xs.map(r => tkSn(r.shop)));
-  all.forEach(r => { if (r.src === 'muse' && !r.until && !r.gone && shops.has(tkSn(r.shop)) && !seen.has(tkId(r)) && ymd(new Date(r.at || 0)) < T) put('food', { ...r, gone: T }); });
-  const free = tkRaw().filter(r => r.src === 'muse' && tkOver(r)).map(r => r.id);
+  const all = io.raw(), M = new Map(all.filter(r => !tkOver(r)).map(r => [tkId(r), r])), seen = new Set(xs.map(tkId)), shops = new Set(xs.map(r => tkSn(r.shop)));
+  all.forEach(r => { if (r.src === 'muse' && !r.until && !r.gone && shops.has(tkSn(r.shop)) && !seen.has(tkId(r)) && ymd(new Date(r.at || 0)) < T) io.put({ ...r, gone: T }); });
+  const free = io.raw().filter(r => r.src === 'muse' && tkOver(r)).map(r => r.id);
   xs.forEach(r => { const k = tkId(r), e = M.get(k); if (e && (e.off || e.fix)) { same++; return; }
-    if (e) u++; else n++; M.set(k, put('food', e ? { ...e, ...r, at: Date.now() } : { ...r, src: 'muse', id: free.shift() || uid('tk:'), at: Date.now() })); });
+    if (e) u++; else n++; M.set(k, io.put(e ? { ...e, ...r, at: Date.now() } : { ...r, src: 'muse', id: free.shift() || uid('tk:'), at: Date.now() })); });
+  if (n || u || same) { const o = io.get('tkm:last') || {}; io.put({ id: 'tkm:last', t: 'tkm', d0: o.d0 || T, at: Date.now(), n: n + u }); }   // 朝の見張り用：最後に入った時刻と、始めた日
   return { n, u, same, bad };
 }
 const tkMuseHtml = () => `<p class="note">保存すると <a href="#food" style="color:var(--acc);font-weight:700">料理</a> の「今週の特売」に入ります。同じ店・品名・単位・期限のものは書き直し、期限が過ぎたものは自動で一覧から外れます。献立と買い物リストは変わりません。</p>
@@ -257,6 +260,68 @@ function tkGroups(d) {
 function tkBuy(name, ws) {
   const k = tkKey(name), xs = tkLive(tkDay(ws)).filter(r => kHira(tkOf(r)) === k); if (!xs.length) return '';
   const c = tkCmp(xs); return c.xs.slice(0, 3).map(({ r, b }) => `<small class="bn tkb"><i class="tag sale">特売</i>${esc(r.shop || '店は未入力')} ${esc(tkPx(r) + tkUn(r))}・${esc(tkTill(r))}${b ? `<b>${b}</b>` : ''}</small>`).join('') + (c.mix ? '<small class="bn">単位や税の書き方が違うので、どれが安いかは比べられません</small>' : '');
+}
+
+/* ----- 買い物リストを店ごとに分ける -----
+   その日に使える特売だけで分ける。同じ食材が複数の店にあるときは、単位と税がそろって安い店が1つに決まるときだけその店へ。決められないもの・特売のないものは「どの店でも」。
+   品の番号（チェックの記録）は変えない */
+const tkOnDay = d => tkAll().filter(r => !tkOver(r) && !tkOver(r, d) && (!r.from || r.from <= d));
+function tkSplit(items, ws) {
+  const d = tkDay(ws), D = tkOnDay(d), own = tkShops().map(s => tkSn(s.nm)), M = new Map(), rest = [];
+  items.forEach(it => {
+    const k = tkKey(it.name), xs = D.filter(r => r.shop && kHira(tkOf(r)) === k), sh = new Set(xs.map(r => tkSn(r.shop))); let to = '', b = '';
+    if (sh.size === 1) to = [...sh][0];
+    else if (sh.size) { const c = tkCmp(xs), a = c.xs[0], ok = c.one && a.r.tax && xs.every(r => r.pr != null), lo = ok ? c.xs.filter(x => x.b).map(x => tkSn(x.r.shop)) : []; if (new Set(lo).size === 1) { to = lo[0]; const o = c.xs.find(x => tkSn(x.r.shop) !== to); b = `${o.r.shop}は${tkPx(o.r)}${tkUn(o.r)}`; } }
+    if (!to) { rest.push({ it, n: sh.size }); return; }
+    const mine = tkCmp(xs.filter(r => tkSn(r.shop) === to)).xs; if (!M.has(to)) M.set(to, { k: to, nm: mine[0].r.shop, xs: [] }); M.get(to).xs.push({ it, L: mine.slice(0, 3).map(x => x.r), b });
+  });
+  const o = k => { const i = own.indexOf(k); return i < 0 ? 99 : i; }; return { d, shops: [...M.values()].sort((a, b) => o(a.k) - o(b.k) || b.xs.length - a.xs.length), rest };
+}
+const tkLeftT = n => n ? `のこり${n}品` : 'そろいました';
+/* チェックしたとき：店ごとの「のこり」だけ書き直す（画面は描き直さない） */
+function tkLeftN() {
+  let s = null, n = 0; const put = () => { if (s) s.textContent = tkLeftT(n); };
+  $$('#buyList > *').forEach(e => { if (e.classList.contains('bg2')) { put(); s = e.classList.contains('tkbs') ? e.querySelector('small') : null; n = 0; } else if (e.matches('label.ck') && !e.querySelector('input').checked) n++; });
+  put();
+}
+const tkByOn = () => localStorage.getItem('hm_buyby') !== 'cat';
+/* 買い物リストの中身：row(品, 横に出す特売) は app.js のチェックの1行。特売が1つも合わないときは今までの並びだけ */
+function tkBuyList(SH, ws, row) {
+  const X = tkSplit(SH.items, ws), any = X.shops.length > 0, by = any && tkByOn(), cat = () => SH.groups.map(({ g, xs }) => `<div class="bg2">${esc(g)}</div>${xs.map(it => row(it, tkBuy(it.name, ws))).join('')}`).join('');
+  const seg = any ? `<div class="seg tkseg" role="group" aria-label="買い物リストの並び">${[['shop', '店ごと'], ['cat', '種類ごと']].map(([k, l]) => `<button data-act="tkBy" data-v="${k}" class="${(k === 'shop') === by ? 'on' : ''}" aria-pressed="${(k === 'shop') === by}">${l}</button>`).join('')}</div>` : '';
+  if (!by) return { seg, html: cat() };
+  const left = xs => { const n = xs.filter(x => !buyOn(x.it)).length; return `<small>${tkLeftT(n)}</small>`; }, ln = r => `<small class="bn tkb"><i class="tag sale">特売</i>${esc(tkPx(r) + tkUn(r))}・${esc(tkTill(r))}</small>`;
+  return { seg, html: X.shops.map(s => `<div class="bg2 tkbs">${IC.bag}<b>${esc(s.nm)}</b>${left(s.xs)}</div>${s.xs.map(x => row(x.it, x.L.map(ln).join('') + (x.b ? `<small class="bn">${esc(x.b)}。こちらが安い</small>` : ''))).join('')}`).join('')
+    + (X.rest.length ? `<div class="bg2 tkbs"><b>どの店でも</b>${left(X.rest)}</div>${X.rest.map(x => row(x.it, x.n ? tkBuy(x.it.name, ws) : '')).join('')}` : '')
+    + `<p class="tkmix">${md(X.d)}に使える特売で分けています。単位がちがって比べられないものと、特売のないものは「どの店でも」に入れています。</p>` };
+}
+
+/* ----- 朝の見張り：Museの分が9時を過ぎても入っていない日だけ、ホームに出す ----- */
+const TKM_H = 9;
+function tkMon() {
+  if (!pass || !syncedOnce) return ''; const c = get('food', 'cfg:tkmon') || {}, r = get('food', 'tkm:last'), T = today(); if (c.off || localStorage.getItem('hm_tkmon') === T || new Date().getHours() < TKM_H) return '';
+  const ms = tkRaw().filter(x => x.src === 'muse').map(x => x.at || 0), at = Math.max(0, (r && r.at) || 0, ...ms); if (!at) return '';   // Museを使っていない人には出さない
+  const d = ymd(new Date(at)); return d < T ? d : '';
+}
+const tkMonHtml = () => { const d = tkMon(); return d ? `<button class="rvs tkhm tkmon" data-ht="home" data-act="tkMonOpen">${IC.bag}<span><b>今日の特売がまだです</b><span class="muted">最後に入ったのは${md(d)}。手で貼るか、Museを見る</span></span>${IC.right}</button>` : ''; };
+function tkMonSheet() {
+  openSheet(`${tkH('今日の特売がまだです')}<p class="muted tkp0">Museが遅れているか、保存できなかったようです。少し待つか、Museの返事を見てください。</p>
+  <div class="row"><button class="btn pri" data-act="tkMonPaste">${IC.list}手で貼る</button><a class="btn" href="https://muse.ai/" target="_blank" rel="noopener">Museを開く${IC.ext}</a></div>
+  <div class="row"><button class="btn" data-act="tkMonX">今日は出さない</button><button class="btn" data-act="tkMonOff">この知らせをやめる</button></div>`);
+}
+
+/* ----- Museの専用の入口（/muse/ と gas/Deal.gs）：特売を入れることだけができる鍵。鍵そのものはサーバーにも残さず、照合用の値だけ送る ----- */
+const TK_KEYU = 'https://takuto-ux.github.io/home/muse/';
+const tkKeyNew = () => { const A = 'abcdefghjkmnpqrstuvwxyz23456789', b = new Uint8Array(64); crypto.getRandomValues(b); const s = [...b].filter(x => x < 248).slice(0, 20).map(x => A[x % 31]).join(''); if (s.length < 20) return tkKeyNew(); return s.match(/.{4}/g).join('-'); };
+const tkKeyH = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.toLowerCase().replace(/[^a-z0-9]/g, ''))))].map(b => b.toString(16).padStart(2, '0')).join('');
+async function tkKeySheet(nw) {
+  const box = h => { const e = $('#tkKeyBox'); if (e) e.innerHTML = h; };
+  openSheet(`${tkH('Museの専用の入口')}<p class="muted tkp0">特売を入れることだけができる入口です。この鍵では、予定や健康など、ほかの記録は読めません。</p><div id="tkKeyBox" role="status"><p class="muted">確かめています…</p></div>`);
+  if (!pass) { box('<p class="tkmsg">先にMY HOMEにログインしてください。</p>'); return; }
+  if (nw) { box(`<div class="tkex"><b id="tkKeyV">${esc(nw)}</b></div><p class="tkmsg">この鍵が見られるのは今だけです。Museのブラウザで ${TK_KEYU} を開き、「Take control」で交代して、自分で入れてください。Museへの文には書きません。</p><div class="row"><button class="btn pri" data-act="tkKeyCp">鍵をコピー</button><button class="btn" data-close>閉じる</button></div>`); return; }
+  let d; try { d = await api('dealKeyInfo'); } catch (e) { box(/unknown action/.test(e.message) ? '<p class="tkmsg">サーバー（Apps Script）がまだ前の版です。PCで gas\\deploy.ps1 を動かすと使えるようになります。それまでは今の受け取り画面がそのまま使えます。</p>' : `<p class="tkmsg">確かめられませんでした（${esc(e.message)}）</p>`); return; }
+  const tm = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  box(d.on ? `<p class="tkp1">鍵は使えます（${esc(tm(d.at))}に作成${d.last ? `・最後に使ったのは${esc(tm(d.last))}` : '・まだ使われていません'}）。</p><div class="row"><button class="btn" data-act="tkKeyMk" data-re="1">作り直す</button><button class="btn del" data-act="tkKeyDel">取り消す</button></div><p class="muted tkp0" style="margin-top:12px">作り直すか取り消すと、前の鍵はすぐ使えなくなります。</p>` : `<p class="tkp1">まだ鍵がありません。</p><div class="row"><button class="btn pri" data-act="tkKeyMk">鍵を作る</button></div>`);
 }
 
 /* ----- 特売の食材で作れる料理 ----- */
@@ -321,7 +386,8 @@ function tkShopHtml() {
   return `<div class="sec"><h3>${IC.pin}いつもの店</h3><button class="lnk" data-act="tkShopEd">店を手で足す</button></div>
   <div class="card">${L.map(s => `<div class="tkst"><span class="tkm"><b>${esc(s.nm)}</b>${s.url ? '' : '<small>トクバイで店名を探します</small>'}</span><span class="tksb">${safeUrl(s.url) ? tkPgA(s.url) : tkOut(tkTok(s.q || s.nm), 'トクバイで探す')}<button class="icb" data-act="tkShopEd" data-id="${esc(s.id)}" aria-label="${esc(s.nm)}を直す">${IC.edit}</button></span></div>`).join('') || (N.xs || N.busy ? '' : '<div class="empty">よく行くスーパーを入れておくと、チラシをすぐ開けます</div>')}
     <div class="tkst row"><button class="btn pri" data-act="tkNear">${IC.nav}現在地から近くのスーパーを探す</button><p class="tknt">押したときだけ、約1kmに丸めたおおまかな位置だけを、OpenStreetMapのデータを使う外部の検索サーバー（ovp.dresel.systems、つながらないときは overpass.private.coffee）に送ります。くわしい現在地は、近い順に並べるためにこの端末の中だけで使い、どこにも残しません。</p></div>${near}
-    <div class="tkst row">${tkOut('https://tokubai.co.jp/search_index', 'トクバイで見る')}${tkOut('https://www.shufoo.net/', 'Shufoo!で探す')}</div></div>`;
+    <div class="tkst row">${tkOut('https://tokubai.co.jp/search_index', 'トクバイで見る')}${tkOut('https://www.shufoo.net/', 'Shufoo!で探す')}</div>
+    <div class="tkst row"><button class="btn sm" data-act="tkKey">Museの専用の入口</button>${(get('food', 'cfg:tkmon') || {}).off ? '<button class="btn sm" data-act="tkMonOn">入らない朝の知らせを戻す</button>' : ''}</div></div>`;
 }
 const tkStaSel = () => `<label class="f"><span>駅の近くで探す</span><select data-tksta><option value="">駅を選ぶ</option>${Object.keys(STA).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>`;
 function tkView() {
@@ -407,7 +473,14 @@ function tkNear(r = 3000) {
 /* app.js の起動の直前に1回だけ呼ぶ */
 function tkInit() {
   const add = o => { S.tkSh = o.shop; S.tkDt = o.until; };
+  setInterval(() => { if (route() === 'home' && !!tkMon() !== !!$('.tkmon')) bgRender(); }, 20000);   // 9時になったとき・同期で入ったとき
   Object.assign(ACT, {
+    tkBy: a => { localStorage.setItem('hm_buyby', a.dataset.v === 'cat' ? 'cat' : 'shop'); render(); },
+    tkMonOpen: () => tkMonSheet(), tkMonPaste: () => { closeSheet(); S.foodTab = 'deal'; go('food'); setTimeout(tkPasteSheet, 60); },
+    tkMonX: () => { localStorage.setItem('hm_tkmon', today()); closeSheet(); render(); }, tkMonOff: () => { put('food', { id: 'cfg:tkmon', t: 'cfg', off: 1 }); closeSheet(); render(); toast('やめました。料理の「今週の特売」の下から戻せます'); }, tkMonOn: () => { put('food', { id: 'cfg:tkmon', t: 'cfg', off: 0 }); render(); toast('入らなかった朝だけ知らせます'); },
+    tkKey: () => tkKeySheet(), tkKeyMk: async a => { if (a.dataset.re && !confirm('前の鍵は使えなくなります。作り直しますか？')) return; a.disabled = true; const k = tkKeyNew(); try { await api('dealKeySet', { h: await tkKeyH(k) }); tkKeySheet(k); } catch (e) { a.disabled = false; toast('作れませんでした：' + e.message); } },
+    tkKeyCp: () => { const no = () => toast('コピーできませんでした。長押しで選んでください'); try { navigator.clipboard.writeText($('#tkKeyV').textContent).then(() => toast('コピーしました'), no); } catch (e) { no(); } },
+    tkKeyDel: async () => { if (!confirm('鍵を取り消しますか？Museは特売を入れられなくなります。')) return; try { await api('dealKeyDel'); tkKeySheet(); toast('取り消しました'); } catch (e) { toast('取り消せませんでした：' + e.message); } },
     tkTab: () => { S.foodTab = 'deal'; render(); window.scrollTo(0, 0); },
     tkOpen: () => { S.foodTab = 'deal'; S.foodWk = pd(today()).getDay() === 0 ? 0 : 1; go('food'); },
     tkPaste: () => tkPasteSheet(), tkEdit: a => tkEditSheet(a.dataset.id || ''), tkMore: () => { S.tkAll = 1; render(); }, tkHow: a => tkHow(a.dataset.k), tkPick: a => tkPickSheet(a.dataset.k),

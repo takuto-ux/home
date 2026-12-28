@@ -26,3 +26,5 @@ button.rvs.tkhm{text-align:left}
 @media (min-width:760px){.tkl{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 #sheet .row .btn[data-act^=tk]{min-height:44px;padding-left:16px;padding-right:16px}
 .tknt{flex-basis:100%;margin:0;font-size:12px;line-height:1.65;color:var(--sub)}
+.tkbs{display:flex;align-items:center;gap:7px;padding-top:10px;padding-bottom:10px;color:var(--tx)}.tkbs svg{width:16px;height:16px;flex:none;color:var(--acc)}.tkbs b{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.tkbs small{flex:none;font-weight:600;color:var(--sub)}
+#tkKeyV{font-family:ui-monospace,Consolas,monospace;font-size:17px;letter-spacing:.03em;user-select:all;-webkit-user-select:all}
